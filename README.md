@@ -48,7 +48,7 @@
 | โฟลเดอร์ | รายละเอียด |
 | :--- | :--- |
 | [`srt-editor/`](srt-editor/) | ซอร์สโค้ดหลักของโปรแกรม (Frontend: React 19 + TypeScript, Backend: Rust / Tauri v2, Video script: Python) |
-| [`workflow/`](workflow/) | บันทึกแผนงานและเอกสารอ้างอิงระหว่างพัฒนา |
+| [`workflow/`](workflow/) | บันทึกแผนงานและเอกสารอ้างอิงระหว่างพัฒนา | 
 
 ---
 
