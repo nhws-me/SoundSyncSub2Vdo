@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect x="6" y="6" width="116" height="116" rx="28" ry="28" fill="#ffffff" stroke="#f396c4" stroke-width="6" />
+  <!-- 3 lotus petals -->
+  <path d="M64 16 C59 24 59 34 64 40 C69 34 69 24 64 16 Z" fill="#e11d74" />
+  <path d="M48 22 C46 30 49 38 55 41 C56 33 53 26 48 22 Z" fill="#f472b6" />
+  <path d="M80 22 C75 26 72 33 73 41 C79 38 82 30 80 22 Z" fill="#f472b6" />
+  <!-- nh monogram -->
+  <text x="64" y="96" text-anchor="middle" font-family="Arial Black, Segoe UI, sans-serif" font-weight="900" font-size="60" letter-spacing="-2" fill="#7a1137">nh</text>
+</svg>
