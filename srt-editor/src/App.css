@@ -141,6 +141,39 @@
   --wave-cursor: #f58434;
 }
 
+:root[data-theme="crimson-obsidian"] {
+  color-scheme: dark;
+  --bg: #121215;
+  --bg-panel: #1b1b20;
+  --bg-raised: #24242b;
+  --border: #2f2f38;
+  --text: #f1f1f4;
+  --muted: #9a9aa6;
+  --accent: #c92a2a;
+  --accent-strong: #e03131;
+  --accent-soft: rgba(224, 49, 49, 0.2);
+  --on-accent: #ffffff;
+  --tab-active: #e03131;
+  --tab-active-soft: rgba(224, 49, 49, 0.26);
+  --on-tab-active: #ffffff;
+  --ok: #40c057;
+  --err: #ff6b6b;
+  --warn: #f59f00;
+  --warn-bg: rgba(245, 159, 0, 0.14);
+  --warn-border: rgba(245, 159, 0, 0.55);
+  --warn-text: #ffd43b;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  --wave: #34343e;
+  --wave-progress: #e03131;
+  --wave-cursor: #ff8787;
+}
+
+:root[data-theme="crimson-obsidian"] button.primary,
+:root[data-theme="crimson-obsidian"] .folder-tab.current {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.12) 100%);
+  box-shadow: 0 0 12px rgba(224, 49, 49, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
 :root[data-theme="calm"] {
   color-scheme: light;
   --bg: #f3f7f6;

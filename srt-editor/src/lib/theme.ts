@@ -10,6 +10,7 @@ export type ThemeMode =
   | "indigo"
   | "studio-dark"
   | "eva-01"
+  | "crimson-obsidian"
   | "calm"
   | "light"
   | "dark"
@@ -27,6 +28,7 @@ export const THEME_PRESETS: Array<{ id: ThemeMode; label: string }> = [
   { id: "indigo", label: "Indigo (ขาวม่วง)" },
   { id: "studio-dark", label: "Studio Dark (มืดเขียวมิ้นต์)" },
   { id: "eva-01", label: "EVA-01 (ม่วง-เขียว-ส้ม)" },
+  { id: "crimson-obsidian", label: "Crimson Obsidian (ดำด้าน-แดงเงา)" },
   { id: "calm", label: "Calm (เขียวสบายตา)" },
 ];
 
@@ -67,6 +69,7 @@ export function isThemeMode(v: unknown): v is ThemeMode {
     v === "indigo" ||
     v === "studio-dark" ||
     v === "eva-01" ||
+    v === "crimson-obsidian" ||
     v === "calm" ||
     v === "light" ||
     v === "dark" ||
@@ -100,6 +103,7 @@ export function resolveTheme(
   | "indigo"
   | "studio-dark"
   | "eva-01"
+  | "crimson-obsidian"
   | "calm"
   | "light"
   | "dark" {
