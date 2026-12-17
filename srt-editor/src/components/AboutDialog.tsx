@@ -63,7 +63,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop">
       <div className="modal modal-narrow" onClick={(e) => e.stopPropagation()}>
         <h2>
           <Info size={16} /> {t("about.title")}

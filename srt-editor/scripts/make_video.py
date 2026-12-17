@@ -2440,7 +2440,7 @@ def generate_video(
     cues = parse_srt(srt_path)
     duration, meta_title, meta_artist = get_audio_metadata(audio_path)
     final_title = title if title is not None else meta_title
-    final_speaker = speaker if speaker is not None else meta_artist
+    final_speaker = (speaker or "").strip()
     total_frames = int(math.ceil(duration * fps))
     print(f"[{mode}] Duration: {duration:.2f}s ({total_frames} frames @ {fps}fps), Cues: {len(cues)}, Layouts: {layout_pool}")
 

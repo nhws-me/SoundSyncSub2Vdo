@@ -23,6 +23,12 @@ import {
   downloadCtcModel,
   type CtcEnvStatus,
 } from "../lib/align/client";
+import {
+  youtubeAuthLogout,
+  youtubeAuthStart,
+  youtubeAuthStatus,
+  type YouTubeAuthStatus,
+} from "../lib/youtube/client";
 import { GPU_PROFILES, matchGpuProfile } from "../lib/align/types";
 import { useAppStore, type Settings } from "../state/store";
 import { ProviderLogo } from "./ProviderLogo";
@@ -113,6 +119,16 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [ctcChecking, setCtcChecking] = useState(false);
   const [ctcDownloading, setCtcDownloading] = useState(false);
   const [ctcProgressMsg, setCtcProgressMsg] = useState("");
+  const [ytStatus, setYtStatus] = useState<YouTubeAuthStatus | null>(null);
+  const [ytConnecting, setYtConnecting] = useState(false);
+
+  const ytCfg = draft.youtube ?? {
+    clientId: "",
+    clientSecret: "",
+    defaultPrivacy: "private" as const,
+    defaultTags: "ธรรมะ, เคสสตั๊ดดี้",
+    defaultDescription: "",
+  };
 
   const refreshCtcEnv = useCallback(async (pyPath: string) => {
     setCtcChecking(true);
@@ -129,8 +145,40 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (tab === "advanced") {
       void refreshCtcEnv(draft.alignment.pythonPath);
+      void youtubeAuthStatus().then(setYtStatus).catch(() => {});
     }
   }, [tab, draft.alignment.pythonPath, refreshCtcEnv]);
+
+  const handleConnectYouTube = async () => {
+    setYtConnecting(true);
+    try {
+      const st = await youtubeAuthStart(
+        draft.alignment.pythonPath,
+        ytCfg.clientId,
+        ytCfg.clientSecret,
+      );
+      setYtStatus(st);
+      toast.ok(
+        st.channelTitle
+          ? `เชื่อมต่อ YouTube สำเร็จ (${st.channelTitle})`
+          : "เชื่อมต่อ YouTube สำเร็จ",
+      );
+    } catch (e) {
+      toast.err(e instanceof Error ? e.message : String(e));
+    } finally {
+      setYtConnecting(false);
+    }
+  };
+
+  const handleLogoutYouTube = async () => {
+    try {
+      await youtubeAuthLogout();
+      setYtStatus({ connected: false, channelTitle: "", channelId: "" });
+      toast.info("ยกเลิกการเชื่อมต่อ YouTube แล้ว");
+    } catch (e) {
+      toast.err(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const handleDownloadCtc = async () => {
     setCtcDownloading(true);
@@ -528,7 +576,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop">
       <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
         <h2>
           {t("settings.title")}
@@ -701,6 +749,89 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                     placeholder="เช่น Case Study, ฝันในฝัน, ดุสิตบุรี"
                   />
                 </label>
+              </div>
+
+              <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+                <strong>5. เชื่อมต่อ YouTube (YouTube Data API v3)</strong>
+                <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                  สร้าง OAuth Client ID (ประเภท Desktop app) จาก Google Cloud Console ที่เปิดใช้ YouTube Data API v3 แล้วนำมากรอกด้านล่างเพื่อกดอัปโหลดจากหน้าทำวิดีโอได้ทันที
+                </div>
+                <div className="align-grid">
+                  <label>
+                    <span>Google OAuth Client ID</span>
+                    <input
+                      type="text"
+                      value={ytCfg.clientId}
+                      onChange={(e) =>
+                        patch({ youtube: { ...ytCfg, clientId: e.target.value } })
+                      }
+                      placeholder="xxxx.apps.googleusercontent.com"
+                    />
+                  </label>
+                  <label>
+                    <span>Google OAuth Client Secret</span>
+                    <input
+                      type="password"
+                      value={ytCfg.clientSecret}
+                      onChange={(e) =>
+                        patch({ youtube: { ...ytCfg, clientSecret: e.target.value } })
+                      }
+                      placeholder="GOCSPX-..."
+                    />
+                  </label>
+                </div>
+                <div className="align-grid">
+                  <label>
+                    <span>สถานะเริ่มต้นตอนอัปโหลด</span>
+                    <select
+                      value={ytCfg.defaultPrivacy}
+                      onChange={(e) =>
+                        patch({
+                          youtube: {
+                            ...ytCfg,
+                            defaultPrivacy: e.target.value as "private" | "unlisted" | "public",
+                          },
+                        })
+                      }
+                    >
+                      <option value="private">Private (ส่วนตัว — ปลอดภัยสุด)</option>
+                      <option value="unlisted">Unlisted (ไม่แสดงสาธารณะ / มีลิงก์ดูได้)</option>
+                      <option value="public">Public (สาธารณะ)</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>แท็กเริ่มต้น (คั่นด้วยลูกน้ำ ,)</span>
+                    <input
+                      type="text"
+                      value={ytCfg.defaultTags}
+                      onChange={(e) =>
+                        patch({ youtube: { ...ytCfg, defaultTags: e.target.value } })
+                      }
+                    />
+                  </label>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  {ytStatus?.connected ? (
+                    <>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, color: "var(--ok)" }}>
+                        <CheckCircle2 size={15} /> เชื่อมต่อแล้ว{ytStatus.channelTitle ? `: ${ytStatus.channelTitle}` : ""}
+                      </span>
+                      <button type="button" onClick={() => void handleLogoutYouTube()}>
+                        ยกเลิกการเชื่อมต่อ
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={ytConnecting || !ytCfg.clientId.trim() || !ytCfg.clientSecret.trim()}
+                      onClick={() => void handleConnectYouTube()}
+                    >
+                      {ytConnecting ? <Loader2 size={14} className="spin" /> : <Plug size={14} />}
+                      {ytConnecting ? "กำลังรอการยืนยันในเบราว์เซอร์…" : "เชื่อมต่อบัญชี YouTube"}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}

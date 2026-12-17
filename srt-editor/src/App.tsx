@@ -27,7 +27,7 @@ import { ProcessPanel } from "./components/ProcessPanel";
 import { BlockList } from "./components/BlockList";
 import { AlignPanel } from "./components/AlignPanel";
 import { AudioClipsTab } from "./components/AudioClipsTab";
-import { VideoTab, VideoTabActions } from "./components/VideoTab";
+import { VideoTab, VideoTabActions, VideoTabPhotoActions } from "./components/VideoTab";
 import { BatchAlignDialog } from "./components/BatchAlignDialog";
 import { FindReplaceBar } from "./components/FindReplaceBar";
 import { TimingDialog } from "./components/TimingDialog";
@@ -273,6 +273,7 @@ function App() {
                       </span>
                     </span>
                   )}
+                  {workspaceTab === "video" && <VideoTabPhotoActions />}
                 </>
               )}
               {workspaceTab === "blocks" && (
@@ -360,9 +361,10 @@ function App() {
             </>
           ) : workspaceTab === "audio" ? (
             <AudioClipsTab />
-          ) : (
+          ) : null}
+          <div style={{ display: workspaceTab === "video" ? "contents" : "none" }}>
             <VideoTab />
-          )}
+          </div>
         </div>
         {showBatchAlign && (
           <BatchAlignDialog

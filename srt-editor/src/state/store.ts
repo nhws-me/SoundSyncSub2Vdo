@@ -119,6 +119,14 @@ export interface Settings {
   showWaveform: boolean;
   /** Show or hide the right-side Process log panel. */
   showProcessPanel: boolean;
+  /** Optional YouTube Data API v3 upload settings. */
+  youtube?: {
+    clientId: string;
+    clientSecret: string;
+    defaultPrivacy: "private" | "unlisted" | "public";
+    defaultTags: string;
+    defaultDescription: string;
+  };
 }
 
 const SETTINGS_KEY = "srt-editor.settings";
@@ -144,6 +152,13 @@ export const DEFAULT_SETTINGS: Settings = {
   alignment: DEFAULT_ALIGNMENT,
   showWaveform: true,
   showProcessPanel: true,
+  youtube: {
+    clientId: "",
+    clientSecret: "",
+    defaultPrivacy: "private",
+    defaultTags: "ธรรมะ, เคสสตั๊ดดี้",
+    defaultDescription: "",
+  },
 };
 
 /** First run follows the OS language when the app is available in it. */

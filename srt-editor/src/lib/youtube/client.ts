@@ -1,0 +1,55 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export interface YouTubeAuthStatus {
+  connected: boolean;
+  channelTitle: string;
+  channelId: string;
+}
+
+export interface YouTubeUploadResult {
+  videoId: string;
+  url: string;
+}
+
+export interface YouTubeUploadProgress {
+  pct: number;
+  label: string;
+}
+
+export async function youtubeAuthStatus(): Promise<YouTubeAuthStatus> {
+  return invoke<YouTubeAuthStatus>("youtube_auth_status");
+}
+
+export async function youtubeAuthStart(
+  pythonPath: string,
+  clientId: string,
+  clientSecret: string,
+): Promise<YouTubeAuthStatus> {
+  return invoke<YouTubeAuthStatus>("youtube_auth_start", {
+    pythonPath,
+    clientId,
+    clientSecret,
+  });
+}
+
+export async function youtubeAuthLogout(): Promise<void> {
+  await invoke("youtube_auth_logout");
+}
+
+export async function youtubeUploadVideo(
+  pythonPath: string,
+  videoPath: string,
+  title: string,
+  description: string,
+  tags: string[],
+  privacyStatus: "private" | "unlisted" | "public",
+): Promise<YouTubeUploadResult> {
+  return invoke<YouTubeUploadResult>("youtube_upload_video", {
+    pythonPath,
+    videoPath,
+    title,
+    description,
+    tags,
+    privacyStatus,
+  });
+}

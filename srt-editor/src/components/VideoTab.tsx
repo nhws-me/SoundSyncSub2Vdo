@@ -2,20 +2,28 @@ import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ExternalLink,
   Film,
   FolderOpen,
   Image as ImageIcon,
   Loader2,
   RotateCcw,
+  Share2,
   Square,
+  Upload,
   XCircle,
 } from "lucide-react";
+import {
+  youtubeAuthStatus,
+  youtubeUploadVideo,
+  type YouTubeUploadProgress,
+} from "../lib/youtube/client";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import { toast } from "../state/toasts";
@@ -43,11 +51,10 @@ import { BatchVideoDialog } from "./BatchVideoDialog";
 
 const PHOTO_EXT = ["jpg", "jpeg", "png", "webp"];
 
-export function VideoTabActions() {
+export function VideoTabPhotoActions() {
   const paths = useAppStore((s) => s.videoPhotoPaths);
   const singlePath = useAppStore((s) => s.videoPhotoPath);
   const running = useAppStore((s) => s.videoRunning);
-  const showBatchVideo = useAppStore((s) => s.videoBatchDialogOpen);
   const setVideoField = useAppStore((s) => s.setVideoField);
   const t = useT();
   const photos = paths.length > 0 ? paths : singlePath ? [singlePath] : [];
@@ -88,6 +95,18 @@ export function VideoTabActions() {
             : photos[0]?.split(/[\\/]/).pop() ?? t("ambient.noPhoto")}
         </span>
       </span>
+    </>
+  );
+}
+
+export function VideoTabActions() {
+  const running = useAppStore((s) => s.videoRunning);
+  const showBatchVideo = useAppStore((s) => s.videoBatchDialogOpen);
+  const setVideoField = useAppStore((s) => s.setVideoField);
+  const t = useT();
+
+  return (
+    <>
       <button
         type="button"
         onClick={() => setVideoField({ videoBatchDialogOpen: true })}
@@ -414,7 +433,8 @@ export function VideoTab() {
   const blocks = useAppStore((s) => s.blocks);
   const selectedBlockIds = useAppStore((s) => s.selectedBlockIds);
   const lastVideoAudioPath = useAppStore((s) => s.videoAudioPath);
-  const pythonPath = useAppStore((s) => s.settings.alignment.pythonPath);
+  const settings = useAppStore((s) => s.settings);
+  const pythonPath = settings.alignment.pythonPath;
   const appendLog = useAppStore((s) => s.appendLog);
 
   const photoPath = useAppStore((s) => s.videoPhotoPath);
@@ -463,6 +483,110 @@ export function VideoTab() {
   const isBatchMode = selectedBatch.length > 0;
 
   const t = useT();
+  const [ytUploadFile, setYtUploadFile] = useState<string | null>(null);
+  const [ytTitle, setYtTitle] = useState("");
+  const [ytDesc, setYtDesc] = useState("");
+  const [ytTags, setYtTags] = useState("");
+  const [ytPrivacy, setYtPrivacy] = useState<"private" | "unlisted" | "public">("private");
+  const [ytUploading, setYtUploading] = useState(false);
+  const [ytProgress, setYtProgress] = useState<YouTubeUploadProgress | null>(null);
+  const [ytUploadedUrl, setYtUploadedUrl] = useState<string | null>(null);
+  const [ytConnectedChannel, setYtConnectedChannel] = useState<string | null>(null);
+  const [ytMinimized, setYtMinimized] = useState(false);
+
+  const openYouTubeModal = (filePath: string) => {
+    const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");
+    const origStem = effectiveAudio ? fileStem(effectiveAudio) : "";
+    const escapedOrig = origStem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const stemWithoutOrig = origStem
+      ? stem.replace(new RegExp(`\\s*\\(${escapedOrig}\\)$`), "").trim()
+      : stem;
+    const preferredTitle =
+      renderedTitle && renderedTitle !== origStem
+        ? renderedTitle
+        : title && title !== origStem
+          ? title
+          : stemWithoutOrig || stem;
+    const ytCfg = settings.youtube;
+    setYtUploadFile(filePath);
+    setYtMinimized(false);
+    setYtTitle(preferredTitle);
+    setYtDesc(ytCfg?.defaultDescription ?? "");
+    setYtTags(ytCfg?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้");
+    setYtPrivacy(ytCfg?.defaultPrivacy ?? "private");
+    setYtProgress(null);
+    setYtUploadedUrl(null);
+    setYtConnectedChannel(null);
+    void youtubeAuthStatus()
+      .then((st) =>
+        setYtConnectedChannel(
+          st.connected ? st.channelTitle || "เชื่อมต่อแล้ว" : "",
+        ),
+      )
+      .catch(() => setYtConnectedChannel(""));
+  };
+
+  const runYouTubeUpload = async () => {
+    if (!ytUploadFile || ytUploading) return;
+    setYtUploading(true);
+    setYtProgress({ pct: 0, label: "กำลังเชื่อมต่อ YouTube API…" });
+    setYtUploadedUrl(null);
+    const unlisten = await listen<YouTubeUploadProgress>(
+      "youtube-upload-progress",
+      (e) => setYtProgress(e.payload),
+    );
+    try {
+      const tags = ytTags
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await youtubeUploadVideo(
+        settings.alignment.pythonPath,
+        ytUploadFile,
+        ytTitle.trim() || fileStem(ytUploadFile),
+        ytDesc,
+        tags,
+        ytPrivacy,
+      );
+      setYtUploadedUrl(res.url);
+      appendLog(`อัปโหลด YouTube สำเร็จ: ${res.url}`, "ok");
+      toast.ok(`อัปโหลดขึ้น YouTube สำเร็จ (${res.videoId})`);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      appendLog(`อัปโหลด YouTube ไม่สำเร็จ: ${msg}`, "err");
+      toast.err(msg);
+    } finally {
+      unlisten();
+      setYtUploading(false);
+    }
+  };
+
+  const openTikTokHelper = async (filePath: string) => {
+    const stem = renderedTitle || fileStem(filePath);
+    const tagText = (settings.youtube?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้")
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => `#${s.replace(/\s+/g, "")}`)
+      .join(" ");
+    const captionText = tagText ? `${stem} ${tagText}` : stem;
+    try {
+      await navigator.clipboard.writeText(captionText);
+      toast.ok("คัดลอกชื่อคลิป + แฮชแท็ก และเปิดโฟลเดอร์ไฟล์ให้แล้ว (ลากไฟล์วางใน TikTok Studio ได้เลย)");
+    } catch {
+      toast.info("เปิดหน้าอัปโหลด TikTok Studio และโฟลเดอร์ไฟล์ให้แล้ว");
+    }
+    try {
+      await revealItemInDir(filePath);
+    } catch {
+      // ignore reveal error
+    }
+    try {
+      await openUrl("https://www.tiktok.com/tiktokstudio/upload");
+    } catch {
+      window.open("https://www.tiktok.com/tiktokstudio/upload", "_blank", "noopener");
+    }
+  };
 
   const effectiveAudio = mediaPath ?? "";
   const hasSubtitles = blocks.length > 0;
@@ -703,6 +827,14 @@ export function VideoTab() {
       } else {
         let targetAudio = effectiveAudio;
         let srtContent = blocksToSrt(blocks);
+        const origBase = outName.trim() || fileStem(effectiveAudio);
+        const customTitle = (renderedTitle || title || "")
+          .trim()
+          .replace(/[\\/:*?"<>|]/g, "_");
+        let finalOutName =
+          customTitle && customTitle !== origBase
+            ? `${customTitle} (${origBase})`
+            : origBase;
 
         if (selectedOnly && selectedBlockIds.length > 0) {
           setVideoField({
@@ -715,7 +847,7 @@ export function VideoTab() {
           const mergedRes = await exportAudioClips({
             mediaPath: effectiveAudio,
             outDir,
-            baseName: `${outName || fileStem(effectiveAudio)}_clips`,
+            baseName: `${finalOutName}_clips`,
             format: "wav",
             mode: "merge",
             ranges,
@@ -744,7 +876,7 @@ export function VideoTab() {
           photoPath: effectivePhotos.join("|"),
           srtContent,
           outDir,
-          outName: outName || fileStem(effectiveAudio),
+          outName: finalOutName,
           jobs,
           fontFamily: font,
           title: renderedTitle,
@@ -792,6 +924,55 @@ export function VideoTab() {
       {missingItems.length > 0 && (
         <div className="video-missing-banner" role="status">
           <span>⚠️ ยังขาดข้อมูล: {missingItems.join(" • ")}</span>
+        </div>
+      )}
+
+      {ytUploadFile && ytMinimized && (
+        <div
+          className="video-missing-banner"
+          role="status"
+          style={{
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+            background: ytUploadedUrl
+              ? "color-mix(in srgb, var(--ok) 14%, var(--bg-raised))"
+              : "color-mix(in srgb, var(--accent) 14%, var(--bg-raised))",
+            borderColor: ytUploadedUrl ? "var(--ok)" : "var(--accent)",
+            color: "var(--text)",
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            {ytUploading ? (
+              <Loader2 size={14} className="spin" />
+            ) : ytUploadedUrl ? (
+              <CheckCircle2 size={14} style={{ color: "var(--ok)" }} />
+            ) : (
+              <Upload size={14} />
+            )}
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {ytUploading
+                ? `กำลังอัปโหลด YouTube (${ytProgress?.pct ?? 0}%): ${ytTitle}`
+                : ytUploadedUrl
+                  ? `อัปโหลด YouTube สำเร็จ: ${ytTitle}`
+                  : `YouTube: ${ytTitle}`}
+            </span>
+          </span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+            {ytUploadedUrl && (
+              <button type="button" onClick={() => void openUrl(ytUploadedUrl)}>
+                <ExternalLink size={12} /> เปิดดูบน YouTube
+              </button>
+            )}
+            <button type="button" onClick={() => setYtMinimized(false)}>
+              แสดงหน้าต่าง
+            </button>
+            {!ytUploading && (
+              <button type="button" onClick={() => setYtUploadFile(null)}>
+                ปิด
+              </button>
+            )}
+          </span>
         </div>
       )}
 
@@ -1116,13 +1297,19 @@ export function VideoTab() {
               <option value="cpu">{t("ambient.encCpu")}</option>
             </select>
 
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setVideoField({ videoTitle: e.target.value })}
-              placeholder={t("ambient.titleField")}
-              disabled={running}
-            />
+            <label
+              className="step-inline"
+              style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
+            >
+              <span>ชื่อตอน (ใช้แสดงบนวิดีโอ, ตั้งชื่อไฟล์ และชื่อคลิป YouTube):</span>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setVideoField({ videoTitle: e.target.value })}
+                placeholder={t("ambient.titleField")}
+                disabled={running}
+              />
+            </label>
             <label className="step-inline">
               <span>รูปแบบชื่อตอน:</span>
               <select
@@ -1142,28 +1329,40 @@ export function VideoTab() {
               </select>
             </label>
             {titleMode === "after-delimiter" && (
-              <input
-                type="text"
-                value={titleDelimiter}
-                onChange={(e) =>
-                  setVideoField({ videoTitleDelimiter: e.target.value })
-                }
-                placeholder="ใส่คำคั่น เช่น - หรือ คาถา"
-                disabled={running}
-              />
+              <label
+                className="step-inline"
+                style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
+              >
+                <span>คำคั่นสำหรับตัด (แสดงเฉพาะข้อความหลังคำนี้):</span>
+                <input
+                  type="text"
+                  value={titleDelimiter}
+                  onChange={(e) =>
+                    setVideoField({ videoTitleDelimiter: e.target.value })
+                  }
+                  placeholder="ใส่คำคั่น เช่น - หรือ คาถา"
+                  disabled={running}
+                />
+              </label>
             )}
-            {renderedTitle && titleMode !== "full" && (
+            {renderedTitle && (titleMode !== "full" || renderedTitle !== title.trim()) && (
               <div className="muted" style={{ fontSize: 11.5 }}>
                 ชื่อตอนที่จะแสดง: <strong>{renderedTitle}</strong>
               </div>
             )}
-            <input
-              type="text"
-              value={speaker}
-              onChange={(e) => setVideoField({ videoSpeaker: e.target.value })}
-              placeholder={t("ambient.speakerField")}
-              disabled={running}
-            />
+            <label
+              className="step-inline"
+              style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
+            >
+              <span>ชื่อผู้บรรยาย (ไม่บังคับ — เว้นว่างได้):</span>
+              <input
+                type="text"
+                value={speaker}
+                onChange={(e) => setVideoField({ videoSpeaker: e.target.value })}
+                placeholder={t("ambient.speakerField")}
+                disabled={running}
+              />
+            </label>
             <div className="ambient-checks-row">
               <label className="ambient-check-item">
                 <input
@@ -1339,8 +1538,8 @@ export function VideoTab() {
         </div>
       </div>
 
-      {completedFiles.length > 0 && (
-        <div className="modal-backdrop" onClick={() => setCompletedFiles([])}>
+      {completedFiles.length > 0 && !ytUploadFile && (
+        <div className="modal-backdrop">
           <div className="modal modal-narrow" onClick={(e) => e.stopPropagation()}>
             <h2>
               <CheckCircle2 size={18} style={{ color: "var(--ok)" }} />{" "}
@@ -1365,6 +1564,20 @@ export function VideoTab() {
                   </span>
                   <button
                     type="button"
+                    onClick={() => openYouTubeModal(file)}
+                    title="อัปโหลดวิดีโอนี้ขึ้น YouTube"
+                  >
+                    <Upload size={13} /> YouTube
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void openTikTokHelper(file)}
+                    title="เปิด TikTok Studio + โฟลเดอร์ + คัดลอกแคปชัน"
+                  >
+                    <Share2 size={13} /> TikTok
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void revealItemInDir(file)}
                   >
                     <FolderOpen size={13} /> โฟลเดอร์
@@ -1376,6 +1589,128 @@ export function VideoTab() {
               <span className="spacer" />
               <button type="button" onClick={() => setCompletedFiles([])}>
                 ปิด
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {ytUploadFile && !ytMinimized && (
+        <div
+          className="modal-backdrop"
+          style={{ zIndex: 1200 }}
+        >
+          <div className="modal modal-narrow" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
+            <h2>
+              <Upload size={16} /> อัปโหลดขึ้น YouTube
+            </h2>
+            {ytConnectedChannel === "" && (
+              <div className="video-missing-banner" style={{ margin: "8px 0 0" }}>
+                <span>⚠️ ยังไม่ได้เชื่อมต่อบัญชี YouTube — กรุณาไปที่ ตั้งค่า (⚙) → ตั้งค่าขั้นสูง → ข้อ 5</span>
+              </div>
+            )}
+            {ytConnectedChannel && (
+              <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                ช่องที่เชื่อมต่อ: <strong>{ytConnectedChannel}</strong>
+              </div>
+            )}
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+              <div className="muted" style={{ fontSize: 12 }}>
+                ไฟล์: <strong>{ytUploadFile.split(/[\\/]/).pop()}</strong>
+              </div>
+              <label>
+                <span>ชื่อวิดีโอ (Title)</span>
+                <input
+                  type="text"
+                  value={ytTitle}
+                  onChange={(e) => setYtTitle(e.target.value)}
+                  disabled={ytUploading}
+                />
+              </label>
+              <label>
+                <span>คำอธิบาย (Description)</span>
+                <textarea
+                  rows={3}
+                  value={ytDesc}
+                  onChange={(e) => setYtDesc(e.target.value)}
+                  disabled={ytUploading}
+                />
+              </label>
+              <div className="align-grid">
+                <label>
+                  <span>แท็ก (คั่นด้วยลูกน้ำ ,)</span>
+                  <input
+                    type="text"
+                    value={ytTags}
+                    onChange={(e) => setYtTags(e.target.value)}
+                    disabled={ytUploading}
+                  />
+                </label>
+                <label>
+                  <span>ความเป็นส่วนตัว</span>
+                  <select
+                    value={ytPrivacy}
+                    onChange={(e) =>
+                      setYtPrivacy(e.target.value as "private" | "unlisted" | "public")
+                    }
+                    disabled={ytUploading}
+                  >
+                    <option value="private">Private (ส่วนตัว)</option>
+                    <option value="unlisted">Unlisted (มีลิงก์ดูได้)</option>
+                    <option value="public">Public (สาธารณะ)</option>
+                  </select>
+                </label>
+              </div>
+
+              {ytProgress && (
+                <div className="pct-progress-wrap">
+                  <div className="pct-progress-bar">
+                    <div
+                      className="pct-progress-fill"
+                      style={{ width: `${ytProgress.pct}%` }}
+                    />
+                  </div>
+                  <span className="pct-progress-text">
+                    {ytProgress.pct}% · {ytProgress.label}
+                  </span>
+                </div>
+              )}
+
+              {ytUploadedUrl && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--ok)", background: "var(--bg-raised)" }}>
+                  <CheckCircle2 size={15} style={{ color: "var(--ok)" }} />
+                  <span style={{ flex: 1, fontSize: 12.5 }}>{ytUploadedUrl}</span>
+                  <button type="button" onClick={() => void openUrl(ytUploadedUrl)}>
+                    <ExternalLink size={13} /> เปิดดูบน YouTube
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-actions" style={{ marginTop: 14 }}>
+              <button
+                type="button"
+                onClick={() => setYtMinimized(true)}
+                title="ซ่อนหน้าต่างนี้และทำงานอื่นต่อระหว่างอัปโหลด"
+              >
+                ทำงานเบื้องหลัง
+              </button>
+              <span className="spacer" />
+              <button
+                type="button"
+                disabled={ytUploading}
+                onClick={() => setYtUploadFile(null)}
+              >
+                ปิด
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={ytUploading || !ytTitle.trim()}
+                onClick={() => void runYouTubeUpload()}
+              >
+                {ytUploading ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}
+                {ytUploading ? "กำลังอัปโหลด…" : "เริ่มอัปโหลด"}
               </button>
             </div>
           </div>

@@ -9,7 +9,10 @@ import {
   KeyRound,
   Loader2,
   Play,
+  Plus,
   Square,
+  Trash2,
+  X,
 } from "lucide-react";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
@@ -55,7 +58,41 @@ export function AlignPanel() {
   const [savedSrtModalPath, setSavedSrtModalPath] = useState<string | null>(null);
   const [activeRun, setActiveRun] = useState<"align" | "api" | "batchAlign" | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [showVocabModal, setShowVocabModal] = useState(false);
+  const [newVocabInput, setNewVocabInput] = useState("");
   const apiStopRef = useRef(false);
+
+  const vocabList = Array.from(
+    new Set(
+      (settings.transcription.vocabulary ?? "")
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  );
+
+  const saveVocabList = (nextList: string[]) => {
+    const clean = Array.from(
+      new Set(nextList.map((s) => s.trim()).filter(Boolean)),
+    ).slice(0, 1000);
+    void saveSettings({
+      ...settings,
+      transcription: {
+        ...settings.transcription,
+        vocabulary: clean.join(", "),
+      },
+    });
+  };
+
+  const addVocabWords = () => {
+    const incoming = newVocabInput
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (incoming.length === 0) return;
+    saveVocabList([...vocabList, ...incoming]);
+    setNewVocabInput("");
+  };
   const batchAlignStopRef = useRef(false);
   const [alignSettings, setAlignSettings] = useState<AlignmentSettings>(
     settings.alignment,
@@ -473,6 +510,16 @@ export function AlignPanel() {
               />
               {t("align.notifySound")}
             </label>
+
+            <button
+              type="button"
+              onClick={() => setShowVocabModal(true)}
+              disabled={running}
+              title="จัดการคลังคำศัพท์เฉพาะทาง (สูงสุด 1,000 คำ)"
+              style={{ padding: "4px 10px", fontSize: 12 }}
+            >
+              <Plus size={13} /> เพิ่มศัพท์เฉพาะทาง ({vocabList.length})
+            </button>
           </div>
 
           <div className="ui-card-group">
@@ -623,10 +670,7 @@ export function AlignPanel() {
       )}
 
       {savedSrtModalPath && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setSavedSrtModalPath(null)}
-        >
+        <div className="modal-backdrop">
           <div className="modal modal-narrow" onClick={(e) => e.stopPropagation()}>
             <h2>
               <CheckCircle2 size={18} style={{ color: "var(--ok)" }} />{" "}
@@ -666,6 +710,121 @@ export function AlignPanel() {
                 type="button"
                 className="primary"
                 onClick={() => setSavedSrtModalPath(null)}
+              >
+                ปิด
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showVocabModal && (
+        <div className="modal-backdrop">
+          <div
+            className="modal modal-narrow"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 520 }}
+          >
+            <h2>
+              <Plus size={16} /> คลังคำศัพท์เฉพาะทาง ({vocabList.length} / 1,000 คำ)
+              <span className="spacer" />
+              <button
+                type="button"
+                className="icon-only"
+                onClick={() => setShowVocabModal(false)}
+                aria-label="ปิด"
+              >
+                <X size={14} />
+              </button>
+            </h2>
+
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <input
+                type="text"
+                style={{ flex: 1 }}
+                value={newVocabInput}
+                onChange={(e) => setNewVocabInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addVocabWords();
+                  }
+                }}
+                placeholder="พิมพ์คำศัพท์ใหม่ (เพิ่มหลายคำคั่นด้วย , ได้)"
+              />
+              <button
+                type="button"
+                className="primary"
+                onClick={addVocabWords}
+                disabled={!newVocabInput.trim()}
+              >
+                <Plus size={14} /> เพิ่มคำ
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                marginTop: 12,
+                maxHeight: 320,
+                overflowY: "auto",
+                paddingRight: 2,
+              }}
+            >
+              {vocabList.length === 0 ? (
+                <p className="muted" style={{ textAlign: "center", padding: "20px 0", fontSize: 12.5 }}>
+                  ยังไม่มีคำศัพท์ในคลัง — พิมพ์คำด้านบนเพื่อเพิ่มได้เลยครับ
+                </p>
+              ) : (
+                vocabList.map((word, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <span
+                      className="muted"
+                      style={{ width: 32, textAlign: "right", fontSize: 12.5, flexShrink: 0 }}
+                    >
+                      {idx + 1}.
+                    </span>
+                    <input
+                      type="text"
+                      style={{ flex: 1 }}
+                      value={word}
+                      onChange={(e) => {
+                        const next = [...vocabList];
+                        next[idx] = e.target.value;
+                        saveVocabList(next);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="icon-only"
+                      title="ลบคำนี้"
+                      onClick={() => {
+                        const next = vocabList.filter((_, i) => i !== idx);
+                        saveVocabList(next);
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="modal-actions" style={{ marginTop: 14 }}>
+              <span className="spacer" />
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setShowVocabModal(false)}
               >
                 ปิด
               </button>

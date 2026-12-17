@@ -31,7 +31,7 @@ export function TimingDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop">
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>
           <Clock size={15} /> {t("tools.timing")}

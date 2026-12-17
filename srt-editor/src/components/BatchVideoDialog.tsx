@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
@@ -32,6 +33,36 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
   const [onlyExistingSrt, setOnlyExistingSrt] = useState(true);
   const [items, setItems] = useState<BatchVideoItem[]>(savedItems);
   const [unmatchedSrts, setUnmatchedSrts] = useState<UnmatchedTxt[]>([]);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+
+  const onHeaderPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("button, input, select, a")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: dragOffset.x,
+      origY: dragOffset.y,
+    };
+  };
+
+  const onHeaderPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!dragRef.current) return;
+    setDragOffset({
+      x: dragRef.current.origX + (e.clientX - dragRef.current.startX),
+      y: dragRef.current.origY + (e.clientY - dragRef.current.startY),
+    });
+  };
+
+  const onHeaderPointerUp = () => {
+    dragRef.current = null;
+  };
 
   const doScan = async (dir: string, rec: boolean) => {
     try {
@@ -77,16 +108,26 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
+  return createPortal(
+    <div className="modal-backdrop">
       <div
         className="modal modal-wide align-modal batch-align-modal"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="batch-video-dialog-title"
+        style={{
+          transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`,
+        }}
       >
-        <header>
+        <header
+          onPointerDown={onHeaderPointerDown}
+          onPointerMove={onHeaderPointerMove}
+          onPointerUp={onHeaderPointerUp}
+          onPointerCancel={onHeaderPointerUp}
+          style={{ cursor: "move", userSelect: "none", touchAction: "none" }}
+          title="ลากเพื่อย้ายตำแหน่งหน้าต่าง"
+        >
           <h2>
             <FolderOpen size={16} /> <span id="batch-video-dialog-title">{t("batchVideo.title")}</span>
           </h2>
@@ -270,6 +311,7 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
           </button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -2230,7 +2230,18 @@ button.tab.current {
 
 /* Batch Align Dialog */
 .batch-align-modal {
-  max-height: 84vh;
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.batch-align-modal > header,
+.batch-align-modal > .align-top-row,
+.batch-align-modal > .batch-align-summary,
+.batch-align-modal > .batch-align-unmatched,
+.batch-align-modal > footer {
+  flex-shrink: 0;
 }
 
 .batch-align-summary {
@@ -2257,7 +2268,9 @@ button.tab.current {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 360px;
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: 50vh;
   overflow-y: auto;
 }
 

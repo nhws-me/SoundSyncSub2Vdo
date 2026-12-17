@@ -10,6 +10,7 @@ mod files;
 pub mod gemini;
 mod info;
 pub mod translate;
+pub mod youtube;
 
 use tauri::Manager;
 
@@ -70,7 +71,11 @@ pub fn run() {
             db::settings_set,
             db::usage_get_month,
             db::usage_add,
-            db::usage_reset_month
+            db::usage_reset_month,
+            youtube::youtube_auth_status,
+            youtube::youtube_auth_start,
+            youtube::youtube_auth_logout,
+            youtube::youtube_upload_video
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

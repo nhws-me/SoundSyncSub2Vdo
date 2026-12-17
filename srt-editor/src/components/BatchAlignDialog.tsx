@@ -120,10 +120,7 @@ export function BatchAlignDialog({
   if (!open) return null;
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-    >
+    <div className="modal-backdrop">
       <div
         className="modal modal-wide align-modal batch-align-modal"
         onClick={(e) => e.stopPropagation()}
