@@ -692,10 +692,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   <span>คลังคำศัพท์เฉพาะทาง (คั่นด้วยลูกน้ำ , หรือขึ้นบรรทัดใหม่ — สูงสุด 1,000 คำ)</span>
                   <textarea
                     rows={3}
-                    value={draft.transcription.prompt}
+                    value={draft.transcription.vocabulary ?? ""}
                     onChange={(e) =>
                       patch({
-                        transcription: { ...draft.transcription, prompt: e.target.value },
+                        transcription: { ...draft.transcription, vocabulary: e.target.value },
                       })
                     }
                     placeholder="เช่น Case Study, ฝันในฝัน, ดุสิตบุรี"
@@ -825,17 +825,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   value={draft.transcription.prompt}
                   onChange={(e) =>
                     patchStage("transcription", { prompt: e.target.value })
-                  }
-                />
-              </label>
-              <label>
-                {t("settings.vocabulary")}
-                <textarea
-                  rows={3}
-                  value={draft.transcription.vocabulary}
-                  placeholder={t("settings.vocabularyPlaceholder")}
-                  onChange={(e) =>
-                    patchStage("transcription", { vocabulary: e.target.value })
                   }
                 />
               </label>

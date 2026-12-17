@@ -155,10 +155,14 @@ export function AlignPanel() {
     let doneCount = 0;
     let errorCount = 0;
 
-    const vocab = settings.transcription.prompt
-      .split(/[\n,;]+/)
-      .map((v) => v.trim())
-      .filter(Boolean);
+    const vocab = Array.from(
+      new Set(
+        (settings.transcription.vocabulary ?? "")
+          .split(/[\n,;]+/)
+          .map((v) => v.trim())
+          .filter(Boolean),
+      ),
+    );
 
     let processed = 0;
     for (let i = 0; i < batchAlignItems.length; i++) {
@@ -316,16 +320,14 @@ export function AlignPanel() {
           shouldStop: () => apiStopRef.current,
         });
       } else {
-        const defaultVocab = [
-          "Case Study", "เคสสตั๊ดดี้", "ฝันในฝัน", "ภุมมเทวา",
-          "อากาสเทวา", "ดุสิตบุรี", "วงบุญพิเศษ", "เขตบรมโพธิสัตว์",
-          "กุศล", "อกุศล", "อายุขัย", "กฎแห่งกรรม", "นายนิรยบาล", "ลูกพระราชฯ",
-        ];
-        const extraVocab = (settings.transcription.vocabulary ?? "")
-          .split(/[\n,]+/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const vocab = Array.from(new Set([...defaultVocab, ...extraVocab]));
+        const vocab = Array.from(
+          new Set(
+            (settings.transcription.vocabulary ?? "")
+              .split(/[\n,;]+/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
+        );
 
         const unlisten = await listen<string>("align-progress", (e) => {
           appendLog(`[Gemini Transcribe 1] ${e.payload}`, "info");
