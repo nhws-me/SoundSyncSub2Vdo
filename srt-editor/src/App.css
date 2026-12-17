@@ -114,6 +114,33 @@
   --wave-cursor: #e5e7eb;
 }
 
+/* EVA-01: deep purple base, EVA neon green tabs/primary, warning orange. */
+:root[data-theme="eva-01"] {
+  color-scheme: dark;
+  --bg: #1b1429;
+  --bg-panel: #281e3d;
+  --bg-raised: #342750;
+  --border: #49386e;
+  --text: #f1ecfa;
+  --muted: #a99bc9;
+  --accent: #5cd669;
+  --accent-strong: #6ee77a;
+  --accent-soft: rgba(92, 214, 105, 0.18);
+  --on-accent: #0d1f11;
+  --tab-active: #5cd669;
+  --tab-active-soft: rgba(92, 214, 105, 0.22);
+  --on-tab-active: #0d1f11;
+  --ok: #6ee77a;
+  --err: #ff5c77;
+  --warn: #e86f2c;
+  --warn-bg: rgba(232, 111, 44, 0.18);
+  --warn-border: rgba(245, 132, 52, 0.72);
+  --warn-text: #ffab73;
+  --wave: #55427d;
+  --wave-progress: #5cd669;
+  --wave-cursor: #f58434;
+}
+
 :root[data-theme="eva-01"] {
   color-scheme: dark;
   --bg: #1b1429;
