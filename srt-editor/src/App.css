@@ -114,6 +114,33 @@
   --wave-cursor: #e5e7eb;
 }
 
+:root[data-theme="eva-01"] {
+  color-scheme: dark;
+  --bg: #1b1429;
+  --bg-panel: #281e3d;
+  --bg-raised: #342750;
+  --border: #4a3870;
+  --text: #f3effa;
+  --muted: #b8add0;
+  --accent: #5cd669;
+  --accent-strong: #6ee77a;
+  --accent-soft: rgba(92, 214, 105, 0.18);
+  --on-accent: #0c1f0f;
+  --tab-active: #5cd669;
+  --tab-active-soft: rgba(92, 214, 105, 0.22);
+  --on-tab-active: #0c1f0f;
+  --ok: #6ee77a;
+  --err: #ff6b6b;
+  --warn: #e86f2c;
+  --warn-bg: rgba(232, 111, 44, 0.16);
+  --warn-border: rgba(245, 132, 52, 0.65);
+  --warn-text: #ffad73;
+  --shadow: 0 8px 24px rgba(10, 6, 18, 0.55);
+  --wave: #4c3b73;
+  --wave-progress: #5cd669;
+  --wave-cursor: #f58434;
+}
+
 :root[data-theme="calm"] {
   color-scheme: light;
   --bg: #f3f7f6;
