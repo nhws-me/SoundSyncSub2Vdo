@@ -18,18 +18,26 @@ export type ThemeMode =
 
 export type UiFontId = "tahoma" | "leelawadee" | "ibm-plex" | "noto-sans" | "serif-sarabun";
 
-export const THEME_PRESETS: Array<{ id: ThemeMode; label: string }> = [
-  { id: "clean-sky", label: "Clean Sky (ขาวฟ้าสะอาดตา)" },
-  { id: "tactile-teal", label: "Tactile Teal (ครีมเขียวเข้ม)" },
-  { id: "mint-sage", label: "Mint Sage (เขียวมิ้นต์นุ่มนวล)" },
-  { id: "cozy-planner", label: "Cozy Planner (ครีมน้ำตาลพาสเทล)" },
-  { id: "sakura", label: "Sakura Blossom (ชมพูซากุระ)" },
-  { id: "dhamma", label: "Dhamma (น้ำตาลทอง)" },
-  { id: "indigo", label: "Indigo (ขาวม่วง)" },
-  { id: "studio-dark", label: "Studio Dark (มืดเขียวมิ้นต์)" },
-  { id: "eva-01", label: "EVA-01 (ม่วง-เขียว-ส้ม)" },
-  { id: "crimson-obsidian", label: "Crimson Obsidian (ดำด้าน-แดงเงา)" },
-  { id: "calm", label: "Calm (เขียวสบายตา)" },
+export interface ThemePreset {
+  id: ThemeMode;
+  label: string;
+  group: "light" | "dark";
+  /** [background, tab/accent, status/warn] */
+  swatches: [string, string, string];
+}
+
+export const THEME_PRESETS: ThemePreset[] = [
+  { id: "clean-sky", label: "Clean Sky (ขาวฟ้าสะอาดตา)", group: "light", swatches: ["#f6f8fb", "#2563eb", "#f59e0b"] },
+  { id: "tactile-teal", label: "Tactile Teal (ครีมเขียวเข้ม)", group: "light", swatches: ["#fdfbf7", "#006d77", "#e29578"] },
+  { id: "mint-sage", label: "Mint Sage (เขียวมิ้นต์นุ่มนวล)", group: "light", swatches: ["#f3f6f4", "#3d6b58", "#d97706"] },
+  { id: "cozy-planner", label: "Cozy Planner (ครีมน้ำตาลพาสเทล)", group: "light", swatches: ["#faf7f2", "#8b5e3c", "#d97706"] },
+  { id: "sakura", label: "Sakura Blossom (ชมพูซากุระ)", group: "light", swatches: ["#fdf6f8", "#d64d7a", "#e67e22"] },
+  { id: "dhamma", label: "Dhamma (น้ำตาลทอง)", group: "light", swatches: ["#faf6ef", "#b8732a", "#d97706"] },
+  { id: "indigo", label: "Indigo (ขาวม่วง)", group: "light", swatches: ["#f6f6fb", "#5b4fe9", "#f59e0b"] },
+  { id: "calm", label: "Calm (เขียวสบายตา)", group: "light", swatches: ["#f3f7f6", "#3d796b", "#f59e0b"] },
+  { id: "studio-dark", label: "Studio Dark (มืดเขียวมิ้นต์)", group: "dark", swatches: ["#12161f", "#22c5a5", "#f59e0b"] },
+  { id: "eva-01", label: "EVA-01 (ม่วง-เขียว-ส้ม)", group: "dark", swatches: ["#1b1429", "#5cd669", "#e86f2c"] },
+  { id: "crimson-obsidian", label: "Crimson Obsidian (ดำด้าน-แดงเงา)", group: "dark", swatches: ["#121215", "#e03131", "#f59f00"] },
 ];
 
 export const UI_FONT_PRESETS: Array<{ id: UiFontId; label: string; css: string }> = [

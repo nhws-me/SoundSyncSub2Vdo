@@ -2799,6 +2799,36 @@ button.needs-input {
   font-weight: 600;
 }
 
+.toolbar-picker-group + .toolbar-picker-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.toolbar-picker-group-label {
+  padding: 2px 8px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.theme-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.theme-swatch-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+}
+
 /* Soft Tactile Card Layout (Layout 2) */
 .ui-toolbar-stack {
   display: flex;

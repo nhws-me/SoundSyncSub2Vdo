@@ -112,20 +112,32 @@ export function Toolbar() {
           </button>
           {openPicker === "theme" && (
             <div className="toolbar-picker-menu" role="menu" aria-label={t("toolbar.themePicker")}>
-              {THEME_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={store.settings.theme === preset.id}
-                  className={store.settings.theme === preset.id ? "toolbar-picker-option selected" : "toolbar-picker-option"}
-                  onClick={() => {
-                    store.setTheme(preset.id as ThemeMode);
-                    setOpenPicker(null);
-                  }}
-                >
-                  {preset.label}
-                </button>
+              {(["light", "dark"] as const).map((group) => (
+                <div key={group} className="toolbar-picker-group">
+                  <div className="toolbar-picker-group-label">
+                    {group === "light" ? "Light Themes" : "Dark Themes"}
+                  </div>
+                  {THEME_PRESETS.filter((p) => p.group === group).map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={store.settings.theme === preset.id}
+                      className={store.settings.theme === preset.id ? "toolbar-picker-option selected" : "toolbar-picker-option"}
+                      onClick={() => {
+                        store.setTheme(preset.id as ThemeMode);
+                        setOpenPicker(null);
+                      }}
+                    >
+                      <span className="theme-swatches" aria-hidden="true">
+                        {preset.swatches.map((color, idx) => (
+                          <span key={idx} className="theme-swatch-dot" style={{ backgroundColor: color }} />
+                        ))}
+                      </span>
+                      <span>{preset.label}</span>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
           )}
