@@ -120,7 +120,7 @@
   --bg: #1b1429;
   --bg-panel: #281e3d;
   --bg-raised: #342750;
-  --border: #49386e;
+  --border: rgba(232, 111, 44, 0.45);
   --text: #f1ecfa;
   --muted: #a99bc9;
   --accent: #5cd669;
@@ -147,7 +147,7 @@
   --bg: #121215;
   --bg-panel: #1b1b20;
   --bg-raised: #24242b;
-  --border: #32323b;
+  --border: rgba(245, 159, 0, 0.42);
   --text: #f0eff4;
   --muted: #9896a3;
   --accent: #c92a2a;
@@ -2829,10 +2829,11 @@ button.needs-input {
   z-index: 300;
   display: flex;
   flex-direction: column;
-  min-width: 210px;
-  max-height: min(60vh, 360px);
-  overflow: auto;
-  padding: 6px;
+  min-width: 220px;
+  max-height: min(65vh, 420px);
+  overflow-y: auto;
+  padding: 5px;
+  gap: 1px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--bg-panel);
@@ -2847,8 +2848,10 @@ button.needs-input {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-  border-radius: 8px;
-  padding: 6px 10px;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  gap: 7px;
   color: var(--text);
 }
 
