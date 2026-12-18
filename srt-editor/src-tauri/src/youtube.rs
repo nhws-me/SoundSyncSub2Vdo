@@ -18,6 +18,8 @@ pub struct YouTubeAuthStatus {
 pub struct YouTubeUploadResult {
     pub video_id: String,
     pub url: String,
+    pub thumbnail_applied: bool,
+    pub thumbnail_warning: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -250,6 +252,7 @@ pub async fn youtube_upload_video(
     category_id: Option<String>,
     default_language: Option<String>,
     made_for_kids: Option<bool>,
+    auto_thumbnail: Option<bool>,
 ) -> Result<YouTubeUploadResult, String> {
     let token_path = token_file_path(&app)?;
     if !token_path.exists() {
@@ -279,12 +282,14 @@ pub async fn youtube_upload_video(
         .unwrap_or("th")
         .to_string();
     let for_kids = if made_for_kids.unwrap_or(false) { "1" } else { "0" }.to_string();
+    let auto_thumb = if auto_thumbnail.unwrap_or(true) { "1" } else { "0" }.to_string();
+    let ffmpeg_bin = crate::audio::resolve_bin("ffmpeg");
 
     tokio::task::spawn_blocking(move || {
         let script = r#"
-import json, os, sys, urllib.error, urllib.parse, urllib.request
+import json, os, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
-token_path, video_path, title, description, tags_json, privacy, cat_id, lang, for_kids = sys.argv[1:10]
+token_path, video_path, title, description, tags_json, privacy, cat_id, lang, for_kids, auto_thumb, ffmpeg_bin = sys.argv[1:12]
 with open(token_path, "r", encoding="utf-8") as f:
     tok = json.load(f)
 
@@ -385,9 +390,75 @@ with open(video_path, "rb") as vf:
 if not video_id:
     raise RuntimeError("อัปโหลดจบแล้วแต่ไม่ได้รับ Video ID จาก YouTube")
 
+thumb_applied = False
+thumb_warning = None
+if auto_thumb == "1":
+    sys.stderr.write("PROGRESS|99|กำลังสร้างและอัปโหลดภาพปก (Thumbnail)…\n")
+    sys.stderr.flush()
+    tmp_jpg = None
+    try:
+        fd, tmp_jpg = tempfile.mkstemp(prefix="yt_thumb_", suffix=".jpg")
+        os.close(fd)
+        for qv in ("3", "8"):
+            proc = subprocess.run(
+                [
+                    ffmpeg_bin or "ffmpeg",
+                    "-y",
+                    "-i",
+                    video_path,
+                    "-vframes",
+                    "1",
+                    "-q:v",
+                    qv,
+                    "-vf",
+                    "scale='min(1280,iw)':-2",
+                    tmp_jpg,
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+            )
+            if proc.returncode == 0 and os.path.exists(tmp_jpg) and os.path.getsize(tmp_jpg) <= 2 * 1024 * 1024:
+                break
+        if os.path.exists(tmp_jpg) and os.path.getsize(tmp_jpg) > 0:
+            with open(tmp_jpg, "rb") as tf:
+                thumb_bytes = tf.read()
+            if len(thumb_bytes) <= 2 * 1024 * 1024:
+                t_req = urllib.request.Request(
+                    f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={urllib.parse.quote(video_id)}&uploadType=media",
+                    data=thumb_bytes,
+                    method="POST",
+                    headers={
+                        "Authorization": f"Bearer {access_token}",
+                        "Content-Type": "image/jpeg",
+                        "Content-Length": str(len(thumb_bytes)),
+                    },
+                )
+                with urllib.request.urlopen(t_req, timeout=45):
+                    thumb_applied = True
+            else:
+                thumb_warning = "ขนาดภาพปกเกิน 2 MB — ข้ามการตั้งภาพปกอัตโนมัติ"
+        else:
+            thumb_warning = "ดึงเฟรมแรกด้วย FFmpeg ไม่สำเร็จ — ข้ามการตั้งภาพปกอัตโนมัติ"
+    except urllib.error.HTTPError as te:
+        if te.code == 403:
+            thumb_warning = "ช่อง YouTube ยังไม่ได้ยืนยันเบอร์โทรสำหรับภาพปกแบบกำหนดเอง — ข้ามการตั้งภาพปกอย่างปลอดภัย"
+        else:
+            thumb_warning = f"ตั้งภาพปกไม่สำเร็จ (HTTP {te.code})"
+    except Exception as te:
+        thumb_warning = f"ตั้งภาพปกไม่สำเร็จ: {te}"
+    finally:
+        if tmp_jpg and os.path.exists(tmp_jpg):
+            try:
+                os.remove(tmp_jpg)
+            except Exception:
+                pass
+
 print(json.dumps({
     "videoId": video_id,
     "url": f"https://youtu.be/{video_id}",
+    "thumbnailApplied": thumb_applied,
+    "thumbnailWarning": thumb_warning,
 }, ensure_ascii=True), flush=True)
 "#;
         let mut child = Command::new(&py)
@@ -405,6 +476,8 @@ print(json.dumps({
                 &cat_id,
                 &lang,
                 &for_kids,
+                &auto_thumb,
+                &ffmpeg_bin,
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -453,6 +526,14 @@ print(json.dumps({
         Ok(YouTubeUploadResult {
             video_id: v.get("videoId").and_then(|x| x.as_str()).unwrap_or("").to_string(),
             url: v.get("url").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            thumbnail_applied: v
+                .get("thumbnailApplied")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false),
+            thumbnail_warning: v
+                .get("thumbnailWarning")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string()),
         })
     })
     .await

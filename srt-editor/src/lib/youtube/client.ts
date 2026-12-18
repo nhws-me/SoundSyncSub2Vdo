@@ -9,6 +9,8 @@ export interface YouTubeAuthStatus {
 export interface YouTubeUploadResult {
   videoId: string;
   url: string;
+  thumbnailApplied?: boolean;
+  thumbnailWarning?: string | null;
 }
 
 export interface YouTubeUploadProgress {
@@ -40,6 +42,7 @@ export interface YouTubeUploadOptions {
   categoryId?: string;
   defaultLanguage?: string;
   madeForKids?: boolean;
+  autoThumbnail?: boolean;
 }
 
 export async function youtubeUploadVideo(
@@ -61,5 +64,6 @@ export async function youtubeUploadVideo(
     categoryId: options?.categoryId ?? "22",
     defaultLanguage: options?.defaultLanguage ?? "th",
     madeForKids: options?.madeForKids ?? false,
+    autoThumbnail: options?.autoThumbnail ?? true,
   });
 }

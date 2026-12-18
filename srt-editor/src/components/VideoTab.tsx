@@ -712,6 +712,7 @@ export function VideoTab() {
   const [ytTags, setYtTags] = useState("");
   const [ytPrivacy, setYtPrivacy] = useState<"private" | "unlisted" | "public">("private");
   const [ytCategory, setYtCategory] = useState("22");
+  const [ytAutoThumbnail, setYtAutoThumbnail] = useState(true);
   const [ytUploading, setYtUploading] = useState(false);
   const [ytProgress, setYtProgress] = useState<YouTubeUploadProgress | null>(null);
   const [ytUploadedUrl, setYtUploadedUrl] = useState<string | null>(null);
@@ -782,9 +783,15 @@ export function VideoTab() {
           categoryId: ytCategory,
           defaultLanguage: "th",
           madeForKids: false,
+          autoThumbnail: ytAutoThumbnail,
         },
       );
       setYtUploadedUrl(res.url);
+      if (res.thumbnailApplied) {
+        appendLog("ตั้งภาพปก YouTube อัตโนมัติจากฉากแรกเรียบร้อย", "ok");
+      } else if (res.thumbnailWarning) {
+        appendLog(`[YouTube Thumbnail] ${res.thumbnailWarning}`, "info");
+      }
       appendLog(`อัปโหลด YouTube สำเร็จ: ${res.url}`, "ok");
       toast.ok(`อัปโหลดขึ้น YouTube สำเร็จ (${res.videoId})`);
     } catch (e) {
@@ -2213,6 +2220,15 @@ export function VideoTab() {
                   ภาษา: <strong>ไทย (th)</strong> · Made for Kids: <strong>ไม่ใช่</strong>
                 </div>
               </div>
+              <label className="ambient-check-item">
+                <input
+                  type="checkbox"
+                  checked={ytAutoThumbnail}
+                  disabled={ytUploading}
+                  onChange={(e) => setYtAutoThumbnail(e.target.checked)}
+                />
+                <span>ตั้งภาพปก (Thumbnail) อัตโนมัติจากฉากแรกของวิดีโอ</span>
+              </label>
 
               {ytProgress && (
                 <div className="pct-progress-wrap">
