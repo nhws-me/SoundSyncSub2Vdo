@@ -20,6 +20,15 @@ pub struct YouTubeUploadResult {
     pub url: String,
     pub thumbnail_applied: bool,
     pub thumbnail_warning: Option<String>,
+    pub playlist_added: bool,
+    pub playlist_warning: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YouTubePlaylist {
+    pub id: String,
+    pub title: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -142,7 +151,7 @@ params = urllib.parse.urlencode({
     "client_id": client_id,
     "redirect_uri": redirect_uri,
     "response_type": "code",
-    "scope": "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
+    "scope": "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube",
     "access_type": "offline",
     "prompt": "consent",
 })
@@ -241,6 +250,82 @@ print(json.dumps({
 }
 
 #[tauri::command]
+pub async fn youtube_list_playlists(
+    app: AppHandle,
+    python_path: String,
+) -> Result<Vec<YouTubePlaylist>, String> {
+    let token_path = token_file_path(&app)?;
+    if !token_path.exists() {
+        return Ok(Vec::new());
+    }
+    let py = resolve_python(&python_path);
+    let token_str = token_path.to_string_lossy().into_owned();
+
+    tokio::task::spawn_blocking(move || {
+        let script = r#"
+import json, sys, urllib.parse, urllib.request
+
+token_path = sys.argv[1]
+with open(token_path, "r", encoding="utf-8") as f:
+    tok = json.load(f)
+
+refresh_data = urllib.parse.urlencode({
+    "client_id": tok["client_id"],
+    "client_secret": tok["client_secret"],
+    "refresh_token": tok["refresh_token"],
+    "grant_type": "refresh_token",
+}).encode("utf-8")
+req = urllib.request.Request(
+    "https://oauth2.googleapis.com/token",
+    data=refresh_data,
+    method="POST",
+    headers={"Content-Type": "application/x-www-form-urlencoded"},
+)
+with urllib.request.urlopen(req, timeout=25) as resp:
+    access_token = json.loads(resp.read().decode("utf-8"))["access_token"]
+
+pl_req = urllib.request.Request(
+    "https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=50",
+    headers={"Authorization": f"Bearer {access_token}"},
+)
+with urllib.request.urlopen(pl_req, timeout=25) as pl_resp:
+    data = json.loads(pl_resp.read().decode("utf-8"))
+
+items = []
+for it in data.get("items") or []:
+    pid = it.get("id", "")
+    title = (it.get("snippet") or {}).get("title", "")
+    if pid and title:
+        items.append({"id": pid, "title": title})
+
+print(json.dumps(items, ensure_ascii=True), flush=True)
+"#;
+        let out = Command::new(&py)
+            .env("PYTHONUTF8", "1")
+            .env("PYTHONIOENCODING", "utf-8")
+            .args(["-c", script, &token_str])
+            .output()
+            .map_err(|e| format!("cannot launch {py}: {e}"))?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let line = stdout.lines().last().unwrap_or("[]").trim();
+        let arr: Vec<serde_json::Value> = serde_json::from_str(line).unwrap_or_default();
+        Ok(arr
+            .into_iter()
+            .filter_map(|v| {
+                let id = v.get("id")?.as_str()?.to_string();
+                let title = v.get("title")?.as_str()?.to_string();
+                Some(YouTubePlaylist { id, title })
+            })
+            .collect())
+    })
+    .await
+    .map_err(|e| format!("youtube list playlists failed: {e}"))?
+}
+
+#[tauri::command]
 pub async fn youtube_upload_video(
     app: AppHandle,
     python_path: String,
@@ -253,6 +338,7 @@ pub async fn youtube_upload_video(
     default_language: Option<String>,
     made_for_kids: Option<bool>,
     auto_thumbnail: Option<bool>,
+    playlist_id: Option<String>,
 ) -> Result<YouTubeUploadResult, String> {
     let token_path = token_file_path(&app)?;
     if !token_path.exists() {
@@ -284,12 +370,13 @@ pub async fn youtube_upload_video(
     let for_kids = if made_for_kids.unwrap_or(false) { "1" } else { "0" }.to_string();
     let auto_thumb = if auto_thumbnail.unwrap_or(true) { "1" } else { "0" }.to_string();
     let ffmpeg_bin = crate::audio::resolve_bin("ffmpeg");
+    let pl_id = playlist_id.unwrap_or_default().trim().to_string();
 
     tokio::task::spawn_blocking(move || {
         let script = r#"
 import json, os, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
-token_path, video_path, title, description, tags_json, privacy, cat_id, lang, for_kids, auto_thumb, ffmpeg_bin = sys.argv[1:12]
+token_path, video_path, title, description, tags_json, privacy, cat_id, lang, for_kids, auto_thumb, ffmpeg_bin, pl_id = sys.argv[1:13]
 with open(token_path, "r", encoding="utf-8") as f:
     tok = json.load(f)
 
@@ -454,11 +541,45 @@ if auto_thumb == "1":
             except Exception:
                 pass
 
+playlist_added = False
+playlist_warning = None
+if pl_id:
+    try:
+        pl_body = json.dumps({
+            "snippet": {
+                "playlistId": pl_id,
+                "resourceId": {
+                    "kind": "youtube#video",
+                    "videoId": video_id,
+                },
+            }
+        }).encode("utf-8")
+        pl_req = urllib.request.Request(
+            "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet",
+            data=pl_body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json; charset=UTF-8",
+            },
+        )
+        with urllib.request.urlopen(pl_req, timeout=30):
+            playlist_added = True
+    except urllib.error.HTTPError as pe:
+        if pe.code == 403:
+            playlist_warning = "สิทธิ์เชื่อมต่อเดิมยังไม่รองรับการเพิ่มเข้า Playlist — กรุณากดยกเลิกแล้วเชื่อมต่อบัญชี YouTube ใหม่"
+        else:
+            playlist_warning = f"เพิ่มเข้า Playlist ไม่สำเร็จ (HTTP {pe.code})"
+    except Exception as pe:
+        playlist_warning = f"เพิ่มเข้า Playlist ไม่สำเร็จ: {pe}"
+
 print(json.dumps({
     "videoId": video_id,
     "url": f"https://youtu.be/{video_id}",
     "thumbnailApplied": thumb_applied,
     "thumbnailWarning": thumb_warning,
+    "playlistAdded": playlist_added,
+    "playlistWarning": playlist_warning,
 }, ensure_ascii=True), flush=True)
 "#;
         let mut child = Command::new(&py)
@@ -478,6 +599,7 @@ print(json.dumps({
                 &for_kids,
                 &auto_thumb,
                 &ffmpeg_bin,
+                &pl_id,
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -532,6 +654,14 @@ print(json.dumps({
                 .unwrap_or(false),
             thumbnail_warning: v
                 .get("thumbnailWarning")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string()),
+            playlist_added: v
+                .get("playlistAdded")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false),
+            playlist_warning: v
+                .get("playlistWarning")
                 .and_then(|x| x.as_str())
                 .map(|s| s.to_string()),
         })

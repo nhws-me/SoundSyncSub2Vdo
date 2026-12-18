@@ -22,7 +22,9 @@ import {
 } from "lucide-react";
 import {
   youtubeAuthStatus,
+  youtubeListPlaylists,
   youtubeUploadVideo,
+  type YouTubePlaylist,
   type YouTubeUploadProgress,
 } from "../lib/youtube/client";
 import { buildYouTubeTemplate } from "../lib/youtube/templates";
@@ -713,6 +715,14 @@ export function VideoTab() {
   const [ytPrivacy, setYtPrivacy] = useState<"private" | "unlisted" | "public">("private");
   const [ytCategory, setYtCategory] = useState("22");
   const [ytAutoThumbnail, setYtAutoThumbnail] = useState(true);
+  const [ytPlaylists, setYtPlaylists] = useState<YouTubePlaylist[]>([]);
+  const [ytPlaylistId, setYtPlaylistId] = useState<string>(() => {
+    try {
+      return localStorage.getItem("srt-editor.yt-last-playlist") ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [ytUploading, setYtUploading] = useState(false);
   const [ytProgress, setYtProgress] = useState<YouTubeUploadProgress | null>(null);
   const [ytUploadedUrl, setYtUploadedUrl] = useState<string | null>(null);
@@ -750,11 +760,16 @@ export function VideoTab() {
     setYtUploadedUrl(null);
     setYtConnectedChannel(null);
     void youtubeAuthStatus()
-      .then((st) =>
+      .then((st) => {
         setYtConnectedChannel(
           st.connected ? st.channelTitle || "เชื่อมต่อแล้ว" : "",
-        ),
-      )
+        );
+        if (st.connected) {
+          void youtubeListPlaylists(settings.alignment.pythonPath)
+            .then((pls) => setYtPlaylists(pls))
+            .catch(() => {});
+        }
+      })
       .catch(() => setYtConnectedChannel(""));
   };
 
@@ -784,6 +799,7 @@ export function VideoTab() {
           defaultLanguage: "th",
           madeForKids: false,
           autoThumbnail: ytAutoThumbnail,
+          playlistId: ytPlaylistId || undefined,
         },
       );
       setYtUploadedUrl(res.url);
@@ -791,6 +807,11 @@ export function VideoTab() {
         appendLog("ตั้งภาพปก YouTube อัตโนมัติจากฉากแรกเรียบร้อย", "ok");
       } else if (res.thumbnailWarning) {
         appendLog(`[YouTube Thumbnail] ${res.thumbnailWarning}`, "info");
+      }
+      if (res.playlistAdded) {
+        appendLog("เพิ่มวิดีโอเข้า Playlist YouTube เรียบร้อย", "ok");
+      } else if (res.playlistWarning) {
+        appendLog(`[YouTube Playlist] ${res.playlistWarning}`, "info");
       }
       appendLog(`อัปโหลด YouTube สำเร็จ: ${res.url}`, "ok");
       toast.ok(`อัปโหลดขึ้น YouTube สำเร็จ (${res.videoId})`);
@@ -2220,6 +2241,29 @@ export function VideoTab() {
                   ภาษา: <strong>ไทย (th)</strong> · Made for Kids: <strong>ไม่ใช่</strong>
                 </div>
               </div>
+              <label>
+                <span>เพิ่มเข้า Playlist (ไม่บังคับ)</span>
+                <select
+                  value={ytPlaylistId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setYtPlaylistId(val);
+                    try {
+                      localStorage.setItem("srt-editor.yt-last-playlist", val);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  disabled={ytUploading}
+                >
+                  <option value="">— ไม่เพิ่มเข้า Playlist —</option>
+                  {ytPlaylists.map((pl) => (
+                    <option key={pl.id} value={pl.id}>
+                      {pl.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="ambient-check-item">
                 <input
                   type="checkbox"

@@ -11,6 +11,13 @@ export interface YouTubeUploadResult {
   url: string;
   thumbnailApplied?: boolean;
   thumbnailWarning?: string | null;
+  playlistAdded?: boolean;
+  playlistWarning?: string | null;
+}
+
+export interface YouTubePlaylist {
+  id: string;
+  title: string;
 }
 
 export interface YouTubeUploadProgress {
@@ -38,11 +45,18 @@ export async function youtubeAuthLogout(): Promise<void> {
   await invoke("youtube_auth_logout");
 }
 
+export async function youtubeListPlaylists(
+  pythonPath: string,
+): Promise<YouTubePlaylist[]> {
+  return invoke<YouTubePlaylist[]>("youtube_list_playlists", { pythonPath });
+}
+
 export interface YouTubeUploadOptions {
   categoryId?: string;
   defaultLanguage?: string;
   madeForKids?: boolean;
   autoThumbnail?: boolean;
+  playlistId?: string;
 }
 
 export async function youtubeUploadVideo(
@@ -65,5 +79,6 @@ export async function youtubeUploadVideo(
     defaultLanguage: options?.defaultLanguage ?? "th",
     madeForKids: options?.madeForKids ?? false,
     autoThumbnail: options?.autoThumbnail ?? true,
+    playlistId: options?.playlistId || undefined,
   });
 }
