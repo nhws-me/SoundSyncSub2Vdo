@@ -2977,14 +2977,56 @@ button.needs-input {
   flex-wrap: wrap;
 }
 
-.sermon-search {
+.sermon-search-wrap {
+  position: relative;
   flex: 1;
   min-width: 180px;
-  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+}
+
+.sermon-search {
+  width: 100%;
+  padding: 6px 28px 6px 10px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--bg-panel);
   color: var(--text);
+}
+
+.sermon-search-clear {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sermon-search-clear:hover {
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.sermon-search-count {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
 }
 
 .sermon-table-wrap {

@@ -484,17 +484,30 @@ export function AudioClipsTab() {
       {/* Left pane: Search + Quick Actions + Timing Nudge + Table */}
       <div className="sermon-left">
         <div className="sermon-toolbar-row">
-          <input
-            type="text"
-            className="sermon-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="ค้นหาข้อความในท่อนเสียง..."
-          />
-          {search && (
-            <button type="button" onClick={() => setSearch("")} title="ล้างคำค้นหา">
-              ✕
-            </button>
+          <div className="sermon-search-wrap">
+            <input
+              type="text"
+              className="sermon-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาข้อความในท่อนเสียง..."
+            />
+            {search && (
+              <button
+                type="button"
+                className="sermon-search-clear"
+                onClick={() => setSearch("")}
+                title="ล้างคำค้นหา"
+                aria-label="ล้างคำค้นหา"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          {search.trim() && (
+            <span className="sermon-search-count" aria-live="polite">
+              พบ {filteredBlocks.length}/{blocks.length} ท่อน
+            </span>
           )}
           <button
             type="button"
