@@ -736,9 +736,9 @@ export function AudioClipsTab() {
 
         <section className="sermon-group">
           <h4>2. รูปแบบไฟล์ & เริ่มตัดรวม (Export)</h4>
-          <div className="sermon-radio-row">
+          <div className="sermon-segmented" role="radiogroup" aria-label="สกุลไฟล์เสียง">
             {(["mp3", "m4a", "wav"] as ClipFormat[]).map((fmt) => (
-              <label key={fmt} className={`sermon-radio ${format === fmt ? "checked" : ""}`}>
+              <label key={fmt} className={`sermon-pill ${format === fmt ? "checked" : ""}`}>
                 <input
                   type="radio"
                   name="clip-fmt"
@@ -750,8 +750,8 @@ export function AudioClipsTab() {
             ))}
           </div>
 
-          <div className="sermon-radio-row">
-            <label className={`sermon-radio ${mode === "merge" ? "checked" : ""}`}>
+          <div className="sermon-segmented" role="radiogroup" aria-label="โหมดการส่งออก">
+            <label className={`sermon-pill ${mode === "merge" ? "checked" : ""}`}>
               <input
                 type="radio"
                 name="clip-mode"
@@ -760,7 +760,7 @@ export function AudioClipsTab() {
               />
               รวม 1 ไฟล์
             </label>
-            <label className={`sermon-radio ${mode === "split" ? "checked" : ""}`}>
+            <label className={`sermon-pill ${mode === "split" ? "checked" : ""}`}>
               <input
                 type="radio"
                 name="clip-mode"
@@ -769,7 +769,7 @@ export function AudioClipsTab() {
               />
               แยกไฟล์ย่อย
             </label>
-            <label className={`sermon-radio ${mode === "both" ? "checked" : ""}`}>
+            <label className={`sermon-pill ${mode === "both" ? "checked" : ""}`}>
               <input
                 type="radio"
                 name="clip-mode"

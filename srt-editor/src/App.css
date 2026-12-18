@@ -3108,29 +3108,48 @@ button.needs-input {
   flex-wrap: wrap;
 }
 
-.sermon-radio-row {
-  display: flex;
-  gap: 6px;
+.sermon-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  width: fit-content;
+  max-width: 100%;
   flex-wrap: wrap;
 }
 
-.sermon-radio {
+.sermon-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--bg-raised);
+  justify-content: center;
+  padding: 5px 12px;
+  border-radius: 999px;
   cursor: pointer;
   font-size: 12.5px;
   white-space: nowrap;
+  color: var(--muted);
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.sermon-radio.checked {
+.sermon-pill input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.sermon-pill:hover {
+  color: var(--text);
+}
+
+.sermon-pill.checked {
   background: var(--accent);
   color: var(--on-accent);
-  border-color: var(--accent);
   font-weight: 700;
 }
 
