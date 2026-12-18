@@ -3128,6 +3128,23 @@ button.needs-input {
   cursor: pointer;
 }
 
+.sermon-name-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.sermon-name-input {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
 .sermon-path {
   font-size: 12px;
   overflow: hidden;

@@ -57,6 +57,7 @@ export function AudioClipsTab() {
   const [padEnd, setPadEnd] = useState(0.2);
   const [fadeEdges, setFadeEdges] = useState(true);
   const [normalizeAudio, setNormalizeAudio] = useState(false);
+  const [exportBaseName, setExportBaseName] = useState("");
   const [outDir, setOutDir] = useState("");
   const [running, setRunning] = useState(false);
 
@@ -187,6 +188,17 @@ export function AudioClipsTab() {
     const index = blocks.findIndex((block) => block.id === id);
     return index >= 0 && index < blocks.length - 1;
   });
+
+  const defaultBaseName = useMemo(() => {
+    if (!mediaPath) return "clips";
+    return mediaPath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || "clips";
+  }, [mediaPath]);
+
+  useEffect(() => {
+    if (mediaPath) {
+      setExportBaseName(defaultBaseName);
+    }
+  }, [mediaPath, defaultBaseName]);
 
   useEffect(() => {
     if (mediaPath && !outDir) {
@@ -402,8 +414,7 @@ export function AudioClipsTab() {
         toast.err("ไม่มีท่อนเสียงที่เลือกสำหรับ Export");
         return;
       }
-      const baseName =
-        mediaPath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || "clips";
+      const baseName = exportBaseName.trim() || defaultBaseName;
       const res = await exportAudioClips({
         mediaPath,
         outDir: targetDir,
@@ -765,6 +776,18 @@ export function AudioClipsTab() {
               />
               ปรับความดังเสียงสม่ำเสมอ (-14 LUFS)
             </label>
+          </div>
+
+          <div className="sermon-name-row">
+            <label htmlFor="sermon-export-name">ชื่อไฟล์ผลลัพธ์:</label>
+            <input
+              id="sermon-export-name"
+              type="text"
+              className="sermon-name-input"
+              value={exportBaseName}
+              onChange={(e) => setExportBaseName(e.target.value)}
+              placeholder={defaultBaseName}
+            />
           </div>
 
           <div className="sermon-btn-row">
