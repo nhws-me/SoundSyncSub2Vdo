@@ -350,6 +350,9 @@ interface AppState {
   env: { ffmpeg: string | null; dbSchema: number | null };
 
   setMedia: (path: string, url: string, kind: MediaKind) => void;
+  clearMedia: () => void;
+  clearSubtitles: () => void;
+  clearTranscript: () => void;
   appendLog: (message: string, status?: LogStatus) => void;
   setGenerating: (v: boolean) => void;
   setProgress: (p: { done: number; total: number } | null) => void;
@@ -567,6 +570,24 @@ export const useAppStore = create<AppState>((set) => ({
       blocks: [],
       subtitlePath: null,
       history: emptyHistory<SubtitleBlock[], TKey>(),
+    }),
+  clearMedia: () =>
+    set({
+      mediaPath: null,
+      mediaUrl: null,
+      currentTime: 0,
+    }),
+  clearSubtitles: () =>
+    set({
+      blocks: [],
+      subtitlePath: null,
+      selectedBlockIds: [],
+      history: emptyHistory<SubtitleBlock[], TKey>(),
+    }),
+  clearTranscript: () =>
+    set({
+      alignTranscript: "",
+      alignTxtPath: null,
     }),
   appendLog: (message, status = "info") =>
     set((s) => ({

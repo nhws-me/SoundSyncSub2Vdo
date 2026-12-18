@@ -9,6 +9,7 @@ import {
   Redo2,
   Search,
   Undo2,
+  X,
 } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -51,6 +52,9 @@ function App() {
   const mediaPath = useAppStore((s) => s.mediaPath);
   const subtitlePath = useAppStore((s) => s.subtitlePath);
   const alignTxtPath = useAppStore((s) => s.alignTxtPath);
+  const clearMedia = useAppStore((s) => s.clearMedia);
+  const clearSubtitles = useAppStore((s) => s.clearSubtitles);
+  const clearTranscript = useAppStore((s) => s.clearTranscript);
   const workspaceTab = useAppStore((s) => s.workspaceTab);
   const setWorkspaceTab = useAppStore((s) => s.setWorkspaceTab);
   const hasBlocks = useAppStore((s) => s.blocks.length > 0);
@@ -259,6 +263,15 @@ function App() {
                   <span className="ui-file-chip-name">
                     {mediaPath.split(/[\\/]/).pop()}
                   </span>
+                  <button
+                    type="button"
+                    className="ui-file-chip-clear"
+                    title="เอาไฟล์สื่อออก"
+                    aria-label="เอาไฟล์สื่อออก"
+                    onClick={() => clearMedia()}
+                  >
+                    <X size={12} />
+                  </button>
                 </span>
               )}
               {workspaceTab !== "blocks" && (
@@ -271,6 +284,15 @@ function App() {
                       <span className="ui-file-chip-name">
                         {subtitlePath.split(/[\\/]/).pop()}
                       </span>
+                      <button
+                        type="button"
+                        className="ui-file-chip-clear"
+                        title="เอาไฟล์ซับออก"
+                        aria-label="เอาไฟล์ซับออก"
+                        onClick={() => clearSubtitles()}
+                      >
+                        <X size={12} />
+                      </button>
                     </span>
                   )}
                   {workspaceTab === "video" && <VideoTabPhotoActions />}
@@ -286,6 +308,15 @@ function App() {
                       <span className="ui-file-chip-name">
                         {alignTxtPath.split(/[\\/]/).pop()}
                       </span>
+                      <button
+                        type="button"
+                        className="ui-file-chip-clear"
+                        title="เอาไฟล์บทพูดออก"
+                        aria-label="เอาไฟล์บทพูดออก"
+                        onClick={() => clearTranscript()}
+                      >
+                        <X size={12} />
+                      </button>
                     </span>
                   )}
                 </>
