@@ -19,11 +19,12 @@ export function parseTranscriptLines(
 
 /**
  * Clean up repeated spaces/blank lines and wrap long transcript paragraphs
- * into subtitle-sized lines (~70 chars) ready for forced alignment.
+ * into subtitle-sized lines (max ~42 chars, preferring sentence/clause breaks)
+ * ready for forced alignment.
  */
 export function formatTranscriptLines(
   rawText: string,
-  maxCharsPerCue = 70,
+  maxCharsPerCue = 42,
 ): string {
   const normalized = rawText
     .replace(/\r\n?/g, "\n")
@@ -58,11 +59,20 @@ export function splitLineToCues(line: string, maxChars: number): string[] {
       cur += piece;
       continue;
     }
-    // Prefer breaking on whitespace if we have one in the second half of `cur`.
-    const lastSpace = cur.lastIndexOf(" ");
-    if (lastSpace >= Math.floor(cur.length * 0.45)) {
-      const head = cur.slice(0, lastSpace).trim();
-      const tail = (cur.slice(lastSpace + 1) + piece).trimStart();
+    // Prefer breaking on sentence/clause punctuation or whitespace in the
+    // second half of `cur` so Thai sentences aren't cut mid-phrase.
+    const minBreak = Math.floor(cur.length * 0.45);
+    let breakAt = -1;
+    for (let i = cur.length - 1; i >= minBreak; i--) {
+      const ch = cur[i];
+      if (ch === " " || ch === "." || ch === "?" || ch === "!" || ch === "。" || ch === "," || ch === "ๆ") {
+        breakAt = ch === " " ? i : i + 1;
+        break;
+      }
+    }
+    if (breakAt > 0 && breakAt < cur.length) {
+      const head = cur.slice(0, breakAt).trim();
+      const tail = (cur.slice(breakAt) + piece).trimStart();
       if (head) cues.push(head);
       cur = tail;
     } else {

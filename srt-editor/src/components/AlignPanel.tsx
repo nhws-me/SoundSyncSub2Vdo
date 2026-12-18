@@ -622,10 +622,10 @@ export function AlignPanel() {
               onClick={() => openSettingsAt("advanced")}
               title={
                 ctcReady === true
-                  ? "โมเดล CTC Forced Aligner พร้อมใช้งาน (คลิกเพื่อเปิดตั้งค่า)"
+                  ? "ระบบจัดเวลาซับอัตโนมัติ (CTC Forced Aligner) ทำงานปกติ พร้อมใช้งานทันที — คลิกเพื่อดูการตั้งค่า"
                   : ctcReady === false
-                    ? "ยังไม่พร้อม: คลิกเพื่อตั้งค่า Python / ดาวน์โหลดโมเดล CTC"
-                    : "กำลังตรวจสอบสถานะโมเดล CTC…"
+                    ? "ระบบจัดเวลาซับอัตโนมัติยังไม่ได้ติดตั้งหรือดาวน์โหลดโมเดล — คลิกที่นี่เพื่อเปิดหน้าตั้งค่าและกดดาวน์โหลดได้เลย"
+                    : "กำลังตรวจสอบความพร้อมของระบบจัดเวลาซับอัตโนมัติ…"
               }
             >
               <span
@@ -637,7 +637,11 @@ export function AlignPanel() {
                       : "status-dot pending"
                 }
               />
-              CTC
+              {ctcReady === true
+                ? "ระบบจัดเวลาซับ: พร้อม"
+                : ctcReady === false
+                  ? "ระบบจัดเวลาซับ: ยังไม่พร้อม (คลิกตั้งค่า)"
+                  : "ระบบจัดเวลาซับ: กำลังเช็ก…"}
             </button>
 
             <button
@@ -646,14 +650,16 @@ export function AlignPanel() {
               onClick={() => openSettingsAt("advanced")}
               title={
                 geminiReady
-                  ? "Gemini API Key พร้อมใช้งาน (คลิกเพื่อเปิดตั้งค่า)"
-                  : "ยังไม่ได้ตั้งค่า Gemini API Key (คลิกเพื่อเปิดตั้งค่า)"
+                  ? "รหัส Gemini API Key สำหรับถอดเสียงอัตโนมัติตั้งค่าเรียบร้อย พร้อมใช้งาน — คลิกเพื่อแก้ไขหรือทดสอบคีย์"
+                  : "ยังไม่ได้ใส่รหัส Gemini API Key (ต้องใส่ก่อนกดถอดเสียงจากไฟล์สื่อ) — คลิกที่นี่เพื่อกรอกคีย์ได้เลย"
               }
             >
               <span
                 className={geminiReady ? "status-dot ready" : "status-dot warn"}
               />
-              Gemini
+              {geminiReady
+                ? "คีย์ AI ถอดเสียง: พร้อม"
+                : "คีย์ AI ถอดเสียง: ยังไม่ใส่คีย์ (คลิกตั้งค่า)"}
             </button>
 
             <button
@@ -746,11 +752,11 @@ export function AlignPanel() {
                 type="button"
                 disabled={running || transcript.trim().length === 0}
                 onClick={() => {
-                  const formatted = formatTranscriptLines(transcript, maxChars);
+                  const formatted = formatTranscriptLines(transcript, 42);
                   setTranscript(formatted);
                   toast.ok(`จัดบรรทัดอัตโนมัติแล้ว (${formatted ? formatted.split("\n").length : 0} บรรทัด)`);
                 }}
-                title="จัดแบ่งบรรทัดบทพูดยาวๆ ตามวรรค (~70 ตัวอักษร) และลบช่องว่างซ้ำ"
+                title="จัดแบ่งบรรทัดบทพูดยาวๆ ตามวรรค/ประโยค (ไม่เกิน 42 ตัวอักษร) และลบช่องว่างซ้ำ"
                 style={{ padding: "3px 9px", fontSize: 12 }}
               >
                 <WrapText size={13} /> จัดบรรทัดอัตโนมัติ
