@@ -122,6 +122,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [ctcProgressMsg, setCtcProgressMsg] = useState("");
   const [ytStatus, setYtStatus] = useState<YouTubeAuthStatus | null>(null);
   const [ytConnecting, setYtConnecting] = useState(false);
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+  const [geminiTestBusy, setGeminiTestBusy] = useState(false);
+  const [geminiTestOk, setGeminiTestOk] = useState(false);
+  const [geminiTestMsg, setGeminiTestMsg] = useState<string | null>(null);
 
   const ytCfg = draft.youtube ?? {
     clientId: "",
@@ -180,6 +184,28 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       toast.info("ยกเลิกการเชื่อมต่อ YouTube แล้ว");
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleTestGeminiKey = async () => {
+    const key = draft.transcription.apiKey.trim();
+    if (!key) {
+      setGeminiTestOk(false);
+      setGeminiTestMsg("กรุณากรอก Gemini API Key ก่อนทดสอบ");
+      return;
+    }
+    setGeminiTestBusy(true);
+    setGeminiTestMsg(null);
+    setGeminiTestOk(false);
+    try {
+      const models = await listModels("gemini", providerSpec("gemini").baseUrl, key);
+      setGeminiTestOk(true);
+      setGeminiTestMsg(`เชื่อมต่อ Gemini API สำเร็จ (พร้อมใช้งาน ${models.length} โมเดล)`);
+    } catch (e) {
+      setGeminiTestOk(false);
+      setGeminiTestMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGeminiTestBusy(false);
     }
   };
 
@@ -726,19 +752,47 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 <strong>4. ตั้งค่า Gemini API &amp; คลังคำศัพท์เฉพาะทาง (Media&gt;txt&amp;srt)</strong>
                 <label>
                   <span>Gemini API Key</span>
-                  <input
-                    type="password"
-                    value={draft.transcription.apiKey}
-                    autoComplete="off"
-                    spellCheck={false}
-                    onChange={(e) =>
-                      patch({
-                        transcription: { ...draft.transcription, apiKey: e.target.value },
-                      })
-                    }
-                    placeholder="AIza..."
-                  />
+                  <span className="field-row">
+                    <span className="input-with-button" style={{ flex: 1 }}>
+                      <input
+                        type={showGeminiKey ? "text" : "password"}
+                        value={draft.transcription.apiKey}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onChange={(e) => {
+                          setGeminiTestMsg(null);
+                          patch({
+                            transcription: { ...draft.transcription, apiKey: e.target.value },
+                          });
+                        }}
+                        placeholder="AIza..."
+                      />
+                      <button
+                        type="button"
+                        className="icon-only reveal"
+                        aria-pressed={showGeminiKey}
+                        title={showGeminiKey ? t("settings.hideKey") : t("settings.showKey")}
+                        aria-label={showGeminiKey ? t("settings.hideKey") : t("settings.showKey")}
+                        onClick={() => setShowGeminiKey((v) => !v)}
+                      >
+                        {showGeminiKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={geminiTestBusy || !draft.transcription.apiKey.trim()}
+                      onClick={() => void handleTestGeminiKey()}
+                    >
+                      {geminiTestBusy ? <Loader2 size={14} className="spin" /> : <Plug size={14} />}
+                      {geminiTestBusy ? "กำลังทดสอบ…" : "ทดสอบ Gemini API Key"}
+                    </button>
+                  </span>
                 </label>
+                {geminiTestMsg && (
+                  <p className={geminiTestOk ? "form-ok" : "form-error"} style={{ margin: 0 }}>
+                    {geminiTestMsg}
+                  </p>
+                )}
                 <label>
                   <span>คลังคำศัพท์เฉพาะทาง (คั่นด้วยลูกน้ำ , หรือขึ้นบรรทัดใหม่ — สูงสุด 1,000 คำ)</span>
                   <textarea
