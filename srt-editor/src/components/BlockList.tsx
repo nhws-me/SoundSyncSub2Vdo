@@ -1,9 +1,14 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Scissors } from "lucide-react";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
+import { toast } from "../state/toasts";
 import { findActiveBlock } from "../lib/blocks/active";
-import { analyzeBlocksQc, type QcIssueKind } from "../lib/blocks/qc";
+import {
+  analyzeBlocksQc,
+  autoSplitLongBlocks,
+  type QcIssueKind,
+} from "../lib/blocks/qc";
 import { BlockItem } from "./BlockItem";
 
 type QcFilterMode = "all" | "issues" | QcIssueKind;
@@ -11,11 +16,22 @@ type QcFilterMode = "all" | "issues" | QcIssueKind;
 export function BlockList() {
   const blocks = useAppStore((s) => s.blocks);
   const currentTime = useAppStore((s) => s.currentTime);
+  const applyBulkEdit = useAppStore((s) => s.applyBulkEdit);
   const activeId = findActiveBlock(blocks, currentTime)?.id;
   const t = useT();
   const [qcFilter, setQcFilter] = useState<QcFilterMode>("all");
 
   const qc = useMemo(() => analyzeBlocksQc(blocks), [blocks]);
+
+  const handleAutoSplitLong = () => {
+    const { blocks: next, splitCount } = autoSplitLongBlocks(blocks);
+    if (splitCount === 0) {
+      toast.info("ไม่มีท่อนซับที่ยาวเกินกำหนด");
+      return;
+    }
+    applyBulkEdit(next, "history.cut");
+    toast.ok(`แบ่งท่อนซับที่ยาวเกินอัตโนมัติ ${splitCount} ท่อนแล้ว`);
+  };
 
   const visibleEntries = useMemo(() => {
     return blocks
@@ -86,6 +102,19 @@ export function BlockList() {
               onClick={() => setQcFilter("overlap")}
             >
               ซ้อนทับ ({qc.overlap})
+            </button>
+          )}
+        </div>
+
+        <div className="block-list-actions">
+          {qc.tooLong > 0 && (
+            <button
+              type="button"
+              className="qc-action-btn"
+              onClick={handleAutoSplitLong}
+              title="แบ่งท่อนซับที่ยาวเกิน 80 ตัวอักษรออกเป็น 2 ท่อนตามวรรคพร้อมเฉลี่ยเวลาอัตโนมัติ"
+            >
+              <Scissors size={12} /> แบ่งท่อนยาวอัตโนมัติ ({qc.tooLong})
             </button>
           )}
         </div>

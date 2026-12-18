@@ -1,4 +1,5 @@
-import type { SubtitleBlock } from "./types";
+import { newBlockId, type SubtitleBlock } from "./types";
+import { MIN_BLOCK_DURATION } from "./ops";
 
 export type QcIssueKind = "too-long" | "too-short" | "overlap";
 
@@ -69,4 +70,84 @@ export function analyzeBlocksQc(
   }
 
   return { issuesById, totalWithIssues, tooLong, tooShort, overlap };
+}
+
+const roundMs = (seconds: number) => Math.round(seconds * 1000) / 1000;
+
+/**
+ * Find the best character index to split `text` into two balanced halves.
+ * Prefers a whitespace boundary closest to the midpoint; falls back to the
+ * exact midpoint when there is no internal whitespace (e.g. continuous Thai).
+ */
+function findBalancedSplitIndex(text: string): number {
+  const mid = Math.floor(text.length / 2);
+  let best = -1;
+  let bestDist = Infinity;
+
+  for (let i = 1; i < text.length - 1; i++) {
+    if (/\s/.test(text[i])) {
+      const dist = Math.abs(i - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+      }
+    }
+  }
+
+  return best !== -1 ? best : mid;
+}
+
+/**
+ * Split every block whose trimmed text exceeds `maxChars` into 2 halves at a
+ * balanced whitespace boundary (or midpoint), distributing duration
+ * proportionally to character length and clearing translations on split halves.
+ */
+export function autoSplitLongBlocks(
+  blocks: SubtitleBlock[],
+  maxChars = DEFAULT_QC_MAX_CHARS,
+): { blocks: SubtitleBlock[]; splitCount: number } {
+  const out: SubtitleBlock[] = [];
+  let splitCount = 0;
+
+  for (const b of blocks) {
+    const trimmed = b.text.trim();
+    if (trimmed.length <= maxChars) {
+      out.push(b);
+      continue;
+    }
+
+    const splitAt = findBalancedSplitIndex(trimmed);
+    const firstText = trimmed.slice(0, splitAt).trim();
+    const secondText = trimmed.slice(splitAt).trim();
+    if (!firstText || !secondText) {
+      out.push(b);
+      continue;
+    }
+
+    const dur = Math.max(0, b.end - b.start);
+    const ratio = firstText.length / (firstText.length + secondText.length);
+    let cutTime = roundMs(b.start + dur * ratio);
+    if (dur >= MIN_BLOCK_DURATION * 2) {
+      cutTime = Math.min(
+        Math.max(cutTime, roundMs(b.start + MIN_BLOCK_DURATION)),
+        roundMs(b.end - MIN_BLOCK_DURATION),
+      );
+    }
+
+    out.push({
+      ...b,
+      end: cutTime,
+      text: firstText,
+      translations: undefined,
+    });
+    out.push({
+      id: newBlockId(),
+      start: cutTime,
+      end: b.end,
+      text: secondText,
+    });
+    splitCount++;
+  }
+
+  return { blocks: out, splitCount };
 }
