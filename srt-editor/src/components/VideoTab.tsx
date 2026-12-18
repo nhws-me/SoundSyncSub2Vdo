@@ -1447,24 +1447,8 @@ export function VideoTab() {
                       enabledAspects.length > 1
                         ? () => {
                             const patch: Record<string, AmbientStyleConfig> = {};
-                            if (use1x1) {
-                              patch.videoStyle1x1 = {
-                                ...style1x1,
-                                bgColor: style16x9.bgColor,
-                                textColor: style16x9.textColor,
-                                activeColor: style16x9.activeColor,
-                                cardOpacity: style16x9.cardOpacity,
-                              };
-                            }
-                            if (use9x16) {
-                              patch.videoStyle9x16 = {
-                                ...style9x16,
-                                bgColor: style16x9.bgColor,
-                                textColor: style16x9.textColor,
-                                activeColor: style16x9.activeColor,
-                                cardOpacity: style16x9.cardOpacity,
-                              };
-                            }
+                            if (use1x1) patch.videoStyle1x1 = { ...style16x9 };
+                            if (use9x16) patch.videoStyle9x16 = { ...style16x9 };
                             setVideoField(patch);
                           }
                         : undefined
@@ -1494,24 +1478,8 @@ export function VideoTab() {
                       enabledAspects.length > 1
                         ? () => {
                             const patch: Record<string, AmbientStyleConfig> = {};
-                            if (use16x9) {
-                              patch.videoStyle16x9 = {
-                                ...style16x9,
-                                bgColor: style1x1.bgColor,
-                                textColor: style1x1.textColor,
-                                activeColor: style1x1.activeColor,
-                                cardOpacity: style1x1.cardOpacity,
-                              };
-                            }
-                            if (use9x16) {
-                              patch.videoStyle9x16 = {
-                                ...style9x16,
-                                bgColor: style1x1.bgColor,
-                                textColor: style1x1.textColor,
-                                activeColor: style1x1.activeColor,
-                                cardOpacity: style1x1.cardOpacity,
-                              };
-                            }
+                            if (use16x9) patch.videoStyle16x9 = { ...style1x1 };
+                            if (use9x16) patch.videoStyle9x16 = { ...style1x1 };
                             setVideoField(patch);
                           }
                         : undefined
@@ -1541,24 +1509,8 @@ export function VideoTab() {
                       enabledAspects.length > 1
                         ? () => {
                             const patch: Record<string, AmbientStyleConfig> = {};
-                            if (use16x9) {
-                              patch.videoStyle16x9 = {
-                                ...style16x9,
-                                bgColor: style9x16.bgColor,
-                                textColor: style9x16.textColor,
-                                activeColor: style9x16.activeColor,
-                                cardOpacity: style9x16.cardOpacity,
-                              };
-                            }
-                            if (use1x1) {
-                              patch.videoStyle1x1 = {
-                                ...style1x1,
-                                bgColor: style9x16.bgColor,
-                                textColor: style9x16.textColor,
-                                activeColor: style9x16.activeColor,
-                                cardOpacity: style9x16.cardOpacity,
-                              };
-                            }
+                            if (use16x9) patch.videoStyle16x9 = { ...style9x16 };
+                            if (use1x1) patch.videoStyle1x1 = { ...style9x16 };
                             setVideoField(patch);
                           }
                         : undefined
