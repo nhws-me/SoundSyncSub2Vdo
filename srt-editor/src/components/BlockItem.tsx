@@ -8,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { SubtitleBlock } from "../lib/blocks/types";
+import type { QcIssueKind } from "../lib/blocks/qc";
 import { seekTo } from "../lib/player";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
@@ -21,9 +22,23 @@ interface Props {
   isFirst: boolean;
   isLast: boolean;
   isActive: boolean;
+  qcIssues?: QcIssueKind[];
 }
 
-export function BlockItem({ block, index, isFirst, isLast, isActive }: Props) {
+const QC_LABELS: Record<QcIssueKind, string> = {
+  "too-long": "ยาวเกิน",
+  "too-short": "สั้นเกิน",
+  overlap: "ซ้อนทับ",
+};
+
+export function BlockItem({
+  block,
+  index,
+  isFirst,
+  isLast,
+  isActive,
+  qcIssues = [],
+}: Props) {
   // Select field by field: the store's `currentTime` changes every animation
   // frame, and a bare `useAppStore()` would re-render every block with it.
   const editText = useAppStore((s) => s.editText);
@@ -111,8 +126,16 @@ export function BlockItem({ block, index, isFirst, isLast, isActive }: Props) {
     }
   };
 
+  const blockClass = [
+    "block",
+    isActive ? "active" : "",
+    qcIssues.length > 0 ? "block-qc-warn" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className={isActive ? "block active" : "block"}>
+    <div className={blockClass}>
       <div className="block-head">
         <input
           type="checkbox"
@@ -142,6 +165,11 @@ export function BlockItem({ block, index, isFirst, isLast, isActive }: Props) {
         <span className="block-duration">
           {(block.end - block.start).toFixed(2)}s
         </span>
+        {qcIssues.map((issue) => (
+          <span key={issue} className="qc-badge" title={`QC: ${QC_LABELS[issue]}`}>
+            {QC_LABELS[issue]}
+          </span>
+        ))}
         <span className="spacer" />
         {languages.length > 0 && (
           <button

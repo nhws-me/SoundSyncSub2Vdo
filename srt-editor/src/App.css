@@ -3386,3 +3386,76 @@ textarea {
   background: var(--accent, #e86f2c);
   color: #fff;
 }
+
+/* ── Subtitles QC Filter & Block Toolbar ── */
+.block-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+
+.qc-filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qc-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.qc-pill {
+  padding: 3px 9px;
+  font-size: 11.5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.qc-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.qc-pill.warn:not(:disabled) {
+  border-color: rgba(232, 111, 44, 0.55);
+  color: #f59e0b;
+}
+
+.qc-pill.warn.active {
+  background: #d97706;
+  border-color: #d97706;
+  color: #fff;
+}
+
+.block.block-qc-warn {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.qc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
