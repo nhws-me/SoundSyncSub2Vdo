@@ -18,7 +18,7 @@ export interface QcSummary {
   overlap: number;
 }
 
-export const DEFAULT_QC_MAX_CHARS = 80;
+export const DEFAULT_QC_MAX_CHARS = 42;
 export const DEFAULT_QC_MIN_DURATION_SEC = 0.4;
 
 /**

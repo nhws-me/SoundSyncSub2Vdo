@@ -122,7 +122,7 @@ export function BlockList() {
               type="button"
               className="qc-action-btn"
               onClick={handleAutoSplitLong}
-              title="แบ่งท่อนซับที่ยาวเกิน 80 ตัวอักษรออกเป็น 2 ท่อนตามวรรคพร้อมเฉลี่ยเวลาอัตโนมัติ"
+              title="แบ่งท่อนซับที่ยาวเกิน 42 ตัวอักษรออกเป็น 2 ท่อนตามวรรคพร้อมเฉลี่ยเวลาอัตโนมัติ"
             >
               <Scissors size={12} /> แบ่งท่อนยาวอัตโนมัติ ({qc.tooLong})
             </button>
