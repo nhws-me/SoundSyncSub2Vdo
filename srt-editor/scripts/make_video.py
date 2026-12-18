@@ -2775,6 +2775,26 @@ def generate_video(
     print(f"[{mode}] Done! Saved to: {output_path}")
 
 
+def sanitize_filename_stem(name: str) -> str:
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name).strip().rstrip(".")
+    return cleaned or "output"
+
+
+def unique_output_path(path: Path) -> Path:
+    if not path.exists():
+        return path
+    stem = path.stem
+    suffix = path.suffix
+    parent = path.parent
+    idx = 1
+    while True:
+        candidate = parent / f"{stem}_{idx}{suffix}"
+        if not candidate.exists():
+            print(f"[rename] พบไฟล์ชื่อซ้ำ '{path.name}' — บันทึกเป็น '{candidate.name}' แทน", flush=True)
+            return candidate
+        idx += 1
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generate dhamma-player style ambient lyrics video")
     parser.add_argument("--audio", required=True, help="Path to audio file (.mp3, .wav, .m4a)")
@@ -2839,11 +2859,11 @@ def main():
     font_path = find_thai_font(args.font, args.font_family)
     out_dir = Path(args.out_dir)
 
-    out_stem = args.out_name.strip() or audio_path.stem
+    out_stem = sanitize_filename_stem(args.out_name.strip() or audio_path.stem)
     modes = ["long", "short"] if args.mode == "both" else [args.mode]
     for m in modes:
         aspect = {"long": "16x9", "short": "1x1", "vertical": "9x16"}[m]
-        out_path = out_dir / f"{out_stem}{args.suffix}_{aspect}.mp4"
+        out_path = unique_output_path(out_dir / f"{out_stem}{args.suffix}_{aspect}.mp4")
         generate_video(
             audio_path=audio_path,
             photo_path=photo_path,
