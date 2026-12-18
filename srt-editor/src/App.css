@@ -3234,6 +3234,20 @@ button.needs-input {
   height: 36px;
 }
 
+.sermon-embedded-player .player-controls {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.sermon-embedded-player .zoom-hint {
+  flex-basis: 100%;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
 /* Soft Tactile / Neumorphism polish across Audio, Video, Modals, and Inputs */
 .sermon-card,
 .sermon-left,

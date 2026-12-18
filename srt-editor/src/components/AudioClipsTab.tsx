@@ -862,7 +862,7 @@ export function AudioClipsTab() {
             onClick={runExport}
           >
             {running ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
-            ⬇ Export ไฟล์เสียงที่ติ๊ก ({exportCount} ท่อน)
+            Export ไฟล์เสียงที่ติ๊ก ({exportCount} ท่อน)
           </button>
 
           <button
@@ -870,7 +870,7 @@ export function AudioClipsTab() {
             onClick={exportTextSrt}
             disabled={blocks.length === 0}
           >
-            <FileText size={14} /> 📄 Export บทถอดความ (.srt)
+            <FileText size={14} /> Export บทถอดความ (.srt)
           </button>
         </section>
       </div>
