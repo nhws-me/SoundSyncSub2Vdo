@@ -1284,20 +1284,6 @@ export function VideoTab() {
               </select>
             </label>
 
-            <select
-              value={encoder}
-              onChange={(e) =>
-                setVideoField({
-                  videoEncoder: e.target.value as "auto" | "nvenc" | "cpu",
-                })
-              }
-              disabled={running}
-            >
-              <option value="auto">{t("ambient.encAuto")}</option>
-              <option value="nvenc">{t("ambient.encNvenc")}</option>
-              <option value="cpu">{t("ambient.encCpu")}</option>
-            </select>
-
             <label
               className="step-inline"
               style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
@@ -1555,28 +1541,55 @@ export function VideoTab() {
               ) : (
                 <ChevronRight size={13} />
               )}
-              {t("ambient.techCheck")}
+              ตั้งค่าระบบเรนเดอร์
             </button>
             {showTech && (
-              <div className="align-check-row" style={{ marginTop: 8 }}>
-                <button
-                  type="button"
-                  onClick={checkEnv}
-                  disabled={running || checking}
-                >
-                  {checking ? <Loader2 size={14} className="spin" /> : null}
-                  {checking ? t("align.checking") : t("ambient.check")}
-                </button>
-                {checkMsg && (
-                  <span className={checkMsg.ok ? "form-ok" : "form-error"}>
-                    {checkMsg.ok ? (
-                      <CheckCircle2 size={13} />
-                    ) : (
-                      <XCircle size={13} />
-                    )}{" "}
-                    {checkMsg.text}
-                  </span>
-                )}
+              <div
+                className="align-check-row"
+                style={{
+                  marginTop: 8,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "stretch",
+                  gap: 8,
+                }}
+              >
+                <label className="step-inline">
+                  <span>ตัวเข้ารหัส (Encoder):</span>
+                  <select
+                    value={encoder}
+                    onChange={(e) =>
+                      setVideoField({
+                        videoEncoder: e.target.value as "auto" | "nvenc" | "cpu",
+                      })
+                    }
+                    disabled={running}
+                  >
+                    <option value="auto">{t("ambient.encAuto")}</option>
+                    <option value="nvenc">{t("ambient.encNvenc")}</option>
+                    <option value="cpu">{t("ambient.encCpu")}</option>
+                  </select>
+                </label>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={checkEnv}
+                    disabled={running || checking}
+                  >
+                    {checking ? <Loader2 size={14} className="spin" /> : null}
+                    {checking ? t("align.checking") : t("ambient.check")}
+                  </button>
+                  {checkMsg && (
+                    <span className={checkMsg.ok ? "form-ok" : "form-error"}>
+                      {checkMsg.ok ? (
+                        <CheckCircle2 size={13} />
+                      ) : (
+                        <XCircle size={13} />
+                      )}{" "}
+                      {checkMsg.text}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
           </div>
