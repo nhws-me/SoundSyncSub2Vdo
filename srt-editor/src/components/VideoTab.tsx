@@ -274,6 +274,7 @@ function AspectConfigCard({
   style,
   defaultStyle,
   onChangeStyle,
+  onCopyStyleToOthers,
   disabled,
 }: {
   label: string;
@@ -285,6 +286,7 @@ function AspectConfigCard({
   style: AmbientStyleConfig;
   defaultStyle: AmbientStyleConfig;
   onChangeStyle: (next: AmbientStyleConfig) => void;
+  onCopyStyleToOthers?: () => void;
   disabled: boolean;
 }) {
   const t = useT();
@@ -300,14 +302,26 @@ function AspectConfigCard({
     <div className="ambient-subcard">
       <div className="ambient-subcard-head">
         <strong>{label}</strong>
-        <button
-          type="button"
-          onClick={() => onChangeStyle(defaultStyle)}
-          disabled={disabled}
-          title={t("ambient.resetStyle")}
-        >
-          <RotateCcw size={12} /> {t("ambient.resetStyle")}
-        </button>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {onCopyStyleToOthers && (
+            <button
+              type="button"
+              onClick={onCopyStyleToOthers}
+              disabled={disabled}
+              title="คัดลอกสีพื้นหลัง สีตัวอักษร และความโปร่งใสไปยังขนาดอื่นที่เปิดอยู่"
+            >
+              คัดลอกสไตล์ไปยังขนาดอื่น
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onChangeStyle(defaultStyle)}
+            disabled={disabled}
+            title={t("ambient.resetStyle")}
+          >
+            <RotateCcw size={12} /> {t("ambient.resetStyle")}
+          </button>
+        </div>
       </div>
 
       <div className="ambient-group">
@@ -1205,6 +1219,32 @@ export function VideoTab() {
                     onChangeStyle={(next) =>
                       setVideoField({ videoStyle16x9: next })
                     }
+                    onCopyStyleToOthers={
+                      enabledAspects.length > 1
+                        ? () => {
+                            const patch: Record<string, AmbientStyleConfig> = {};
+                            if (use1x1) {
+                              patch.videoStyle1x1 = {
+                                ...style1x1,
+                                bgColor: style16x9.bgColor,
+                                textColor: style16x9.textColor,
+                                activeColor: style16x9.activeColor,
+                                cardOpacity: style16x9.cardOpacity,
+                              };
+                            }
+                            if (use9x16) {
+                              patch.videoStyle9x16 = {
+                                ...style9x16,
+                                bgColor: style16x9.bgColor,
+                                textColor: style16x9.textColor,
+                                activeColor: style16x9.activeColor,
+                                cardOpacity: style16x9.cardOpacity,
+                              };
+                            }
+                            setVideoField(patch);
+                          }
+                        : undefined
+                    }
                     disabled={running}
                   />
                 )}
@@ -1226,6 +1266,32 @@ export function VideoTab() {
                     onChangeStyle={(next) =>
                       setVideoField({ videoStyle1x1: next })
                     }
+                    onCopyStyleToOthers={
+                      enabledAspects.length > 1
+                        ? () => {
+                            const patch: Record<string, AmbientStyleConfig> = {};
+                            if (use16x9) {
+                              patch.videoStyle16x9 = {
+                                ...style16x9,
+                                bgColor: style1x1.bgColor,
+                                textColor: style1x1.textColor,
+                                activeColor: style1x1.activeColor,
+                                cardOpacity: style1x1.cardOpacity,
+                              };
+                            }
+                            if (use9x16) {
+                              patch.videoStyle9x16 = {
+                                ...style9x16,
+                                bgColor: style1x1.bgColor,
+                                textColor: style1x1.textColor,
+                                activeColor: style1x1.activeColor,
+                                cardOpacity: style1x1.cardOpacity,
+                              };
+                            }
+                            setVideoField(patch);
+                          }
+                        : undefined
+                    }
                     disabled={running}
                   />
                 )}
@@ -1246,6 +1312,32 @@ export function VideoTab() {
                     defaultStyle={DEFAULT_SHORT_STYLE}
                     onChangeStyle={(next) =>
                       setVideoField({ videoStyle9x16: next })
+                    }
+                    onCopyStyleToOthers={
+                      enabledAspects.length > 1
+                        ? () => {
+                            const patch: Record<string, AmbientStyleConfig> = {};
+                            if (use16x9) {
+                              patch.videoStyle16x9 = {
+                                ...style16x9,
+                                bgColor: style9x16.bgColor,
+                                textColor: style9x16.textColor,
+                                activeColor: style9x16.activeColor,
+                                cardOpacity: style9x16.cardOpacity,
+                              };
+                            }
+                            if (use1x1) {
+                              patch.videoStyle1x1 = {
+                                ...style1x1,
+                                bgColor: style9x16.bgColor,
+                                textColor: style9x16.textColor,
+                                activeColor: style9x16.activeColor,
+                                cardOpacity: style9x16.cardOpacity,
+                              };
+                            }
+                            setVideoField(patch);
+                          }
+                        : undefined
                     }
                     disabled={running}
                   />
