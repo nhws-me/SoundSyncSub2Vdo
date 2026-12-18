@@ -120,6 +120,21 @@ export function formatClipDurationSummary(totalSec: number): string {
   return `${mins}:${ss}`;
 }
 
+export function deriveMergedSrtPath(
+  exportedFiles: string[],
+  outDir: string,
+  baseName: string,
+): string {
+  const mergedAudio = exportedFiles.find((f) => /_merged\.[^.\\/]+$/i.test(f));
+  if (mergedAudio) {
+    return mergedAudio.replace(/\.[^.\\/]+$/, ".srt");
+  }
+  const sep = outDir.includes("\\") ? "\\" : "/";
+  const cleanDir = outDir.replace(/[\\/]+$/, "");
+  const safeStem = baseName.replace(/[<>:"/\\|?*]/g, "_").trim() || "clip";
+  return `${cleanDir}${sep}${safeStem}_merged.srt`;
+}
+
 export async function exportAudioClips(params: {
   mediaPath: string;
   outDir: string;

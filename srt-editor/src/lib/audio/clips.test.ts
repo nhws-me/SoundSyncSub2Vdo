@@ -3,6 +3,7 @@ import {
   buildClipRanges,
   buildMergedSubtitles,
   calculateTotalClipDuration,
+  deriveMergedSrtPath,
   formatClipDurationSummary,
 } from "./clips";
 import type { SubtitleBlock } from "../blocks/types";
@@ -52,5 +53,23 @@ describe("calculateTotalClipDuration & formatClipDurationSummary", () => {
     expect(formatClipDurationSummary(45.4)).toBe("0:45");
     expect(formatClipDurationSummary(125)).toBe("2:05");
     expect(formatClipDurationSummary(3665)).toBe("1:01:05");
+  });
+});
+
+describe("deriveMergedSrtPath", () => {
+  it("replaces extension of the merged audio file", () => {
+    expect(
+      deriveMergedSrtPath(
+        ["C:\\out\\ep1_clip_001.mp3", "C:\\out\\ep1_merged.mp3"],
+        "C:\\out",
+        "ep1",
+      ),
+    ).toBe("C:\\out\\ep1_merged.srt");
+  });
+
+  it("falls back to outDir + baseName when no merged file is listed", () => {
+    expect(deriveMergedSrtPath([], "/tmp/out/", "talk:01")).toBe(
+      "/tmp/out/talk_01_merged.srt",
+    );
   });
 });

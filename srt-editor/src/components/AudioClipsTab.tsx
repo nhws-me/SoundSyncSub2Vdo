@@ -21,7 +21,9 @@ import { saveTextFile } from "../lib/audio/tauri";
 import { PlayerPane } from "./PlayerPane";
 import {
   buildClipRanges,
+  buildMergedSubtitles,
   calculateTotalClipDuration,
+  deriveMergedSrtPath,
   exportAudioClips,
   formatClipDurationSummary,
   type ClipExportMode,
@@ -57,6 +59,7 @@ export function AudioClipsTab() {
   const [padEnd, setPadEnd] = useState(0.2);
   const [fadeEdges, setFadeEdges] = useState(true);
   const [normalizeAudio, setNormalizeAudio] = useState(false);
+  const [autoExportSrt, setAutoExportSrt] = useState(true);
   const [exportBaseName, setExportBaseName] = useState("");
   const [outDir, setOutDir] = useState("");
   const [running, setRunning] = useState(false);
@@ -425,8 +428,28 @@ export function AudioClipsTab() {
         fadeSec: fadeEdges ? 0.05 : 0,
         normalize: normalizeAudio,
       });
+      let srtSaved = false;
+      if (autoExportSrt && (mode === "merge" || mode === "both")) {
+        const mergedSubs = buildMergedSubtitles(
+          blocks,
+          selectedBlockIds,
+          padStart,
+          padEnd,
+          media && Number.isFinite(media.duration) ? media.duration : undefined,
+        );
+        if (mergedSubs.length > 0) {
+          const srtPath = deriveMergedSrtPath(res.files, targetDir, baseName);
+          await saveTextFile(srtPath, blocksToSrt(mergedSubs));
+          appendLog(`Exported synced .srt to ${srtPath}`, "ok");
+          srtSaved = true;
+        }
+      }
       appendLog(`Exported ${res.files.length} audio file(s) to ${targetDir}`, "ok");
-      toast.ok(`Export ไฟล์เสียงสำเร็จ (${res.files.length} ไฟล์)`);
+      toast.ok(
+        srtSaved
+          ? `Export ไฟล์เสียง (${res.files.length} ไฟล์) + .srt สำเร็จ`
+          : `Export ไฟล์เสียงสำเร็จ (${res.files.length} ไฟล์)`,
+      );
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       appendLog(`Audio export failed: ${msg}`, "err");
@@ -776,6 +799,16 @@ export function AudioClipsTab() {
               />
               ปรับความดังเสียงสม่ำเสมอ (-14 LUFS)
             </label>
+            {(mode === "merge" || mode === "both") && (
+              <label className="sermon-check">
+                <input
+                  type="checkbox"
+                  checked={autoExportSrt}
+                  onChange={(e) => setAutoExportSrt(e.target.checked)}
+                />
+                ส่งออก .srt คู่กับไฟล์เสียงที่ตัดรวมอัตโนมัติ
+              </label>
+            )}
           </div>
 
           <div className="sermon-name-row">
