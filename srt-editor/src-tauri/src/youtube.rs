@@ -247,10 +247,13 @@ pub async fn youtube_upload_video(
     description: String,
     tags: Vec<String>,
     privacy_status: String,
+    category_id: Option<String>,
+    default_language: Option<String>,
+    made_for_kids: Option<bool>,
 ) -> Result<YouTubeUploadResult, String> {
     let token_path = token_file_path(&app)?;
     if !token_path.exists() {
-        return Err("ยังไม่ได้เชื่อมต่อบัญชี YouTube — กรุณาไปที่ตั้งค่า (⚙) → ตั้งค่าขั้นสูง เพื่อเชื่อมต่อก่อน".to_string());
+        return Err("ยังไม่ได้เชื่อมต่อบัญชี YouTube — กรุณาไปที่ตั้งค่า (⚙) → เชื่อมต่อบัญชี เพื่อเชื่อมต่อก่อน".to_string());
     }
     if !std::path::Path::new(&video_path).exists() {
         return Err(format!("ไม่พบไฟล์วิดีโอ: {video_path}"));
@@ -263,12 +266,25 @@ pub async fn youtube_upload_video(
         "public" | "unlisted" | "private" => privacy_status.trim().to_string(),
         _ => "private".to_string(),
     };
+    let cat_id = category_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("22")
+        .to_string();
+    let lang = default_language
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("th")
+        .to_string();
+    let for_kids = if made_for_kids.unwrap_or(false) { "1" } else { "0" }.to_string();
 
     tokio::task::spawn_blocking(move || {
         let script = r#"
 import json, os, sys, urllib.error, urllib.parse, urllib.request
 
-token_path, video_path, title, description, tags_json, privacy = sys.argv[1:7]
+token_path, video_path, title, description, tags_json, privacy, cat_id, lang, for_kids = sys.argv[1:10]
 with open(token_path, "r", encoding="utf-8") as f:
     tok = json.load(f)
 
@@ -302,11 +318,13 @@ meta = {
         "title": title[:100],
         "description": description[:5000],
         "tags": [t.strip() for t in json.loads(tags_json) if t.strip()],
-        "categoryId": "22",
+        "categoryId": cat_id or "22",
+        "defaultLanguage": lang or "th",
+        "defaultAudioLanguage": lang or "th",
     },
     "status": {
         "privacyStatus": privacy,
-        "selfDeclaredMadeForKids": False,
+        "selfDeclaredMadeForKids": for_kids == "1",
     },
 }
 meta_bytes = json.dumps(meta, ensure_ascii=False).encode("utf-8")
@@ -384,6 +402,9 @@ print(json.dumps({
                 &description,
                 &tags_json,
                 &privacy,
+                &cat_id,
+                &lang,
+                &for_kids,
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

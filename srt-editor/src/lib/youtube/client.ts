@@ -36,6 +36,12 @@ export async function youtubeAuthLogout(): Promise<void> {
   await invoke("youtube_auth_logout");
 }
 
+export interface YouTubeUploadOptions {
+  categoryId?: string;
+  defaultLanguage?: string;
+  madeForKids?: boolean;
+}
+
 export async function youtubeUploadVideo(
   pythonPath: string,
   videoPath: string,
@@ -43,6 +49,7 @@ export async function youtubeUploadVideo(
   description: string,
   tags: string[],
   privacyStatus: "private" | "unlisted" | "public",
+  options?: YouTubeUploadOptions,
 ): Promise<YouTubeUploadResult> {
   return invoke<YouTubeUploadResult>("youtube_upload_video", {
     pythonPath,
@@ -51,5 +58,8 @@ export async function youtubeUploadVideo(
     description,
     tags,
     privacyStatus,
+    categoryId: options?.categoryId ?? "22",
+    defaultLanguage: options?.defaultLanguage ?? "th",
+    madeForKids: options?.madeForKids ?? false,
   });
 }

@@ -25,6 +25,7 @@ import {
   youtubeUploadVideo,
   type YouTubeUploadProgress,
 } from "../lib/youtube/client";
+import { buildYouTubeTemplate } from "../lib/youtube/templates";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import { toast } from "../state/toasts";
@@ -710,6 +711,7 @@ export function VideoTab() {
   const [ytDesc, setYtDesc] = useState("");
   const [ytTags, setYtTags] = useState("");
   const [ytPrivacy, setYtPrivacy] = useState<"private" | "unlisted" | "public">("private");
+  const [ytCategory, setYtCategory] = useState("22");
   const [ytUploading, setYtUploading] = useState(false);
   const [ytProgress, setYtProgress] = useState<YouTubeUploadProgress | null>(null);
   const [ytUploadedUrl, setYtUploadedUrl] = useState<string | null>(null);
@@ -730,12 +732,19 @@ export function VideoTab() {
           ? title
           : stemWithoutOrig || stem;
     const ytCfg = settings.youtube;
+    const tpl = buildYouTubeTemplate(
+      filePath,
+      preferredTitle,
+      ytCfg?.defaultDescription ?? "",
+      ytCfg?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้",
+    );
     setYtUploadFile(filePath);
     setYtMinimized(false);
     setYtTitle(preferredTitle);
-    setYtDesc(ytCfg?.defaultDescription ?? "");
-    setYtTags(ytCfg?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้");
+    setYtDesc(tpl.description);
+    setYtTags(tpl.tags);
     setYtPrivacy(ytCfg?.defaultPrivacy ?? "private");
+    setYtCategory("22");
     setYtProgress(null);
     setYtUploadedUrl(null);
     setYtConnectedChannel(null);
@@ -769,6 +778,11 @@ export function VideoTab() {
         ytDesc,
         tags,
         ytPrivacy,
+        {
+          categoryId: ytCategory,
+          defaultLanguage: "th",
+          madeForKids: false,
+        },
       );
       setYtUploadedUrl(res.url);
       appendLog(`อัปโหลด YouTube สำเร็จ: ${res.url}`, "ok");
@@ -2180,6 +2194,24 @@ export function VideoTab() {
                     <option value="public">Public (สาธารณะ)</option>
                   </select>
                 </label>
+              </div>
+              <div className="align-grid">
+                <label>
+                  <span>หมวดหมู่ (Category)</span>
+                  <select
+                    value={ytCategory}
+                    onChange={(e) => setYtCategory(e.target.value)}
+                    disabled={ytUploading}
+                  >
+                    <option value="22">บุคคลและบล็อก (People & Blogs)</option>
+                    <option value="27">การศึกษา (Education)</option>
+                    <option value="29">องค์กรไม่แสวงหากำไร (Nonprofits)</option>
+                    <option value="24">บันเทิง (Entertainment)</option>
+                  </select>
+                </label>
+                <div className="muted" style={{ fontSize: 11.5, alignSelf: "end", paddingBottom: 6 }}>
+                  ภาษา: <strong>ไทย (th)</strong> · Made for Kids: <strong>ไม่ใช่</strong>
+                </div>
               </div>
 
               {ytProgress && (
