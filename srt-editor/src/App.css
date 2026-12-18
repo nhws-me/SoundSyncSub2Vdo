@@ -3163,6 +3163,18 @@ button.needs-input {
   font-size: 12.5px;
 }
 
+.sermon-tool-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sermon-danger-btn:not(:disabled):hover {
+  border-color: var(--danger, #e03131);
+  color: var(--danger, #e03131);
+}
+
 .sermon-embedded-player {
   border: 1px solid var(--border);
   border-radius: 8px;

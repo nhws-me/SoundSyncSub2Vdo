@@ -8,9 +8,11 @@ import {
   Loader2,
   Pause,
   Play,
+  Plus,
   SkipBack,
   SkipForward,
   Square,
+  Trash2,
 } from "lucide-react";
 import { useAppStore } from "../state/store";
 import { toast } from "../state/toasts";
@@ -511,67 +513,75 @@ export function AudioClipsTab() {
         </div>
 
         <div className="sermon-toolbar-row sermon-actions-single">
-          <button type="button" onClick={selectAllBlocks} disabled={blocks.length === 0}>
-            [✓] ทั้งหมด
-          </button>
-          <button
-            type="button"
-            onClick={clearBlockSelection}
-            disabled={selectedBlockIds.length === 0}
-          >
-            [ ] ยกเลิก
-          </button>
-          <button
-            type="button"
-            onClick={invertBlockSelection}
-            disabled={blocks.length === 0}
-          >
-            [⇄] สลับ
-          </button>
-          <button
-            type="button"
-            onClick={mergeSelectedRows}
-            disabled={selectedBlockIds.length < 2}
-          >
-            รวม {selectedBlockIds.length} ประโยค
-          </button>
-          <button
-            type="button"
-            onClick={deleteActiveSegment}
-            disabled={!activeBlock}
-            title="ลบท่อนที่เลือกอยู่"
-          >
-            -
-          </button>
-          <button
-            type="button"
-            onClick={addSegmentAfterActive}
-            title="เพิ่มท่อนใหม่ต่อจากแถวที่เลือก"
-          >
-            +
-          </button>
+          <div className="sermon-tool-group" aria-label="เลือกท่อน">
+            <button type="button" onClick={selectAllBlocks} disabled={blocks.length === 0}>
+              [✓] ทั้งหมด
+            </button>
+            <button
+              type="button"
+              onClick={clearBlockSelection}
+              disabled={selectedBlockIds.length === 0}
+            >
+              [ ] ยกเลิก
+            </button>
+            <button
+              type="button"
+              onClick={invertBlockSelection}
+              disabled={blocks.length === 0}
+            >
+              [⇄] สลับ
+            </button>
+          </div>
           <span className="toolbar-sep" aria-hidden="true" />
-          <span className="muted">เริ่ม:</span>
-          <button type="button" onClick={() => nudgeStart(-0.1)} disabled={!activeBlock}>
-            -0.1
-          </button>
-          <button type="button" onClick={() => nudgeStart(0.1)} disabled={!activeBlock}>
-            +0.1
-          </button>
-          <span className="muted">จบ:</span>
-          <button type="button" onClick={() => nudgeEnd(-0.1)} disabled={!activeBlock}>
-            -0.1
-          </button>
-          <button type="button" onClick={() => nudgeEnd(0.1)} disabled={!activeBlock}>
-            +0.1
-          </button>
-          <button
-            type="button"
-            onClick={extendToNextSegment}
-            disabled={!canExtendTargets}
-          >
-            ⏭ จบชนท่อนถัดไป{selectedBlockIds.length > 1 ? ` (${selectedBlockIds.length})` : ""}
-          </button>
+          <div className="sermon-tool-group" aria-label="จัดการท่อน">
+            <button
+              type="button"
+              onClick={mergeSelectedRows}
+              disabled={selectedBlockIds.length < 2}
+            >
+              รวม {selectedBlockIds.length} ประโยค
+            </button>
+            <button
+              type="button"
+              onClick={addSegmentAfterActive}
+              title="เพิ่มท่อนใหม่ต่อจากแถวที่เลือก"
+            >
+              <Plus size={13} /> ท่อน
+            </button>
+            <button
+              type="button"
+              className="sermon-danger-btn"
+              onClick={deleteActiveSegment}
+              disabled={!activeBlock}
+              title="ลบท่อนที่เลือกอยู่"
+            >
+              <Trash2 size={13} /> ลบ
+            </button>
+          </div>
+          <span className="toolbar-sep" aria-hidden="true" />
+          <div className="sermon-tool-group" aria-label="ปรับเวลา">
+            <span className="muted">เริ่ม:</span>
+            <button type="button" onClick={() => nudgeStart(-0.1)} disabled={!activeBlock}>
+              -0.1
+            </button>
+            <button type="button" onClick={() => nudgeStart(0.1)} disabled={!activeBlock}>
+              +0.1
+            </button>
+            <span className="muted">จบ:</span>
+            <button type="button" onClick={() => nudgeEnd(-0.1)} disabled={!activeBlock}>
+              -0.1
+            </button>
+            <button type="button" onClick={() => nudgeEnd(0.1)} disabled={!activeBlock}>
+              +0.1
+            </button>
+            <button
+              type="button"
+              onClick={extendToNextSegment}
+              disabled={!canExtendTargets}
+            >
+              ⏭ จบชนท่อนถัดไป{selectedBlockIds.length > 1 ? ` (${selectedBlockIds.length})` : ""}
+            </button>
+          </div>
           <span className="spacer" />
           <span className="muted" style={{ fontSize: 12 }}>
             เลือก {selectedBlockIds.length}/{blocks.length} ท่อน
