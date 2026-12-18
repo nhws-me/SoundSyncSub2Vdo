@@ -12,6 +12,7 @@ import {
   Plus,
   Square,
   Trash2,
+  WrapText,
   X,
 } from "lucide-react";
 import { useAppStore } from "../state/store";
@@ -20,7 +21,12 @@ import { toast } from "../state/toasts";
 import { readTextFile, saveTextFile } from "../lib/audio/tauri";
 import { segmentsToBlocks } from "../lib/audio/merge";
 import { blocksToSrt } from "../lib/srt/generate";
-import { checkSyncQuality, parseTranscriptLines, setBlockGapBeforeNext } from "../lib/align/align";
+import {
+  checkSyncQuality,
+  formatTranscriptLines,
+  parseTranscriptLines,
+  setBlockGapBeforeNext,
+} from "../lib/align/align";
 import { listen } from "@tauri-apps/api/event";
 import {
   cancelAlignment,
@@ -617,8 +623,44 @@ export function AlignPanel() {
 
       {expanded && (
         <div className="align-panel-body">
-
-
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                disabled={running || transcript.trim().length === 0}
+                onClick={() => {
+                  const formatted = formatTranscriptLines(transcript, maxChars);
+                  setTranscript(formatted);
+                  toast.ok(`จัดบรรทัดอัตโนมัติแล้ว (${formatted ? formatted.split("\n").length : 0} บรรทัด)`);
+                }}
+                title="จัดแบ่งบรรทัดบทพูดยาวๆ ตามวรรค (~70 ตัวอักษร) และลบช่องว่างซ้ำ"
+                style={{ padding: "3px 9px", fontSize: 12 }}
+              >
+                <WrapText size={13} /> จัดบรรทัดอัตโนมัติ
+              </button>
+              <button
+                type="button"
+                disabled={running || transcript.length === 0}
+                onClick={() => {
+                  setTranscript("");
+                  setAlignTxtPath(null);
+                  toast.info("ล้างข้อความบทพูดแล้ว");
+                }}
+                title="ล้างข้อความบทพูดทั้งหมด"
+                style={{ padding: "3px 9px", fontSize: 12 }}
+              >
+                <Trash2 size={13} /> ล้างข้อความ
+              </button>
+            </div>
+            <textarea
+              rows={4}
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              disabled={running}
+              placeholder="วางหรือเปิดไฟล์บทพูด (.txt) ที่นี่ก่อนกด txt>srt…"
+              style={{ width: "100%", fontSize: 12.5, resize: "vertical" }}
+            />
+          </div>
 
           {showApiKey && (
             <div className="align-api-key-row">

@@ -4,6 +4,7 @@ import {
   alignTranscriptToWords,
   checkSyncQuality,
   extendBlocksToNextStart,
+  formatTranscriptLines,
   parseTranscriptLines,
   setBlockGapBeforeNext,
   splitLineToCues,
@@ -177,5 +178,19 @@ describe("setBlockGapBeforeNext & checkSyncQuality", () => {
     const report = checkSyncQuality(badBlocks);
     expect(report.ok).toBe(false);
     expect(report.suspectIndices).toEqual([1]);
+  });
+});
+
+describe("formatTranscriptLines", () => {
+  it("collapses repeated spaces, removes blank lines, and wraps long lines", () => {
+    const raw = "  hello    world  \n\n  this is a long sentence that should be wrapped nicely at around thirty characters  ";
+    const formatted = formatTranscriptLines(raw, 30);
+    const lines = formatted.split("\n");
+    expect(lines[0]).toBe("hello world");
+    expect(lines.length).toBeGreaterThan(2);
+    for (const l of lines) {
+      expect(l).not.toMatch(/  +/);
+      expect(l.length).toBeLessThanOrEqual(35);
+    }
   });
 });

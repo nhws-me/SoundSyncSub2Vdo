@@ -18,6 +18,23 @@ export function parseTranscriptLines(
 }
 
 /**
+ * Clean up repeated spaces/blank lines and wrap long transcript paragraphs
+ * into subtitle-sized lines (~70 chars) ready for forced alignment.
+ */
+export function formatTranscriptLines(
+  rawText: string,
+  maxCharsPerCue = 70,
+): string {
+  const normalized = rawText
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter((line) => line.length > 0)
+    .join("\n");
+  return parseTranscriptLines(normalized, maxCharsPerCue).join("\n");
+}
+
+/**
  * Split a long paragraph into subtitle-sized cues (up to `maxChars`),
  * preferring spaces/clause breaks and falling back to `Intl.Segmenter` word
  * boundaries so Thai words are never cut in half.
