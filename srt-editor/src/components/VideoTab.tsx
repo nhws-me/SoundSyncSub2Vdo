@@ -50,6 +50,40 @@ import { formatEpisodeTitle, type TitleRuleMode } from "../lib/ambient/title";
 import { BatchVideoDialog } from "./BatchVideoDialog";
 
 const PHOTO_EXT = ["jpg", "jpeg", "png", "webp"];
+const VIDEO_PRESETS_KEY = "srt-editor.video-style-presets";
+
+type VideoStylePreset = {
+  name: string;
+  font: AmbientFontId;
+  layouts16x9: string[];
+  layouts1x1: string[];
+  layouts9x16: string[];
+  themes16x9: string[];
+  themes1x1: string[];
+  themes9x16: string[];
+  style16x9: AmbientStyleConfig;
+  style1x1: AmbientStyleConfig;
+  style9x16: AmbientStyleConfig;
+};
+
+function loadVideoPresets(): VideoStylePreset[] {
+  try {
+    const raw = localStorage.getItem(VIDEO_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveVideoPresets(presets: VideoStylePreset[]) {
+  try {
+    localStorage.setItem(VIDEO_PRESETS_KEY, JSON.stringify(presets));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export function VideoTabPhotoActions() {
   const paths = useAppStore((s) => s.videoPhotoPaths);
@@ -600,6 +634,10 @@ export function VideoTab() {
   const [showTech, setShowTech] = useState(false);
   const [editingOutName, setEditingOutName] = useState(false);
   const [activeAspectTab, setActiveAspectTab] = useState<"16:9" | "1:1" | "9:16">("16:9");
+  const [presets, setPresets] = useState<VideoStylePreset[]>(() => loadVideoPresets());
+  const [selectedPreset, setSelectedPreset] = useState("");
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState("");
   const [completedFiles, setCompletedFiles] = useState<string[]>([]);
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -1270,6 +1308,121 @@ export function VideoTab() {
                         </button>
                       ))}
                     </div>
+                  )}
+                </div>
+
+                <div
+                  className="ambient-checks-row"
+                  style={{ marginBottom: 8, alignItems: "center", gap: 6 }}
+                >
+                  <select
+                    value={selectedPreset}
+                    disabled={running}
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      setSelectedPreset(name);
+                      const found = presets.find((p) => p.name === name);
+                      if (found) {
+                        setVideoField({
+                          videoFont: found.font,
+                          videoLayouts16x9: found.layouts16x9,
+                          videoLayouts1x1: found.layouts1x1,
+                          videoLayouts9x16: found.layouts9x16,
+                          videoThemes16x9: found.themes16x9,
+                          videoThemes1x1: found.themes1x1,
+                          videoThemes9x16: found.themes9x16,
+                          videoStyle16x9: found.style16x9,
+                          videoStyle1x1: found.style1x1,
+                          videoStyle9x16: found.style9x16,
+                        });
+                      }
+                    }}
+                    style={{ maxWidth: 200 }}
+                  >
+                    <option value="">— Preset สไตล์ช่อง ({presets.length}) —</option>
+                    {presets.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedPreset && (
+                    <button
+                      type="button"
+                      disabled={running}
+                      onClick={() => {
+                        const next = presets.filter((p) => p.name !== selectedPreset);
+                        setPresets(next);
+                        saveVideoPresets(next);
+                        setSelectedPreset("");
+                      }}
+                      title="ลบ Preset ที่เลือก"
+                    >
+                      ลบ Preset
+                    </button>
+                  )}
+                  {savingPreset ? (
+                    <>
+                      <input
+                        type="text"
+                        value={presetNameInput}
+                        onChange={(e) => setPresetNameInput(e.target.value)}
+                        placeholder="ชื่อ Preset เช่น ช่องหลัก"
+                        style={{ maxWidth: 160 }}
+                        disabled={running}
+                      />
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={running || !presetNameInput.trim()}
+                        onClick={() => {
+                          const name = presetNameInput.trim();
+                          if (!name) return;
+                          const nextPreset: VideoStylePreset = {
+                            name,
+                            font,
+                            layouts16x9,
+                            layouts1x1,
+                            layouts9x16,
+                            themes16x9,
+                            themes1x1,
+                            themes9x16,
+                            style16x9,
+                            style1x1,
+                            style9x16,
+                          };
+                          const next = [
+                            ...presets.filter((p) => p.name !== name),
+                            nextPreset,
+                          ];
+                          setPresets(next);
+                          saveVideoPresets(next);
+                          setSelectedPreset(name);
+                          setPresetNameInput("");
+                          setSavingPreset(false);
+                        }}
+                      >
+                        บันทึก
+                      </button>
+                      <button
+                        type="button"
+                        disabled={running}
+                        onClick={() => {
+                          setSavingPreset(false);
+                          setPresetNameInput("");
+                        }}
+                      >
+                        ยกเลิก
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={running}
+                      onClick={() => setSavingPreset(true)}
+                    >
+                      บันทึก Preset
+                    </button>
                   )}
                 </div>
 
