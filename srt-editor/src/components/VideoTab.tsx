@@ -1054,71 +1054,81 @@ export function VideoTab() {
             ? `${customTitle} (${origBase})`
             : origBase;
 
-        if (selectedOnly && selectedBlockIds.length > 0) {
-          setVideoField({
-            videoProgress: {
-              pct: 5,
-              label: `กำลังตัดต่อเสียง ${selectedBlockIds.length} ท่อนที่เลือก…`,
-            },
-          });
-          const ranges = buildClipRanges(blocks, selectedBlockIds, 0.1, 0.2);
-          const mergedRes = await exportAudioClips({
-            mediaPath: effectiveAudio,
-            outDir,
-            baseName: `${finalOutName}_clips`,
-            format: "wav",
-            mode: "merge",
-            ranges,
-          });
-          if (!mergedRes.files[0]) {
-            throw new Error("ไม่พบไฟล์เสียงที่รวมจากท่อนที่เลือก");
+        const tempCleanupPaths: string[] = [];
+        try {
+          if (selectedOnly && selectedBlockIds.length > 0) {
+            setVideoField({
+              videoProgress: {
+                pct: 5,
+                label: `กำลังตัดต่อเสียง ${selectedBlockIds.length} ท่อนที่เลือก…`,
+              },
+            });
+            const ranges = buildClipRanges(blocks, selectedBlockIds, 0.1, 0.2);
+            const mergedRes = await exportAudioClips({
+              mediaPath: effectiveAudio,
+              outDir,
+              baseName: `${finalOutName}_clips`,
+              format: "wav",
+              mode: "merge",
+              ranges,
+            });
+            if (!mergedRes.files[0]) {
+              throw new Error("ไม่พบไฟล์เสียงที่รวมจากท่อนที่เลือก");
+            }
+            tempCleanupPaths.push(...mergedRes.files);
+            targetAudio = mergedRes.files[0];
+            const shiftedBlocks = buildMergedSubtitles(
+              blocks,
+              selectedBlockIds,
+              0.1,
+              0.2,
+            );
+            srtContent = blocksToSrt(shiftedBlocks);
           }
-          targetAudio = mergedRes.files[0];
-          const shiftedBlocks = buildMergedSubtitles(
-            blocks,
-            selectedBlockIds,
-            0.1,
-            0.2,
-          );
-          srtContent = blocksToSrt(shiftedBlocks);
-        }
 
-        const jobs = buildJobs();
-        appendLog(
-          `กำลังเรนเดอร์วิดีโอ (${jobs.map((j) => j.mode).join(" + ")}, ฟอนต์ ${font}, ตัวเข้ารหัส ${encoder})…`,
-          "run",
-        );
-        const res = await invoke<{ files: string[] }>("render_ambient_video", {
-          pythonPath,
-          mediaPath: targetAudio,
-          photoPath: effectivePhotos.join("|"),
-          srtContent,
-          outDir,
-          outName: finalOutName,
-          jobs,
-          fontFamily: font,
-          title: renderedTitle,
-          speaker,
-          fps,
-          cycleSecs,
-          encoder,
-          introCard,
-          introCue,
-        });
-        setVideoField({
-          videoProgress: { pct: 100, label: "เสร็จเรียบร้อย" },
-        });
-        if (notifySound) {
-          playAlignNotificationSound(1);
+          const jobs = buildJobs();
+          appendLog(
+            `กำลังเรนเดอร์วิดีโอ (${jobs.map((j) => j.mode).join(" + ")}, ฟอนต์ ${font}, ตัวเข้ารหัส ${encoder})…`,
+            "run",
+          );
+          const res = await invoke<{ files: string[] }>("render_ambient_video", {
+            pythonPath,
+            mediaPath: targetAudio,
+            photoPath: effectivePhotos.join("|"),
+            srtContent,
+            outDir,
+            outName: finalOutName,
+            jobs,
+            fontFamily: font,
+            title: renderedTitle,
+            speaker,
+            fps,
+            cycleSecs,
+            encoder,
+            introCard,
+            introCue,
+          });
+          setVideoField({
+            videoProgress: { pct: 100, label: "เสร็จเรียบร้อย" },
+          });
+          if (notifySound) {
+            playAlignNotificationSound(1);
+          }
+          appendLog(
+            `เรนเดอร์วิดีโอเสร็จแล้ว (${res.files.length} ไฟล์) บันทึกที่ ${outDir}`,
+            "ok",
+          );
+          if (res.files.length > 0) {
+            setCompletedFiles(res.files);
+          }
+          toast.ok(t("toast.ambientDone", { count: res.files.length }));
+        } finally {
+          if (tempCleanupPaths.length > 0) {
+            void invoke<number>("cleanup_temp_files", {
+              paths: tempCleanupPaths,
+            }).catch(() => {});
+          }
         }
-        appendLog(
-          `เรนเดอร์วิดีโอเสร็จแล้ว (${res.files.length} ไฟล์) บันทึกที่ ${outDir}`,
-          "ok",
-        );
-        if (res.files.length > 0) {
-          setCompletedFiles(res.files);
-        }
-        toast.ok(t("toast.ambientDone", { count: res.files.length }));
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

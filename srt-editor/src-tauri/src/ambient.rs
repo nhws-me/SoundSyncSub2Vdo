@@ -10,6 +10,32 @@ use tauri::{AppHandle, Emitter, Manager};
 static AMBIENT_CHILD_PID: AtomicU32 = AtomicU32::new(0);
 static AMBIENT_CANCELLED: AtomicBool = AtomicBool::new(false);
 
+struct TempDirGuard(PathBuf);
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[tauri::command]
+pub fn cleanup_temp_files(paths: Vec<String>) -> usize {
+    let mut removed = 0;
+    for p in paths {
+        let path = PathBuf::from(p.trim());
+        if path.is_file() {
+            if std::fs::remove_file(&path).is_ok() {
+                removed += 1;
+            }
+        } else if path.is_dir() {
+            if std::fs::remove_dir_all(&path).is_ok() {
+                removed += 1;
+            }
+        }
+    }
+    removed
+}
+
 #[tauri::command]
 pub fn cancel_ambient_video() {
     AMBIENT_CANCELLED.store(true, Ordering::SeqCst);
@@ -166,6 +192,7 @@ pub async fn render_ambient_video(
             .join(format!("ambient-{stamp}"));
         std::fs::create_dir_all(&temp_dir)
             .map_err(|e| format!("cannot create temp dir: {e}"))?;
+        let _temp_guard = TempDirGuard(temp_dir.clone());
         let temp_srt = temp_dir.join("subtitles.srt");
         std::fs::write(&temp_srt, &srt_content)
             .map_err(|e| format!("cannot write temp srt: {e}"))?;

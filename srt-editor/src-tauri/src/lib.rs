@@ -56,6 +56,7 @@ pub fn run() {
             ambient::check_ambient_python,
             ambient::render_ambient_video,
             ambient::cancel_ambient_video,
+            ambient::cleanup_temp_files,
             translate::translate_chat,
             translate::list_models,
             files::save_text_file,
