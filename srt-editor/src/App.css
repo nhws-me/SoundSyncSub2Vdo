@@ -3108,6 +3108,34 @@ button.needs-input {
   flex-wrap: wrap;
 }
 
+.sermon-transport-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+
+.sermon-transport-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sermon-transport-btns button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.sermon-transport-status {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .sermon-segmented {
   display: inline-flex;
   align-items: center;

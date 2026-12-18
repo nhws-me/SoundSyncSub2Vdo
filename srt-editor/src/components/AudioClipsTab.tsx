@@ -713,23 +713,42 @@ export function AudioClipsTab() {
               <Play size={14} /> ฟังเฉพาะที่เลือกอยู่
             </button>
           </div>
-          <div className="sermon-btn-row">
-            <button type="button" onClick={() => jumpPreviewStep(-1)} disabled={!previewing}>
-              <SkipBack size={13} /> ก่อนหน้า
-            </button>
-            <button type="button" onClick={togglePauseResume} disabled={!previewing}>
-              <Pause size={13} /> {paused ? "ต่อ" : "พัก / ต่อ"}
-            </button>
-            <button type="button" onClick={stopPreview} disabled={!previewing}>
-              <Square size={13} /> หยุด
-            </button>
-            <button type="button" onClick={() => jumpPreviewStep(1)} disabled={!previewing}>
-              ถัดไป <SkipForward size={13} />
-            </button>
-          </div>
-          {previewing && previewIdx >= 0 && (
-            <div className="muted" style={{ fontSize: 12 }}>
-              กำลังเล่นท่อนที่ {previewIdx + 1} / {previewRangesRef.current.length}
+          {previewing && (
+            <div className="sermon-transport-bar" aria-label="ควบคุมการพรีวิว">
+              <div className="sermon-transport-btns">
+                <button
+                  type="button"
+                  onClick={() => jumpPreviewStep(-1)}
+                  title="ท่อนก่อนหน้า"
+                  aria-label="ท่อนก่อนหน้า"
+                >
+                  <SkipBack size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={togglePauseResume}
+                  title={paused ? "เล่นต่อ" : "พัก"}
+                >
+                  {paused ? <Play size={13} /> : <Pause size={13} />}{" "}
+                  {paused ? "ต่อ" : "พัก"}
+                </button>
+                <button type="button" onClick={stopPreview} title="หยุดพรีวิว">
+                  <Square size={13} /> หยุด
+                </button>
+                <button
+                  type="button"
+                  onClick={() => jumpPreviewStep(1)}
+                  title="ท่อนถัดไป"
+                  aria-label="ท่อนถัดไป"
+                >
+                  <SkipForward size={13} />
+                </button>
+              </div>
+              {previewIdx >= 0 && (
+                <span className="sermon-transport-status">
+                  ท่อน {previewIdx + 1}/{previewRangesRef.current.length}
+                </span>
+              )}
             </div>
           )}
         </section>
