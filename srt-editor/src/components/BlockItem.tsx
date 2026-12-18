@@ -31,6 +31,7 @@ const QC_LABELS: Record<QcIssueKind, string> = {
   "too-long": "ยาวเกิน",
   "too-short": "สั้นเกิน",
   overlap: "ซ้อนทับ",
+  "gap-long": "ห่างเกิน",
 };
 
 export function BlockItem({

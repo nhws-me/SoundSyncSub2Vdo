@@ -114,6 +114,15 @@ export function BlockList() {
               ซ้อนทับ ({qc.overlap})
             </button>
           )}
+          {qc.gapLong > 0 && (
+            <button
+              type="button"
+              className={qcFilter === "gap-long" ? "qc-pill warn active" : "qc-pill warn"}
+              onClick={() => setQcFilter("gap-long")}
+            >
+              ห่างเกิน ({qc.gapLong})
+            </button>
+          )}
         </div>
 
         <div className="block-list-actions">

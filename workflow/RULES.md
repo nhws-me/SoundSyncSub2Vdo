@@ -189,3 +189,9 @@ Never commit a key — pass it via the environment.
 **Date**: 2026-12-12
 **Context**: Folder batch actions previously mixed folder discovery with execution, and users could not distinguish items that already had `.srt` from items still needing work.
 **Rule**: A folder batch button opens a queue-selection dialog (folder picker plus per-file checkboxes/status). Existing `.srt` items are shown and excluded by default through “skip existing”. Confirming stores the queue; a separate explicit Align/Render button starts execution. Long-running work remains in Process/log status and never runs automatically inside the selection dialog.
+
+## Rule: Provide the user inspection checklist after coding finishes
+**Added by**: antigravity
+**Date**: 2026-12-18
+**Context**: Providing the inspection checklist upfront during `"ขอคำสั่งทำงาน"` makes the user scroll back up after execution to find what to verify.
+**Rule**: Deliver the **user inspection checklist** in the final response **after** coding and Definition of Done checks are complete, rather than during `"ขอคำสั่งทำงาน"`. Keep `"ขอคำสั่งทำงาน"` focused on the execution prompt, phase split/verification steps, new-tab advice, and model/reasoning recommendations.

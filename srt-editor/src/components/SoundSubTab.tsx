@@ -1,0 +1,1043 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import {
+  AlertTriangle,
+  Download,
+  FileText,
+  FolderOpen,
+  Loader2,
+  LocateFixed,
+  Pause,
+  Play,
+  Plus,
+  SkipBack,
+  SkipForward,
+  Square,
+  Trash2,
+} from "lucide-react";
+import { useAppStore } from "../state/store";
+import { useT } from "../state/useT";
+import { toast } from "../state/toasts";
+import { getMedia } from "../lib/player";
+import { blocksToSrt } from "../lib/srt/generate";
+import { saveTextFile } from "../lib/audio/tauri";
+import { findActiveBlock } from "../lib/blocks/active";
+import { computeBlockGap, formatBlockGap } from "../lib/blocks/timing";
+import {
+  analyzeBlocksQc,
+  DEFAULT_QC_MAX_GAP_SEC,
+  type QcIssueKind,
+} from "../lib/blocks/qc";
+import { AlignPanel } from "./AlignPanel";
+import { PlayerPane } from "./PlayerPane";
+import { TimeField } from "./TimeField";
+import {
+  buildClipRanges,
+  buildMergedSubtitles,
+  calculateTotalClipDuration,
+  deriveMergedSrtPath,
+  exportAudioClips,
+  formatClipDurationSummary,
+  type ClipExportMode,
+  type ClipFormat,
+  type ClipRange,
+} from "../lib/audio/clips";
+
+type QcFilterMode = "all" | "issues" | QcIssueKind;
+
+function formatDur(sec: number): string {
+  const s = Math.max(0, sec);
+  return `${s.toFixed(1)}s`;
+}
+
+export function SoundSubTab() {
+  const mediaPath = useAppStore((s) => s.mediaPath);
+  const blocks = useAppStore((s) => s.blocks);
+  const currentTime = useAppStore((s) => s.currentTime);
+  const selectedBlockIds = useAppStore((s) => s.selectedBlockIds);
+  const toggleBlockSelected = useAppStore((s) => s.toggleBlockSelected);
+  const selectAllBlocks = useAppStore((s) => s.selectAllBlocks);
+  const clearBlockSelection = useAppStore((s) => s.clearBlockSelection);
+  const invertBlockSelection = useAppStore((s) => s.invertBlockSelection);
+  const setTimes = useAppStore((s) => s.setTimes);
+  const editText = useAppStore((s) => s.editText);
+  const mergeNext = useAppStore((s) => s.mergeNext);
+  const removeBlock = useAppStore((s) => s.remove);
+  const setBlocks = useAppStore((s) => s.setBlocks);
+  const appendLog = useAppStore((s) => s.appendLog);
+  const t = useT();
+
+  const [qcFilter, setQcFilter] = useState<QcFilterMode>("all");
+  const [followPlayhead, setFollowPlayhead] = useState(true);
+
+  const [search, setSearch] = useState("");
+  const [tableFontPx, setTableFontPx] = useState(14);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [format, setFormat] = useState<ClipFormat>("mp3");
+  const [mode, setMode] = useState<ClipExportMode>("merge");
+  const padStart = 0.1;
+  const padEnd = 0.2;
+  const fadeEdges = true;
+  const normalizeAudio = false;
+  const [autoExportSrt, setAutoExportSrt] = useState(true);
+  const [exportBaseName, setExportBaseName] = useState("");
+  const [outDir, setOutDir] = useState("");
+  const [running, setRunning] = useState(false);
+
+  // Queue / segment preview player state
+  const [previewing, setPreviewing] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [previewIdx, setPreviewIdx] = useState(-1);
+  const [highlightedIds, setHighlightedIds] = useState<string[]>([]);
+  const previewRangesRef = useRef<ClipRange[]>([]);
+  const previewStepRef = useRef(0);
+  const anchorIdxRef = useRef<number | null>(null);
+  const tableWrapRef = useRef<HTMLDivElement>(null);
+
+  const playheadActiveId = findActiveBlock(blocks, currentTime)?.id;
+  const selectedSet = useMemo(() => new Set(selectedBlockIds), [selectedBlockIds]);
+  const qc = useMemo(() => analyzeBlocksQc(blocks), [blocks]);
+
+  useEffect(() => {
+    if (!followPlayhead || !playheadActiveId) return;
+    const container = tableWrapRef.current;
+    if (!container) return;
+    const el = container.querySelector<HTMLElement>(
+      `[data-block-id="${CSS.escape(playheadActiveId)}"]`,
+    );
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [playheadActiveId, followPlayhead]);
+
+  const visibleEntries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return blocks
+      .map((block, index) => ({
+        block,
+        index,
+        issues: qc.issuesById[block.id] ?? [],
+      }))
+      .filter(({ block, issues }) => {
+        if (qcFilter === "issues" && issues.length === 0) return false;
+        if (qcFilter !== "all" && qcFilter !== "issues" && !issues.includes(qcFilter)) {
+          return false;
+        }
+        if (q && !block.text.toLowerCase().includes(q)) return false;
+        return true;
+      });
+  }, [blocks, qc.issuesById, qcFilter, search]);
+
+  const handleRowClick = (
+    e: React.MouseEvent,
+    blockId: string,
+    globalIdx: number,
+  ) => {
+    setActiveId(blockId);
+    tableWrapRef.current?.focus();
+    if (e.shiftKey && anchorIdxRef.current !== null) {
+      const lo = Math.min(anchorIdxRef.current, globalIdx);
+      const hi = Math.max(anchorIdxRef.current, globalIdx);
+      const rangeIds = blocks.slice(lo, hi + 1).map((b) => b.id);
+      setHighlightedIds(rangeIds);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
+      setHighlightedIds((current) =>
+        current.includes(blockId)
+          ? current.filter((id) => id !== blockId)
+          : [...current, blockId],
+      );
+      anchorIdxRef.current = globalIdx;
+      return;
+    }
+    setHighlightedIds([blockId]);
+    anchorIdxRef.current = globalIdx;
+  };
+
+  const toggleHighlightedSelection = () => {
+    const targets =
+      highlightedIds.length > 0
+        ? highlightedIds
+        : activeBlock
+          ? [activeBlock.id]
+          : [];
+    if (targets.length === 0) return;
+    const current = useAppStore.getState().selectedBlockIds;
+    const selected = new Set(current);
+    const allSelected = targets.every((id) => selected.has(id));
+    useAppStore.setState({
+      selectedBlockIds: allSelected
+        ? current.filter((id) => !targets.includes(id))
+        : Array.from(new Set([...current, ...targets])),
+    });
+  };
+
+  const handleTableKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    if (visibleEntries.length === 0) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      toggleHighlightedSelection();
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const curPos = visibleEntries.findIndex((x) => x.block.id === activeBlock?.id);
+      const nextPos =
+        e.key === "ArrowDown"
+          ? Math.min(visibleEntries.length - 1, curPos + 1)
+          : Math.max(0, curPos - 1);
+      const target = visibleEntries[nextPos]?.block;
+      if (target) {
+        setActiveId(target.id);
+        const gIdx = blocks.findIndex((b) => b.id === target.id);
+        if (!e.shiftKey) {
+          setHighlightedIds([target.id]);
+          anchorIdxRef.current = gIdx;
+        } else if (anchorIdxRef.current !== null && gIdx >= 0) {
+          const lo = Math.min(anchorIdxRef.current, gIdx);
+          const hi = Math.max(anchorIdxRef.current, gIdx);
+          const rangeIds = blocks.slice(lo, hi + 1).map((b) => b.id);
+          setHighlightedIds(rangeIds);
+        }
+      }
+    }
+  };
+
+  const activeIdx = useMemo(() => {
+    if (!activeId) return blocks.length > 0 ? 0 : -1;
+    const idx = blocks.findIndex((b) => b.id === activeId);
+    return idx >= 0 ? idx : blocks.length > 0 ? 0 : -1;
+  }, [blocks, activeId]);
+
+  const activeBlock = activeIdx >= 0 ? blocks[activeIdx] : null;
+  const exportCount =
+    selectedBlockIds.length > 0 ? selectedBlockIds.length : blocks.length;
+  const selectedTotalSec = useMemo(
+    () =>
+      selectedBlockIds.length > 0
+        ? calculateTotalClipDuration(blocks, selectedBlockIds, padStart, padEnd)
+        : 0,
+    [blocks, selectedBlockIds, padStart, padEnd],
+  );
+  const exportTotalSec = useMemo(
+    () => calculateTotalClipDuration(blocks, selectedBlockIds, padStart, padEnd),
+    [blocks, selectedBlockIds, padStart, padEnd],
+  );
+  const extendTargets =
+    selectedBlockIds.length > 0
+      ? selectedBlockIds
+      : activeBlock
+        ? [activeBlock.id]
+        : [];
+  const canExtendTargets = extendTargets.some((id) => {
+    const index = blocks.findIndex((block) => block.id === id);
+    return index >= 0 && index < blocks.length - 1;
+  });
+
+  const defaultBaseName = useMemo(() => {
+    if (!mediaPath) return "clips";
+    return mediaPath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || "clips";
+  }, [mediaPath]);
+
+  useEffect(() => {
+    if (mediaPath) {
+      setExportBaseName(defaultBaseName);
+    }
+  }, [mediaPath, defaultBaseName]);
+
+  useEffect(() => {
+    if (mediaPath && !outDir) {
+      const dir = mediaPath.replace(/[\\/][^\\/]+$/, "");
+      if (dir && dir !== mediaPath) setOutDir(dir);
+    }
+  }, [mediaPath, outDir]);
+
+  const stopPreview = () => {
+    const media = getMedia();
+    if (media && !media.paused) media.pause();
+    setPreviewing(false);
+    setPaused(false);
+    setPreviewIdx(-1);
+  };
+
+  const playRanges = (ranges: ClipRange[]) => {
+    const media = getMedia();
+    if (!media || ranges.length === 0) return;
+    previewRangesRef.current = ranges;
+    previewStepRef.current = 0;
+    setPreviewIdx(0);
+    setPreviewing(true);
+    setPaused(false);
+    media.currentTime = ranges[0].startSec;
+    void media.play().catch(() => {});
+  };
+
+  const startPreviewChecked = () => {
+    const media = getMedia();
+    if (!media || blocks.length === 0) return;
+    const ranges = buildClipRanges(
+      blocks,
+      selectedBlockIds,
+      padStart,
+      padEnd,
+      Number.isFinite(media.duration) ? media.duration : undefined,
+    );
+    playRanges(ranges);
+  };
+
+  const startPreviewSelectedRow = () => {
+    const media = getMedia();
+    if (!media || !activeBlock) return;
+    const ranges = buildClipRanges(
+      blocks,
+      [activeBlock.id],
+      padStart,
+      padEnd,
+      Number.isFinite(media.duration) ? media.duration : undefined,
+    );
+    playRanges(ranges);
+  };
+
+  const jumpPreviewStep = (delta: number) => {
+    const media = getMedia();
+    const ranges = previewRangesRef.current;
+    if (!media || ranges.length === 0) return;
+    const next = Math.max(0, Math.min(ranges.length - 1, previewStepRef.current + delta));
+    previewStepRef.current = next;
+    setPreviewIdx(next);
+    setPaused(false);
+    media.currentTime = ranges[next].startSec;
+    void media.play().catch(() => {});
+  };
+
+  const togglePauseResume = () => {
+    const media = getMedia();
+    if (!media || !previewing) return;
+    if (media.paused) {
+      setPaused(false);
+      void media.play().catch(() => {});
+    } else {
+      media.pause();
+      setPaused(true);
+    }
+  };
+
+  useEffect(() => {
+    if (!previewing || paused) return;
+    const timer = window.setInterval(() => {
+      const media = getMedia();
+      const ranges = previewRangesRef.current;
+      const step = previewStepRef.current;
+      if (!media || step >= ranges.length) {
+        stopPreview();
+        return;
+      }
+      if (media.currentTime >= ranges[step].endSec) {
+        const next = step + 1;
+        if (next >= ranges.length) {
+          stopPreview();
+        } else {
+          previewStepRef.current = next;
+          setPreviewIdx(next);
+          media.currentTime = ranges[next].startSec;
+        }
+      }
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [previewing, paused]);
+
+  const pickOutFolder = async () => {
+    const picked = await openDialog({ directory: true, multiple: false });
+    if (typeof picked === "string") setOutDir(picked);
+  };
+
+  const mergeSelectedRows = () => {
+    const indices = blocks
+      .map((b, i) => (selectedSet.has(b.id) ? i : -1))
+      .filter((i) => i >= 0);
+    if (indices.length < 2) return;
+    const firstId = blocks[indices[0]].id;
+    for (let k = indices.length - 1; k >= 1; k--) {
+      const curBlocks = useAppStore.getState().blocks;
+      const prevIdx = indices[k - 1];
+      if (prevIdx < curBlocks.length - 1) {
+        mergeNext(curBlocks[prevIdx].id);
+      }
+    }
+    setActiveId(firstId);
+  };
+
+  const addSegmentAfterActive = () => {
+    const base = activeBlock;
+    const idx = activeIdx >= 0 ? activeIdx : blocks.length - 1;
+    const start = base ? base.end : 0;
+    const nextStart =
+      idx >= 0 && idx + 1 < blocks.length ? blocks[idx + 1].start : start + 3;
+    const end = Math.max(start + 0.5, Math.min(start + 2.0, nextStart));
+    const newId =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `seg-${Date.now()}`;
+    const next = [
+      ...blocks.slice(0, idx + 1),
+      { id: newId, start, end, text: "(ท่อนใหม่)" },
+      ...blocks.slice(idx + 1),
+    ];
+    setBlocks(next);
+    setActiveId(newId);
+  };
+
+  const deleteActiveSegment = () => {
+    if (!activeBlock) return;
+    const nextIdx = Math.min(activeIdx, blocks.length - 2);
+    removeBlock(activeBlock.id);
+    if (nextIdx >= 0 && blocks[nextIdx]) {
+      setActiveId(blocks[nextIdx === activeIdx ? activeIdx + 1 : nextIdx]?.id ?? null);
+    }
+  };
+
+  const nudgeStart = (delta: number) => {
+    if (!activeBlock) return;
+    const nextStart = Math.max(0, Math.round((activeBlock.start + delta) * 100) / 100);
+    if (nextStart < activeBlock.end - 0.1) {
+      setTimes(activeBlock.id, nextStart, activeBlock.end);
+    }
+  };
+
+  const nudgeEnd = (delta: number) => {
+    if (!activeBlock) return;
+    const nextEnd = Math.max(
+      activeBlock.start + 0.1,
+      Math.round((activeBlock.end + delta) * 100) / 100,
+    );
+    setTimes(activeBlock.id, activeBlock.start, nextEnd);
+  };
+
+  const extendToNextSegment = () => {
+    const indices = extendTargets
+      .map((id) => blocks.findIndex((block) => block.id === id))
+      .filter((index) => index >= 0 && index < blocks.length - 1)
+      .sort((a, b) => b - a);
+    for (const index of indices) {
+      const current = useAppStore.getState().blocks;
+      const block = current[index];
+      const next = current[index + 1];
+      if (!block || !next) continue;
+      const targetEnd = Math.round((next.start - 0.1) * 100) / 100;
+      if (targetEnd > block.end) {
+        setTimes(block.id, block.start, targetEnd);
+      }
+    }
+  };
+
+  const runExport = async () => {
+    if (!mediaPath || blocks.length === 0 || running) return;
+    let targetDir = outDir.trim();
+    if (!targetDir) {
+      const picked = await openDialog({ directory: true, multiple: false });
+      if (typeof picked !== "string") return;
+      targetDir = picked;
+      setOutDir(picked);
+    }
+
+    setRunning(true);
+    const unlisten = await listen<string>("clips-progress", (e) => {
+      appendLog(`[Clips] ${e.payload}`, "info");
+    });
+
+    try {
+      const media = getMedia();
+      const ranges = buildClipRanges(
+        blocks,
+        selectedBlockIds,
+        padStart,
+        padEnd,
+        media && Number.isFinite(media.duration) ? media.duration : undefined,
+      );
+      if (ranges.length === 0) {
+        toast.err("ไม่มีท่อนเสียงที่เลือกสำหรับ Export");
+        return;
+      }
+      const baseName = exportBaseName.trim() || defaultBaseName;
+      const res = await exportAudioClips({
+        mediaPath,
+        outDir: targetDir,
+        baseName,
+        format,
+        mode,
+        ranges,
+        fadeSec: fadeEdges ? 0.05 : 0,
+        normalize: normalizeAudio,
+      });
+      let srtSaved = false;
+      if (autoExportSrt && (mode === "merge" || mode === "both")) {
+        const mergedSubs = buildMergedSubtitles(
+          blocks,
+          selectedBlockIds,
+          padStart,
+          padEnd,
+          media && Number.isFinite(media.duration) ? media.duration : undefined,
+        );
+        if (mergedSubs.length > 0) {
+          const srtPath = deriveMergedSrtPath(res.files, targetDir, baseName);
+          await saveTextFile(srtPath, blocksToSrt(mergedSubs));
+          appendLog(`Exported synced .srt to ${srtPath}`, "ok");
+          srtSaved = true;
+        }
+      }
+      appendLog(`Exported ${res.files.length} audio file(s) to ${targetDir}`, "ok");
+      toast.ok(
+        srtSaved
+          ? `Export ไฟล์เสียง (${res.files.length} ไฟล์) + .srt สำเร็จ`
+          : `Export ไฟล์เสียงสำเร็จ (${res.files.length} ไฟล์)`,
+      );
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      appendLog(`Audio export failed: ${msg}`, "err");
+      toast.err(`Export ไม่สำเร็จ: ${msg}`);
+    } finally {
+      unlisten();
+      setRunning(false);
+    }
+  };
+
+  const exportTextSrt = async () => {
+    if (blocks.length === 0) return;
+    const target =
+      selectedBlockIds.length > 0
+        ? blocks.filter((b) => selectedSet.has(b.id))
+        : blocks;
+    const path = await saveDialog({
+      defaultPath: mediaPath
+        ? mediaPath.replace(/\.[^.]+$/, ".srt")
+        : "sermon_clips.srt",
+      filters: [{ name: "SubRip (.srt)", extensions: ["srt"] }],
+    });
+    if (!path) return;
+    await saveTextFile(path, blocksToSrt(target));
+    toast.ok(`บันทึก .srt แล้ว (${target.length} ท่อน)`);
+  };
+
+  return (
+    <div className="sound-sub-tab">
+      {/* Unified Sound | Sub workspace */}
+      <div className="sound-sub-grid">
+        {/* Left pane: Single-row [QC + Search + Font + Follow] + Compact Contextual Actions + Table */}
+        <div className="sermon-left">
+          <div className="sermon-toolbar-row sound-sub-unified-row">
+
+            <div className="qc-filter-group" role="group" aria-label="ตัวกรองคุณภาพซับ">
+              <span className="qc-filter-label" title="ตัวกรองคุณภาพซับ">
+                <AlertTriangle size={12} /> QC:
+              </span>
+              <button
+                type="button"
+                className={qcFilter === "all" ? "qc-pill active" : "qc-pill"}
+                onClick={() => setQcFilter("all")}
+              >
+                ทั้งหมด ({blocks.length})
+              </button>
+              <button
+                type="button"
+                className={qcFilter === "issues" ? "qc-pill warn active" : "qc-pill warn"}
+                onClick={() => setQcFilter("issues")}
+                disabled={qc.totalWithIssues === 0}
+              >
+                มีปัญหา ({qc.totalWithIssues})
+              </button>
+              {qc.tooLong > 0 && (
+                <button
+                  type="button"
+                  className={qcFilter === "too-long" ? "qc-pill warn active" : "qc-pill warn"}
+                  onClick={() => setQcFilter("too-long")}
+                >
+                  ยาวเกิน ({qc.tooLong})
+                </button>
+              )}
+              {qc.tooShort > 0 && (
+                <button
+                  type="button"
+                  className={qcFilter === "too-short" ? "qc-pill warn active" : "qc-pill warn"}
+                  onClick={() => setQcFilter("too-short")}
+                >
+                  สั้นเกิน ({qc.tooShort})
+                </button>
+              )}
+              {qc.overlap > 0 && (
+                <button
+                  type="button"
+                  className={qcFilter === "overlap" ? "qc-pill warn active" : "qc-pill warn"}
+                  onClick={() => setQcFilter("overlap")}
+                >
+                  ซ้อนทับ ({qc.overlap})
+                </button>
+              )}
+              {qc.gapLong > 0 && (
+                <button
+                  type="button"
+                  className={qcFilter === "gap-long" ? "qc-pill warn active" : "qc-pill warn"}
+                  onClick={() => setQcFilter("gap-long")}
+                >
+                  ห่างเกิน ({qc.gapLong})
+                </button>
+              )}
+            </div>
+
+            <div className="sermon-search-wrap">
+              <input
+                type="text"
+                className="sermon-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาข้อความ..."
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="sermon-search-clear"
+                  onClick={() => setSearch("")}
+                  title="ล้างคำค้นหา"
+                  aria-label="ล้างคำค้นหา"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {(search.trim() || qcFilter !== "all") && (
+              <span className="sermon-search-count" aria-live="polite">
+                {visibleEntries.length}/{blocks.length}
+              </span>
+            )}
+
+            <div className="sound-sub-row-tail">
+              <button
+                type="button"
+                className="sound-sub-font-btn"
+                onClick={() => setTableFontPx((v) => Math.max(11, v - 1))}
+                title="ลดขนาดตัวอักษร"
+              >
+                ก-
+              </button>
+              <button
+                type="button"
+                className="sound-sub-font-btn"
+                onClick={() => setTableFontPx((v) => Math.min(24, v + 1))}
+                title="เพิ่มขนาดตัวอักษร"
+              >
+                ก+
+              </button>
+              <button
+                type="button"
+                className={followPlayhead ? "qc-pill active" : "qc-pill"}
+                onClick={() => setFollowPlayhead((v) => !v)}
+                title="เปิด/ปิดการเลื่อนรายการซับอัตโนมัติตามตำแหน่งเสียงที่กำลังเล่น"
+                aria-pressed={followPlayhead}
+              >
+                <LocateFixed size={12} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                ตามเสียง
+              </button>
+            </div>
+          </div>
+
+          <div className="sermon-toolbar-row sermon-actions-single sermon-actions-compact">
+            <div className="sermon-tool-group" aria-label="เลือกท่อน">
+              <button type="button" onClick={selectAllBlocks} disabled={blocks.length === 0}>
+                ✓ ทั้งหมด
+              </button>
+              {selectedBlockIds.length > 0 && (
+                <button type="button" onClick={clearBlockSelection}>
+                  ล้างเลือก
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={invertBlockSelection}
+                disabled={blocks.length === 0}
+                title="สลับการติ๊กเลือกทั้งหมด"
+              >
+                ⇄ สลับ
+              </button>
+              <button
+                type="button"
+                onClick={addSegmentAfterActive}
+                title="เพิ่มท่อนใหม่ต่อจากแถวที่เลือก"
+              >
+                <Plus size={12} /> ท่อน
+              </button>
+            </div>
+
+            {(selectedBlockIds.length >= 2 || activeBlock) && (
+              <>
+                <span className="toolbar-sep" aria-hidden="true" />
+                <div className="sermon-tool-group sermon-contextual-group" aria-label="จัดการท่อนที่เลือก">
+                  {selectedBlockIds.length >= 2 && (
+                    <button
+                      type="button"
+                      className="sermon-ctx-accent"
+                      onClick={mergeSelectedRows}
+                    >
+                      รวม {selectedBlockIds.length} ประโยค
+                    </button>
+                  )}
+                  {activeBlock && (
+                    <>
+                      <span className="muted">เริ่ม:</span>
+                      <button type="button" onClick={() => nudgeStart(-0.1)} title="ลดเวลาเริ่ม 0.1 วิ">
+                        -0.1
+                      </button>
+                      <button type="button" onClick={() => nudgeStart(0.1)} title="เพิ่มเวลาเริ่ม 0.1 วิ">
+                        +0.1
+                      </button>
+                      <span className="muted">จบ:</span>
+                      <button type="button" onClick={() => nudgeEnd(-0.1)} title="ลดเวลาจบ 0.1 วิ">
+                        -0.1
+                      </button>
+                      <button type="button" onClick={() => nudgeEnd(0.1)} title="เพิ่มเวลาจบ 0.1 วิ">
+                        +0.1
+                      </button>
+                      {canExtendTargets && (
+                        <button
+                          type="button"
+                          onClick={extendToNextSegment}
+                          title="ขยายเวลาจบของท่อนที่เลือกให้ชนท่อนถัดไป"
+                        >
+                          ⏭ ชนถัดไป{selectedBlockIds.length > 1 ? ` (${selectedBlockIds.length})` : ""}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="sermon-danger-btn"
+                        onClick={deleteActiveSegment}
+                        title="ลบท่อนที่เลือกอยู่"
+                      >
+                        <Trash2 size={12} /> ลบ
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+
+            <span className="spacer" />
+            <span className="muted sermon-selection-summary">
+              {selectedBlockIds.length}/{blocks.length} ท่อน
+              {selectedBlockIds.length > 0
+                ? ` (~${formatClipDurationSummary(selectedTotalSec)} น.)`
+                : blocks.length > 0
+                  ? ` (~${formatClipDurationSummary(exportTotalSec)} น.)`
+                  : ""}
+            </span>
+          </div>
+
+          {blocks.length === 0 ? (
+            <div className="sermon-table-wrap">
+              <p className="muted" style={{ padding: 24, textAlign: "center" }}>
+                {t("blocks.empty")}
+              </p>
+            </div>
+          ) : visibleEntries.length === 0 ? (
+            <div className="sermon-table-wrap">
+              <p className="muted" style={{ padding: 24, textAlign: "center" }}>
+                ไม่พบท่อนซับที่ตรงกับตัวกรองนี้
+              </p>
+            </div>
+          ) : (
+            <div
+              className="sermon-table-wrap"
+              style={{ fontSize: tableFontPx }}
+              tabIndex={0}
+              ref={tableWrapRef}
+              onKeyDown={handleTableKeyDown}
+              title="กด Spacebar เพื่อติ๊ก/ยกเลิก • Shift+คลิก เลือกช่วง • Ctrl+คลิก เลือกทีละแถว"
+            >
+              <table className="sermon-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 34 }}>✓</th>
+                    <th style={{ width: 46 }}>#</th>
+                    <th style={{ width: 92 }}>เริ่ม</th>
+                    <th style={{ width: 92 }}>จบ</th>
+                    <th style={{ width: 64 }}>ยาว</th>
+                    <th style={{ width: 64 }}>ห่าง</th>
+                    <th>ข้อความ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleEntries.map(({ block: b, index: globalIdx }) => {
+                    const checked = selectedSet.has(b.id);
+                    const isActive = activeBlock?.id === b.id;
+                    const isPlayhead = playheadActiveId === b.id;
+                    const gapSecs = computeBlockGap(blocks, globalIdx);
+                    const isLargeGap = gapSecs !== null && gapSecs > DEFAULT_QC_MAX_GAP_SEC;
+                    return (
+                      <tr
+                        key={b.id}
+                        data-block-id={b.id}
+                        className={`${checked ? "is-checked" : ""} ${isActive || isPlayhead ? "is-active" : ""} ${highlightedIds.includes(b.id) ? "is-highlighted" : ""}`}
+                        onClick={(e) => handleRowClick(e, b.id, globalIdx)}
+                        onDoubleClick={() => {
+                          setActiveId(b.id);
+                          const media = getMedia();
+                          if (media) {
+                            playRanges([
+                              {
+                                index: globalIdx + 1,
+                                startSec: Math.max(0, b.start - padStart),
+                                endSec: b.end + padEnd,
+                                text: b.text,
+                              },
+                            ]);
+                          }
+                        }}
+                      >
+                        <td
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (e.shiftKey || e.ctrlKey || e.metaKey) {
+                              handleRowClick(e, b.id, globalIdx);
+                              return;
+                            }
+                            toggleBlockSelected(b.id);
+                            setActiveId(b.id);
+                            setHighlightedIds([b.id]);
+                            tableWrapRef.current?.focus();
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {}}
+                            aria-label={`เลือกท่อน ${globalIdx + 1}`}
+                          />
+                        </td>
+                        <td className="muted">{globalIdx + 1}</td>
+                        <td
+                          className="mono"
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                        >
+                          <TimeField
+                            value={b.start}
+                            title={t("blocks.start")}
+                            onCommit={(sec) => setTimes(b.id, sec, b.end)}
+                          />
+                        </td>
+                        <td
+                          className="mono"
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                        >
+                          <TimeField
+                            value={b.end}
+                            title={t("blocks.end")}
+                            onCommit={(sec) => setTimes(b.id, b.start, sec)}
+                          />
+                        </td>
+                        <td className="muted">{formatDur(b.end - b.start)}</td>
+                        <td
+                          className={isLargeGap ? "mono" : "muted mono"}
+                          style={isLargeGap ? { color: "var(--accent)", fontWeight: 700 } : undefined}
+                        >
+                          {formatBlockGap(gapSecs)}
+                        </td>
+                        <td
+                          className="sermon-text-cell"
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="text"
+                            className="sermon-inline-text"
+                            value={b.text}
+                            onFocus={() => setActiveId(b.id)}
+                            onChange={(e) => editText(b.id, e.target.value)}
+                            aria-label={`ข้อความท่อน ${globalIdx + 1}`}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Right pane: Unified Sidebar (AlignPanel, Player + Listen, Export) */}
+        <div className="sermon-right">
+          <AlignPanel />
+
+          <section className="sermon-group">
+            <div className="sound-sub-sidebar-player">
+              <PlayerPane />
+            </div>
+            <div className="sermon-btn-row">
+              <button
+                type="button"
+                className="primary"
+                onClick={startPreviewChecked}
+                disabled={!mediaPath || blocks.length === 0}
+              >
+                <Play size={14} /> ฟังที่ติ๊กทั้งหมด
+              </button>
+              <button
+                type="button"
+                onClick={startPreviewSelectedRow}
+                disabled={!mediaPath || !activeBlock}
+              >
+                <Play size={14} /> ฟังเฉพาะที่เลือกอยู่
+              </button>
+            </div>
+            {previewing && (
+              <div className="sermon-transport-bar" aria-label="ควบคุมการพรีวิว">
+                <div className="sermon-transport-btns">
+                  <button
+                    type="button"
+                    onClick={() => jumpPreviewStep(-1)}
+                    title="ท่อนก่อนหน้า"
+                    aria-label="ท่อนก่อนหน้า"
+                  >
+                    <SkipBack size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={togglePauseResume}
+                    title={paused ? "เล่นต่อ" : "พัก"}
+                  >
+                    {paused ? <Play size={13} /> : <Pause size={13} />}{" "}
+                    {paused ? "ต่อ" : "พัก"}
+                  </button>
+                  <button type="button" onClick={stopPreview} title="หยุดพรีวิว">
+                    <Square size={13} /> หยุด
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => jumpPreviewStep(1)}
+                    title="ท่อนถัดไป"
+                    aria-label="ท่อนถัดไป"
+                  >
+                    <SkipForward size={13} />
+                  </button>
+                </div>
+                {previewIdx >= 0 && (
+                  <span className="sermon-transport-status">
+                    ท่อน {previewIdx + 1}/{previewRangesRef.current.length}
+                  </span>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="sermon-group">
+            <div className="sermon-segmented" role="radiogroup" aria-label="สกุลไฟล์เสียง">
+              {(["mp3", "m4a", "wav"] as ClipFormat[]).map((fmt) => (
+                <label key={fmt} className={`sermon-pill ${format === fmt ? "checked" : ""}`}>
+                  <input
+                    type="radio"
+                    name="clip-fmt"
+                    checked={format === fmt}
+                    onChange={() => setFormat(fmt)}
+                  />
+                  .{fmt}
+                </label>
+              ))}
+            </div>
+
+            <div className="sermon-segmented" role="radiogroup" aria-label="โหมดการส่งออก">
+              <label className={`sermon-pill ${mode === "merge" ? "checked" : ""}`}>
+                <input
+                  type="radio"
+                  name="clip-mode"
+                  checked={mode === "merge"}
+                  onChange={() => setMode("merge")}
+                />
+                รวม 1 ไฟล์
+              </label>
+              <label className={`sermon-pill ${mode === "split" ? "checked" : ""}`}>
+                <input
+                  type="radio"
+                  name="clip-mode"
+                  checked={mode === "split"}
+                  onChange={() => setMode("split")}
+                />
+                แยกไฟล์ย่อย
+              </label>
+              <label className={`sermon-pill ${mode === "both" ? "checked" : ""}`}>
+                <input
+                  type="radio"
+                  name="clip-mode"
+                  checked={mode === "both"}
+                  onChange={() => setMode("both")}
+                />
+                ทั้งคู่
+              </label>
+            </div>
+
+            {(mode === "merge" || mode === "both") && (
+              <div className="sermon-options-col">
+                <label className="sermon-check">
+                  <input
+                    type="checkbox"
+                    checked={autoExportSrt}
+                    onChange={(e) => setAutoExportSrt(e.target.checked)}
+                  />
+                  ส่งออก .srt คู่กับไฟล์เสียงที่ตัดรวมอัตโนมัติ
+                </label>
+              </div>
+            )}
+
+            <div className="sermon-name-row">
+              <label htmlFor="sermon-export-name">ชื่อไฟล์ผลลัพธ์:</label>
+              <input
+                id="sermon-export-name"
+                type="text"
+                className="sermon-name-input"
+                value={exportBaseName}
+                onChange={(e) => setExportBaseName(e.target.value)}
+                placeholder={defaultBaseName}
+              />
+            </div>
+
+            <div className="sermon-btn-row">
+              <button type="button" onClick={pickOutFolder}>
+                <FolderOpen size={14} /> เลือกโฟลเดอร์เซฟ...
+              </button>
+              <span className="muted sermon-path" style={{ flex: 1 }}>
+                {outDir || "ยังไม่เลือกโฟลเดอร์"}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className="primary sermon-export-btn"
+              disabled={!mediaPath || blocks.length === 0 || running}
+              onClick={runExport}
+            >
+              {running ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+              Export ไฟล์เสียงที่ติ๊ก ({exportCount} ท่อน)
+            </button>
+
+            <button
+              type="button"
+              onClick={exportTextSrt}
+              disabled={blocks.length === 0}
+            >
+              <FileText size={14} /> Export บทถอดความ (.srt)
+            </button>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

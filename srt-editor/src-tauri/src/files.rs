@@ -17,3 +17,13 @@ pub fn read_text_file(path: String) -> Result<String, String> {
 pub fn path_exists(path: String) -> bool {
     std::path::Path::new(&path).is_file()
 }
+
+#[tauri::command]
+pub fn delete_file_if_exists(path: String) -> Result<bool, String> {
+    let p = std::path::Path::new(&path);
+    if p.is_file() {
+        std::fs::remove_file(p).map_err(|e| format!("cannot remove {path}: {e}"))?;
+        return Ok(true);
+    }
+    Ok(false)
+}

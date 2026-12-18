@@ -22,6 +22,9 @@ All code lives in `srt-editor/`. Run every command from there unless stated othe
 
 ## Working agreement
 
+- **Backlog first, execute on command.** When the user assigns new tasks or feature requests, record them into the backlog (grouped by Level/Phase) first without starting implementation. Wait for explicit approval before coding to save tokens.
+- **"ขอคำสั่งทำงาน" (Request execution prompt).** When the user asks `"ขอคำสั่งทำงาน"`, provide: (1) a ready-to-paste prompt/command to execute the task (if there are many tasks, split them into **Phases** with clear scope and include **verification/review** steps), (2) advice on whether to open a new tab/conversation per phase to save tokens, and (3) a recommendation on which Model and reasoning level to use for each phase.
+- **Checklist after coding.** Always provide the **user inspection checklist** right after finishing coding and passing Definition of Done checks (not during `"ขอคำสั่งทำงาน"`), so the user can easily scroll to the bottom of the completed work and verify the result.
 - **Claim before you code.** Move a task from Pending to In Progress in `workflow/TASKS.md` with your agent name and today's date. Never take a task another agent owns.
 - **Close when done.** Move it to Done. Add anything you discovered to Pending with the next `T-NNN` id.
 - **Reflect.** If something surprised you or you did it wrong first, append a rule to `workflow/RULES.md` in its stated format.

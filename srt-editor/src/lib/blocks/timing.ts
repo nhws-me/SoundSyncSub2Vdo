@@ -37,3 +37,22 @@ export function stretchBlocks(
     return { ...b, start, end };
   });
 }
+
+/**
+ * Gap in seconds between the current block's end and the next block's start,
+ * or `null` when there is no next block (the last block).
+ */
+export function computeBlockGap(
+  blocks: readonly SubtitleBlock[],
+  index: number,
+): number | null {
+  if (index < 0 || index >= blocks.length - 1) return null;
+  const curr = blocks[index];
+  const next = blocks[index + 1];
+  return roundMs(Math.max(0, next.start - curr.end));
+}
+
+export function formatBlockGap(gapSecs: number | null): string {
+  if (gapSecs === null) return "-";
+  return gapSecs.toFixed(2);
+}

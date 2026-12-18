@@ -25,9 +25,7 @@ import { toast } from "./state/toasts";
 import { Toolbar } from "./components/Toolbar";
 import { ExportMenu } from "./components/ExportMenu";
 import { ProcessPanel } from "./components/ProcessPanel";
-import { BlockList } from "./components/BlockList";
-import { AlignPanel } from "./components/AlignPanel";
-import { AudioClipsTab } from "./components/AudioClipsTab";
+import { SoundSubTab } from "./components/SoundSubTab";
 import { VideoTab, VideoTabActions, VideoTabPhotoActions } from "./components/VideoTab";
 import { BatchAlignDialog } from "./components/BatchAlignDialog";
 import { FindReplaceBar } from "./components/FindReplaceBar";
@@ -275,30 +273,26 @@ function App() {
                   </button>
                 </span>
               )}
-              {workspaceTab !== "blocks" && (
-                <>
-                  <button onClick={pickSrt} title={t("toolbar.openSrtHint")}>
-                    <Captions size={14} /> {t("toolbar.openSrt")}
+              <button onClick={pickSrt} title={t("toolbar.openSrtHint")}>
+                <Captions size={14} /> {t("toolbar.openSrt")}
+              </button>
+              {subtitlePath && (
+                <span className="ui-file-chip" title={subtitlePath}>
+                  <span className="ui-file-chip-name">
+                    {subtitlePath.split(/[\\/]/).pop()}
+                  </span>
+                  <button
+                    type="button"
+                    className="ui-file-chip-clear"
+                    title="เอาไฟล์ซับออก"
+                    aria-label="เอาไฟล์ซับออก"
+                    onClick={() => clearSubtitles()}
+                  >
+                    <X size={12} />
                   </button>
-                  {subtitlePath && (
-                    <span className="ui-file-chip" title={subtitlePath}>
-                      <span className="ui-file-chip-name">
-                        {subtitlePath.split(/[\\/]/).pop()}
-                      </span>
-                      <button
-                        type="button"
-                        className="ui-file-chip-clear"
-                        title="เอาไฟล์ซับออก"
-                        aria-label="เอาไฟล์ซับออก"
-                        onClick={() => clearSubtitles()}
-                      >
-                        <X size={12} />
-                      </button>
-                    </span>
-                  )}
-                  {workspaceTab === "video" && <VideoTabPhotoActions />}
-                </>
+                </span>
               )}
+              {workspaceTab === "video" && <VideoTabPhotoActions />}
               {workspaceTab === "blocks" && (
                 <>
                   <button onClick={pickTranscript}>
@@ -386,14 +380,7 @@ function App() {
           {showFind && workspaceTab === "blocks" && (
             <FindReplaceBar onClose={() => setShowFind(false)} />
           )}
-          {workspaceTab === "blocks" ? (
-            <>
-              <AlignPanel />
-              <BlockList />
-            </>
-          ) : workspaceTab === "audio" ? (
-            <AudioClipsTab />
-          ) : null}
+          {workspaceTab === "blocks" ? <SoundSubTab /> : null}
           <div style={{ display: workspaceTab === "video" ? "contents" : "none" }}>
             <VideoTab />
           </div>

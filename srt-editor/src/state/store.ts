@@ -269,7 +269,7 @@ export type MediaKind = "video" | "audio";
 export type BlockHistory = History<SubtitleBlock[], TKey>;
 
 /** Which view fills the workspace zone: 1. Subtitles, 2. Audio Clips, 3. Video. */
-export type WorkspaceTab = "blocks" | "audio" | "video";
+export type WorkspaceTab = "blocks" | "video";
 
 interface AppState {
   mediaPath: string | null;

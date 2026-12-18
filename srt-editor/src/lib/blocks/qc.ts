@@ -1,13 +1,15 @@
 import { newBlockId, type SubtitleBlock } from "./types";
 import { MIN_BLOCK_DURATION } from "./ops";
 
-export type QcIssueKind = "too-long" | "too-short" | "overlap";
+export type QcIssueKind = "too-long" | "too-short" | "overlap" | "gap-long";
 
 export interface QcOptions {
-  /** Maximum characters per block before flagging as too long (default 80). */
+  /** Maximum characters per block before flagging as too long (default 42). */
   maxChars?: number;
   /** Minimum block duration in seconds before flagging as too short (default 0.4). */
   minDurationSec?: number;
+  /** Maximum gap in seconds to next block before flagging as gap-long (default 0.5). */
+  maxGapSec?: number;
 }
 
 export interface QcSummary {
@@ -16,16 +18,19 @@ export interface QcSummary {
   tooLong: number;
   tooShort: number;
   overlap: number;
+  gapLong: number;
 }
 
 export const DEFAULT_QC_MAX_CHARS = 42;
 export const DEFAULT_QC_MIN_DURATION_SEC = 0.4;
+export const DEFAULT_QC_MAX_GAP_SEC = 0.5;
 
 /**
  * Inspect subtitle blocks for common quality issues:
  * - `too-long`: text length exceeds `maxChars`
  * - `too-short`: duration is shorter than `minDurationSec`
  * - `overlap`: block overlaps in time with its previous or next neighbour
+ * - `gap-long`: gap to next block's start exceeds `maxGapSec`
  */
 export function analyzeBlocksQc(
   blocks: SubtitleBlock[],
@@ -33,12 +38,14 @@ export function analyzeBlocksQc(
 ): QcSummary {
   const maxChars = opts.maxChars ?? DEFAULT_QC_MAX_CHARS;
   const minDurationSec = opts.minDurationSec ?? DEFAULT_QC_MIN_DURATION_SEC;
+  const maxGapSec = opts.maxGapSec ?? DEFAULT_QC_MAX_GAP_SEC;
 
   const issuesById: Record<string, QcIssueKind[]> = {};
   let totalWithIssues = 0;
   let tooLong = 0;
   let tooShort = 0;
   let overlap = 0;
+  let gapLong = 0;
 
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
@@ -63,13 +70,18 @@ export function analyzeBlocksQc(
       overlap++;
     }
 
+    if (i < blocks.length - 1 && roundMs(blocks[i + 1].start - b.end) > maxGapSec) {
+      issues.push("gap-long");
+      gapLong++;
+    }
+
     if (issues.length > 0) {
       issuesById[b.id] = issues;
       totalWithIssues++;
     }
   }
 
-  return { issuesById, totalWithIssues, tooLong, tooShort, overlap };
+  return { issuesById, totalWithIssues, tooLong, tooShort, overlap, gapLong };
 }
 
 const roundMs = (seconds: number) => Math.round(seconds * 1000) / 1000;

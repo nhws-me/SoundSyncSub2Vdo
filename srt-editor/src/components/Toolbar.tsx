@@ -4,7 +4,6 @@ import {
   Info,
   Palette,
   PanelRight,
-  Scissors,
   Settings as SettingsIcon,
   Subtitles,
   Type,
@@ -76,17 +75,7 @@ export function Toolbar() {
           }
           onClick={() => store.setWorkspaceTab("blocks")}
         >
-          <Subtitles size={14} /> {t("workspace.subtitles")}
-        </button>
-        <button
-          role="tab"
-          aria-selected={store.workspaceTab === "audio"}
-          className={
-            store.workspaceTab === "audio" ? "folder-tab current" : "folder-tab"
-          }
-          onClick={() => store.setWorkspaceTab("audio")}
-        >
-          <Scissors size={14} /> {t("workspace.audio")}
+          <Subtitles size={14} /> {t("workspace.soundSub")}
         </button>
         <button
           role="tab"

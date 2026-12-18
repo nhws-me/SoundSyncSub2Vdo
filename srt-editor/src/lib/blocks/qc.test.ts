@@ -20,6 +20,7 @@ describe("analyzeBlocksQc", () => {
     expect(res.tooLong).toBe(0);
     expect(res.tooShort).toBe(0);
     expect(res.overlap).toBe(0);
+    expect(res.gapLong).toBe(0);
   });
 
   it("flags too-long, too-short, and overlapping blocks", () => {
@@ -37,6 +38,40 @@ describe("analyzeBlocksQc", () => {
     expect(res.tooLong).toBe(1);
     expect(res.tooShort).toBe(1);
     expect(res.overlap).toBe(2);
+    expect(res.gapLong).toBe(0);
+  });
+
+  it("flags blocks with gap to next block > 0.5s as gap-long", () => {
+    const blocks = [
+      mk("1", 0, 2.0, "ท่อนแรก"),
+      mk("2", 2.4, 4.0, "ห่างจากท่อนแรก 0.40 วิ"),
+      mk("3", 4.5, 6.0, "ห่างจากท่อน 2 พอดี 0.50 วิ"),
+      mk("4", 6.51, 8.0, "ห่างจากท่อน 3 เกิน 0.50 วิ (0.51)"),
+      mk("5", 9.2, 10.5, "ท่อนสุดท้าย"),
+    ];
+    const res = analyzeBlocksQc(blocks);
+    expect(res.issuesById["1"]).toBeUndefined(); // 0.40s <= 0.50s
+    expect(res.issuesById["2"]).toBeUndefined(); // 0.50s <= 0.50s
+    expect(res.issuesById["3"]).toEqual(["gap-long"]); // 0.51s > 0.50s
+    expect(res.issuesById["4"]).toEqual(["gap-long"]); // 1.20s > 0.50s
+    expect(res.issuesById["5"]).toBeUndefined(); // last block has no next block
+    expect(res.gapLong).toBe(2);
+    expect(res.totalWithIssues).toBe(2);
+  });
+
+  it("never flags 0.40s or 0.50s gaps even with floating-point representation", () => {
+    const blocks = [
+      mk("a", 1.0, 1.4, "ท่อน A"),
+      mk("b", 1.8, 2.2, "ห่างจาก A = 0.40 วิ (floating point)"),
+      mk("c", 2.7, 3.5, "ห่างจาก B = 0.50 วิ (floating point)"),
+      mk("d", 4.01, 5.0, "ห่างจาก C = 0.51 วิ"),
+    ];
+    const res = analyzeBlocksQc(blocks);
+    expect(res.issuesById["a"]).toBeUndefined();
+    expect(res.issuesById["b"]).toBeUndefined();
+    expect(res.issuesById["c"]).toEqual(["gap-long"]);
+    expect(res.issuesById["d"]).toBeUndefined();
+    expect(res.gapLong).toBe(1);
   });
 });
 

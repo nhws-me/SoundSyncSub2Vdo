@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SubtitleBlock } from "./types";
-import { shiftBlocks, stretchBlocks } from "./timing";
+import { computeBlockGap, formatBlockGap, shiftBlocks, stretchBlocks } from "./timing";
 import { MIN_BLOCK_DURATION } from "./ops";
 
 const block = (id: string, start: number, end: number): SubtitleBlock => ({
@@ -62,5 +62,33 @@ describe("stretchBlocks", () => {
     expect(stretchBlocks(input, 0)).toBe(input);
     expect(stretchBlocks(input, -2)).toBe(input);
     expect(stretchBlocks(input, NaN)).toBe(input);
+  });
+});
+
+describe("computeBlockGap & formatBlockGap", () => {
+  it("returns null for the last block or out-of-range index", () => {
+    const blocks = [block("a", 0, 1.5), block("b", 1.93, 3.0)];
+    expect(computeBlockGap(blocks, 1)).toBeNull();
+    expect(computeBlockGap(blocks, -1)).toBeNull();
+    expect(computeBlockGap(blocks, 2)).toBeNull();
+    expect(formatBlockGap(null)).toBe("-");
+  });
+
+  it("computes the gap in seconds from current end to next start", () => {
+    const blocks = [
+      block("a", 0, 1.5),
+      block("b", 1.93, 3.0),
+      block("c", 3.55, 5.0),
+    ];
+    expect(computeBlockGap(blocks, 0)).toBe(0.43);
+    expect(formatBlockGap(0.43)).toBe("0.43");
+    expect(computeBlockGap(blocks, 1)).toBe(0.55);
+    expect(formatBlockGap(0.55)).toBe("0.55");
+  });
+
+  it("clamps negative/overlapping gaps to 0", () => {
+    const blocks = [block("a", 0, 2.0), block("b", 1.8, 3.0)];
+    expect(computeBlockGap(blocks, 0)).toBe(0);
+    expect(formatBlockGap(0)).toBe("0.00");
   });
 });
