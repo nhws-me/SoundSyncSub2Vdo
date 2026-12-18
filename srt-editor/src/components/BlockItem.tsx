@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  BookPlus,
   Languages,
   Loader2,
   Scissors,
@@ -12,6 +13,7 @@ import type { QcIssueKind } from "../lib/blocks/qc";
 import { seekTo } from "../lib/player";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
+import { toast } from "../state/toasts";
 import { translateBlockAt } from "../lib/translate/run";
 import { languageTag } from "../lib/i18n/languages";
 import { TimeField } from "./TimeField";
@@ -55,9 +57,53 @@ export function BlockItem({
   const t = useT();
 
   const [retranslating, setRetranslating] = useState(false);
+  const [showVocabInput, setShowVocabInput] = useState(false);
+  const [vocabDraft, setVocabDraft] = useState("");
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   /** Last caret position seen in this block's textarea; survives losing focus. */
   const caretRef = useRef<number | null>(null);
+
+  const addWordsToVocabulary = (raw: string) => {
+    const incoming = raw
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (incoming.length === 0) return;
+
+    const store = useAppStore.getState();
+    const existing = (store.settings.transcription.vocabulary ?? "")
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const existingSet = new Set(existing);
+    const added = incoming.filter((w) => !existingSet.has(w));
+    if (added.length === 0) {
+      toast.info(`"${incoming.join(", ")}" มีอยู่ในคลังศัพท์แล้ว`);
+      return;
+    }
+    const nextList = Array.from(new Set([...existing, ...added])).slice(0, 1000);
+    void store.saveSettings({
+      ...store.settings,
+      transcription: {
+        ...store.settings.transcription,
+        vocabulary: nextList.join(", "),
+      },
+    });
+    toast.ok(`เพิ่ม "${added.join(", ")}" เข้าคลังศัพท์เฉพาะทางแล้ว`);
+  };
+
+  const handleSendToVocab = () => {
+    const ta = taRef.current;
+    if (ta && ta.selectionStart !== ta.selectionEnd) {
+      const selectedText = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim();
+      if (selectedText) {
+        addWordsToVocabulary(selectedText);
+        return;
+      }
+    }
+    setVocabDraft(block.text.trim().length <= 40 ? block.text.trim() : "");
+    setShowVocabInput((v) => !v);
+  };
 
   // Configured targets first, then any language this block already carries.
   const languages = [
@@ -186,6 +232,14 @@ export function BlockItem({
           </button>
         )}
         <button
+          className="icon-only"
+          title="ส่งคำที่ไฮไลต์ (หรือพิมพ์คำ) เข้าคลังศัพท์เฉพาะทาง"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleSendToVocab}
+        >
+          <BookPlus size={13} />
+        </button>
+        <button
           disabled={isFirst}
           title={t("blocks.mergePrev")}
           onClick={() => mergePrev(block.id)}
@@ -228,6 +282,53 @@ export function BlockItem({
         onClick={rememberCaret}
         onKeyDown={onKeyDown}
       />
+      {showVocabInput && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            marginTop: 6,
+          }}
+        >
+          <input
+            type="text"
+            style={{ flex: 1, fontSize: 12 }}
+            value={vocabDraft}
+            onChange={(e) => setVocabDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addWordsToVocabulary(vocabDraft);
+                setShowVocabInput(false);
+              } else if (e.key === "Escape") {
+                setShowVocabInput(false);
+              }
+            }}
+            placeholder="พิมพ์คำศัพท์ที่ต้องการเพิ่มเข้าคลัง (คั่นด้วย , ได้)"
+            autoFocus
+          />
+          <button
+            type="button"
+            className="primary"
+            style={{ padding: "3px 10px", fontSize: 12 }}
+            disabled={!vocabDraft.trim()}
+            onClick={() => {
+              addWordsToVocabulary(vocabDraft);
+              setShowVocabInput(false);
+            }}
+          >
+            เพิ่มศัพท์
+          </button>
+          <button
+            type="button"
+            style={{ padding: "3px 8px", fontSize: 12 }}
+            onClick={() => setShowVocabInput(false)}
+          >
+            ยกเลิก
+          </button>
+        </div>
+      )}
       {showTranslations &&
         languages.map((lang) => (
           <TranslationRow
