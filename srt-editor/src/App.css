@@ -3215,3 +3215,28 @@ textarea {
 .ui-file-chip-clear:hover {
   opacity: 1;
 }
+
+.video-aspect-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-input, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.video-aspect-tab {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #aaa);
+  cursor: pointer;
+}
+
+.video-aspect-tab.is-active {
+  background: var(--accent, #e86f2c);
+  color: #fff;
+}

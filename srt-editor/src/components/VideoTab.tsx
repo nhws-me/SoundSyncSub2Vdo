@@ -514,6 +514,7 @@ function AspectConfigCard({
 export function VideoTab() {
   const [showTech, setShowTech] = useState(false);
   const [editingOutName, setEditingOutName] = useState(false);
+  const [activeAspectTab, setActiveAspectTab] = useState<"16:9" | "1:1" | "9:16">("16:9");
   const [completedFiles, setCompletedFiles] = useState<string[]>([]);
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -1156,72 +1157,99 @@ export function VideoTab() {
             </div>
           </div>
 
-          {(use16x9 || use1x1 || use9x16) && (
-            <div className="ambient-step">
-              <label className="step-title">2. รูปแบบภาพและสี</label>
+          {(use16x9 || use1x1 || use9x16) && (() => {
+            const enabledAspects = [
+              ...(use16x9 ? (["16:9"] as const) : []),
+              ...(use1x1 ? (["1:1"] as const) : []),
+              ...(use9x16 ? (["9:16"] as const) : []),
+            ];
+            const currentAspect = enabledAspects.includes(activeAspectTab)
+              ? activeAspectTab
+              : enabledAspects[0];
+            return (
+              <div className="ambient-step">
+                <div className="ambient-subcard-head" style={{ marginBottom: 8 }}>
+                  <label className="step-title">2. รูปแบบภาพและสี</label>
+                  {enabledAspects.length > 1 && (
+                    <div className="video-aspect-tabs" role="tablist">
+                      {enabledAspects.map((ratio) => (
+                        <button
+                          key={ratio}
+                          type="button"
+                          role="tab"
+                          aria-selected={currentAspect === ratio}
+                          className={`video-aspect-tab ${currentAspect === ratio ? "is-active" : ""}`}
+                          onClick={() => setActiveAspectTab(ratio)}
+                        >
+                          {ratio}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-              {use16x9 && (
-                <AspectConfigCard
-                  label="ตั้งค่าเฉพาะ 16:9 (แนวนอน)"
-                  layoutsList={LAYOUTS_16X9}
-                  selectedLayouts={layouts16x9}
-                  onChangeLayouts={(next) =>
-                    setVideoField({ videoLayouts16x9: next })
-                  }
-                  selectedThemes={themes16x9}
-                  onChangeThemes={(next) =>
-                    setVideoField({ videoThemes16x9: next })
-                  }
-                  style={style16x9}
-                  defaultStyle={DEFAULT_LONG_STYLE}
-                  onChangeStyle={(next) =>
-                    setVideoField({ videoStyle16x9: next })
-                  }
-                  disabled={running}
-                />
-              )}
+                {currentAspect === "16:9" && (
+                  <AspectConfigCard
+                    label="ตั้งค่าเฉพาะ 16:9 (แนวนอน)"
+                    layoutsList={LAYOUTS_16X9}
+                    selectedLayouts={layouts16x9}
+                    onChangeLayouts={(next) =>
+                      setVideoField({ videoLayouts16x9: next })
+                    }
+                    selectedThemes={themes16x9}
+                    onChangeThemes={(next) =>
+                      setVideoField({ videoThemes16x9: next })
+                    }
+                    style={style16x9}
+                    defaultStyle={DEFAULT_LONG_STYLE}
+                    onChangeStyle={(next) =>
+                      setVideoField({ videoStyle16x9: next })
+                    }
+                    disabled={running}
+                  />
+                )}
 
-              {use1x1 && (
-                <AspectConfigCard
-                  label="ตั้งค่าเฉพาะ 1:1 (จัตุรัส)"
-                  layoutsList={LAYOUTS_1X1}
-                  selectedLayouts={layouts1x1}
-                  onChangeLayouts={(next) =>
-                    setVideoField({ videoLayouts1x1: next })
-                  }
-                  selectedThemes={themes1x1}
-                  onChangeThemes={(next) =>
-                    setVideoField({ videoThemes1x1: next })
-                  }
-                  style={style1x1}
-                  defaultStyle={DEFAULT_SHORT_STYLE}
-                  onChangeStyle={(next) =>
-                    setVideoField({ videoStyle1x1: next })
-                  }
-                  disabled={running}
-                />
-              )}
+                {currentAspect === "1:1" && (
+                  <AspectConfigCard
+                    label="ตั้งค่าเฉพาะ 1:1 (จัตุรัส)"
+                    layoutsList={LAYOUTS_1X1}
+                    selectedLayouts={layouts1x1}
+                    onChangeLayouts={(next) =>
+                      setVideoField({ videoLayouts1x1: next })
+                    }
+                    selectedThemes={themes1x1}
+                    onChangeThemes={(next) =>
+                      setVideoField({ videoThemes1x1: next })
+                    }
+                    style={style1x1}
+                    defaultStyle={DEFAULT_SHORT_STYLE}
+                    onChangeStyle={(next) =>
+                      setVideoField({ videoStyle1x1: next })
+                    }
+                    disabled={running}
+                  />
+                )}
 
-              {use9x16 && (
-                <AspectConfigCard
-                  label="ตั้งค่าเฉพาะ 9:16 (แนวตั้ง TikTok / Shorts)"
-                  layoutsList={LAYOUTS_9X16}
-                  selectedLayouts={layouts9x16}
-                  onChangeLayouts={(next) =>
-                    setVideoField({ videoLayouts9x16: next })
-                  }
-                  selectedThemes={themes9x16}
-                  onChangeThemes={(next) =>
-                    setVideoField({ videoThemes9x16: next })
-                  }
-                  style={style9x16}
-                  defaultStyle={DEFAULT_SHORT_STYLE}
-                  onChangeStyle={(next) =>
-                    setVideoField({ videoStyle9x16: next })
-                  }
-                  disabled={running}
-                />
-              )}
+                {currentAspect === "9:16" && (
+                  <AspectConfigCard
+                    label="ตั้งค่าเฉพาะ 9:16 (แนวตั้ง TikTok / Shorts)"
+                    layoutsList={LAYOUTS_9X16}
+                    selectedLayouts={layouts9x16}
+                    onChangeLayouts={(next) =>
+                      setVideoField({ videoLayouts9x16: next })
+                    }
+                    selectedThemes={themes9x16}
+                    onChangeThemes={(next) =>
+                      setVideoField({ videoThemes9x16: next })
+                    }
+                    style={style9x16}
+                    defaultStyle={DEFAULT_SHORT_STYLE}
+                    onChangeStyle={(next) =>
+                      setVideoField({ videoStyle9x16: next })
+                    }
+                    disabled={running}
+                  />
+                )}
 
               {needsCycle && (
                 <label className="step-inline">
@@ -1242,7 +1270,8 @@ export function VideoTab() {
                 </label>
               )}
             </div>
-          )}
+            );
+          })()}
         </div>
 
         <div className="video-col">
