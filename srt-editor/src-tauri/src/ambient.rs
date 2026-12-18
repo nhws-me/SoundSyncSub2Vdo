@@ -91,9 +91,14 @@ pub struct AmbientRenderResult {
 
 fn resolve_make_video_script(app: &AppHandle) -> Result<PathBuf, String> {
     if let Ok(res_dir) = app.path().resource_dir() {
-        let candidate = res_dir.join("scripts").join("make_video.py");
-        if candidate.exists() {
-            return Ok(candidate);
+        let candidates = [
+            res_dir.join("scripts").join("make_video.py"),
+            res_dir.join("_up_").join("scripts").join("make_video.py"),
+        ];
+        for candidate in candidates {
+            if candidate.exists() {
+                return Ok(candidate);
+            }
         }
     }
     let dev_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -123,7 +128,7 @@ try:
 except Exception as e:
     print(json.dumps({"ok": False, "detail": str(e)}))
 "#;
-        match Command::new(&py).args(["-c", script]).output() {
+        match crate::no_window(Command::new(&py).args(["-c", script])).output() {
             Ok(o) if o.status.success() => {
                 let stdout = String::from_utf8_lossy(&o.stdout);
                 let line = stdout.lines().last().unwrap_or("").trim();
@@ -221,6 +226,7 @@ pub async fn render_ambient_video(
                 return Err("Stopped by user".to_string());
             }
             let mut cmd = Command::new(&py);
+            crate::no_window(&mut cmd);
             cmd.arg(&script_path)
                 .args(["--audio", &media_path])
                 .args(["--photo", &photo_path])
@@ -372,6 +378,7 @@ pub async fn preview_ambient_frame(
         let out_png = temp_dir.join("preview.png");
 
         let mut cmd = Command::new(&py);
+        crate::no_window(&mut cmd);
         cmd.arg(&script_path)
             .args(["--photo", &photo_path])
             .args(["--mode", &job.mode])

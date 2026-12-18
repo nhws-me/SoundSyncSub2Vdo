@@ -27,11 +27,11 @@ interface Props {
   qcIssues?: QcIssueKind[];
 }
 
-const QC_LABELS: Record<QcIssueKind, string> = {
-  "too-long": "ยาวเกิน",
-  "too-short": "สั้นเกิน",
-  overlap: "ซ้อนทับ",
-  "gap-long": "ห่างเกิน",
+const QC_LABEL_KEYS: Record<QcIssueKind, "qc.tooLong" | "qc.tooShort" | "qc.overlap" | "qc.gapLong"> = {
+  "too-long": "qc.tooLong",
+  "too-short": "qc.tooShort",
+  overlap: "qc.overlap",
+  "gap-long": "qc.gapLong",
 };
 
 export function BlockItem({
@@ -79,7 +79,7 @@ export function BlockItem({
     const existingSet = new Set(existing);
     const added = incoming.filter((w) => !existingSet.has(w));
     if (added.length === 0) {
-      toast.info(`"${incoming.join(", ")}" มีอยู่ในคลังศัพท์แล้ว`);
+      toast.info(t("vocab.alreadyExists", { terms: incoming.join(", ") }));
       return;
     }
     const nextList = Array.from(new Set([...existing, ...added])).slice(0, 1000);
@@ -90,7 +90,7 @@ export function BlockItem({
         vocabulary: nextList.join(", "),
       },
     });
-    toast.ok(`เพิ่ม "${added.join(", ")}" เข้าคลังศัพท์เฉพาะทางแล้ว`);
+    toast.ok(t("vocab.added", { terms: added.join(", ") }));
   };
 
   const handleSendToVocab = () => {
@@ -213,8 +213,8 @@ export function BlockItem({
           {(block.end - block.start).toFixed(2)}s
         </span>
         {qcIssues.map((issue) => (
-          <span key={issue} className="qc-badge" title={`QC: ${QC_LABELS[issue]}`}>
-            {QC_LABELS[issue]}
+          <span key={issue} className="qc-badge" title={`QC: ${t(QC_LABEL_KEYS[issue])}`}>
+            {t(QC_LABEL_KEYS[issue])}
           </span>
         ))}
         <span className="spacer" />
@@ -234,7 +234,7 @@ export function BlockItem({
         )}
         <button
           className="icon-only"
-          title="ส่งคำที่ไฮไลต์ (หรือพิมพ์คำ) เข้าคลังศัพท์เฉพาะทาง"
+          title={t("vocab.addFromBlockHint")}
           onMouseDown={(e) => e.preventDefault()}
           onClick={handleSendToVocab}
         >
@@ -306,7 +306,7 @@ export function BlockItem({
                 setShowVocabInput(false);
               }
             }}
-            placeholder="พิมพ์คำศัพท์ที่ต้องการเพิ่มเข้าคลัง (คั่นด้วย , ได้)"
+            placeholder={t("vocab.inputPlaceholder")}
             autoFocus
           />
           <button
@@ -319,14 +319,14 @@ export function BlockItem({
               setShowVocabInput(false);
             }}
           >
-            เพิ่มศัพท์
+            {t("vocab.addBtn")}
           </button>
           <button
             type="button"
             style={{ padding: "3px 8px", fontSize: 12 }}
             onClick={() => setShowVocabInput(false)}
           >
-            ยกเลิก
+            {t("vocab.cancelBtn")}
           </button>
         </div>
       )}

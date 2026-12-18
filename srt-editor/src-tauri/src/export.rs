@@ -211,10 +211,11 @@ async fn google_font_bytes(
 
 /// Locate an installed font by family via fontconfig and read its bytes.
 fn system_font_bytes(family: &str) -> Option<Vec<u8>> {
-    let out = std::process::Command::new("fc-match")
-        .args(["--format=%{file}", family])
-        .output()
-        .ok()?;
+    let out = crate::no_window(
+        std::process::Command::new("fc-match").args(["--format=%{file}", family]),
+    )
+    .output()
+    .ok()?;
     let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
     if path.is_empty() {
         return None;
@@ -292,10 +293,11 @@ fn has_ass_filter(filters_output: &str) -> bool {
 /// Slim ffmpeg builds ship without libass; failing early beats a cryptic
 /// "No option name near" from the filter parser after the user picked a path.
 fn ensure_libass() -> Result<(), String> {
-    let out = std::process::Command::new(resolve_bin("ffmpeg"))
-        .args(["-hide_banner", "-filters"])
-        .output()
-        .map_err(|e| format!("failed to run ffmpeg: {e}"))?;
+    let out = crate::no_window(
+        std::process::Command::new(resolve_bin("ffmpeg")).args(["-hide_banner", "-filters"]),
+    )
+    .output()
+    .map_err(|e| format!("failed to run ffmpeg: {e}"))?;
     let listing = String::from_utf8_lossy(&out.stdout);
     if has_ass_filter(&listing) {
         Ok(())
@@ -334,7 +336,9 @@ fn run_export(
     }
     emit_log(app, &format!("Burning captions with ffmpeg → {output_path}"));
 
-    let mut child = std::process::Command::new(resolve_bin("ffmpeg"))
+    let mut cmd = std::process::Command::new(resolve_bin("ffmpeg"));
+    crate::no_window(&mut cmd);
+    let mut child = cmd
         .args([
             "-hide_banner",
             "-y",

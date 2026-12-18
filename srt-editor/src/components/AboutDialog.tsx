@@ -29,11 +29,8 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   const mismatch = info != null && info.version !== APP_VERSION;
 
   const rows: [string, string][] = [
-    ["โปรเจกต์", "SoundSyncSub2Vdo"],
-    [
-      "ผู้ใช้งาน / ช่องทาง",
-      "nhws-me · ผู้พัฒนา ws: nhws · ติดต่อ kittiwaro@gmail.com · GitHub: SoundSyncSub2Vdo",
-    ],
+    [t("about.project"), "SoundSyncSub2Vdo"],
+    [t("about.author"), t("about.authorValue")],
     [t("about.version"), APP_VERSION],
     ...(info
       ? ([
@@ -50,15 +47,19 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     [t("about.ffmpeg"), env.ffmpeg ?? t("about.unavailable")],
     [
       "Python & PyTorch",
-      ctcEnv ? (ctcEnv.pythonOk ? ctcEnv.pythonDetail : `ไม่พร้อม (${ctcEnv.pythonDetail})`) : "กำลังตรวจสอบ…",
+      ctcEnv
+        ? ctcEnv.pythonOk
+          ? ctcEnv.pythonDetail
+          : t("about.notReady", { detail: ctcEnv.pythonDetail })
+        : t("about.checking"),
     ],
     [
-      "โมเดลซิงค์ซับ",
+      t("about.alignModel"),
       ctcEnv
         ? ctcEnv.modelReady
           ? `mms-300m-1130-forced-aligner (${ctcEnv.modelSizeMb} MB)`
-          : "ยังไม่ได้ดาวน์โหลด (เปิดตั้งค่า ⚙ → ตั้งค่าขั้นสูง)"
-        : "กำลังตรวจสอบ…",
+          : t("about.alignModelMissing")
+        : t("about.checking"),
     ],
   ];
 
@@ -77,7 +78,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <img className="about-logo" src="/icon.svg" alt="SoundSyncSub2Vdo" />
           <div>
             <strong>SoundSyncSub2Vdo</strong>
-            <p className="muted">โปรแกรม ถอดเสียง เป็นซับไตเติ้ล และทำวิดีโอในตัว</p>
+            <p className="muted">{t("about.appTagline")}</p>
           </div>
         </div>
 

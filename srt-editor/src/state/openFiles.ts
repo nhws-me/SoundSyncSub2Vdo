@@ -71,7 +71,8 @@ export async function openPath(path: string): Promise<void> {
       }
 
       if (autoLoaded.length > 0) {
-        toast.ok(`ดึงไฟล์ชื่อเดียวกันอัตโนมัติ: ${autoLoaded.join(" และ ")}`);
+        const lang = useAppStore.getState().settings.uiLanguage;
+        toast.ok(translate(lang, "app.autoLoadedMatch", { items: autoLoaded.join(lang === "th" ? " และ " : " & ") }));
       }
     }
     return;

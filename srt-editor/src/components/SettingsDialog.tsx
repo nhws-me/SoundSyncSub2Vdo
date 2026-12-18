@@ -89,8 +89,8 @@ type Tab = SettingsTab;
 
 const TABS: { id: Tab; labelKey?: TKey; label?: string }[] = [
   { id: "general", labelKey: "settings.tab.general" },
-  { id: "advanced", label: "ระบบ & AI" },
-  { id: "accounts", label: "เชื่อมต่อบัญชี" },
+  { id: "advanced", labelKey: "settings.tabAdvanced" },
+  { id: "accounts", labelKey: "settings.tabAccounts" },
   { id: "transcription", labelKey: "settings.tab.transcription" },
   { id: "translation", labelKey: "settings.tab.translation" },
   { id: "profiles", labelKey: "settings.tab.profiles" },
@@ -193,8 +193,8 @@ export function SettingsDialog({
       setYtStatus(st);
       toast.ok(
         st.channelTitle
-          ? `เชื่อมต่อ YouTube สำเร็จ (${st.channelTitle})`
-          : "เชื่อมต่อ YouTube สำเร็จ",
+          ? t("settings.ytConnected", { channel: st.channelTitle })
+          : t("settings.ytConnectedPlain"),
       );
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
@@ -207,7 +207,7 @@ export function SettingsDialog({
     try {
       await youtubeAuthLogout();
       setYtStatus({ connected: false, channelTitle: "", channelId: "" });
-      toast.info("ยกเลิกการเชื่อมต่อ YouTube แล้ว");
+      toast.info(t("settings.ytDisconnected"));
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
     }
@@ -217,7 +217,7 @@ export function SettingsDialog({
     const key = draft.transcription.apiKey.trim();
     if (!key) {
       setGeminiTestOk(false);
-      setGeminiTestMsg("กรุณากรอก Gemini API Key ก่อนทดสอบ");
+      setGeminiTestMsg(t("settings.geminiKeyRequired"));
       return;
     }
     setGeminiTestBusy(true);
@@ -226,7 +226,7 @@ export function SettingsDialog({
     try {
       const models = await listModels("gemini", providerSpec("gemini").baseUrl, key);
       setGeminiTestOk(true);
-      setGeminiTestMsg(`เชื่อมต่อ Gemini API สำเร็จ (พร้อมใช้งาน ${models.length} โมเดล)`);
+      setGeminiTestMsg(t("settings.geminiTestOk", { count: models.length }));
     } catch (e) {
       setGeminiTestOk(false);
       setGeminiTestMsg(e instanceof Error ? e.message : String(e));
@@ -249,7 +249,7 @@ export function SettingsDialog({
         settings: draft,
       };
       await saveTextFile(path, JSON.stringify(payload, null, 2));
-      toast.ok("สำรองการตั้งค่าและคลังศัพท์เป็นไฟล์ .json เรียบร้อยแล้ว");
+      toast.ok(t("settings.exportOk"));
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
     }
@@ -269,11 +269,11 @@ export function SettingsDialog({
           ? (parsed.settings as Partial<Settings>)
           : (parsed as Partial<Settings>);
       if (!incoming || typeof incoming !== "object") {
-        throw new Error("รูปแบบไฟล์ .json ไม่ถูกต้อง");
+        throw new Error(t("settings.importBadJson"));
       }
       const merged = mergeSettings(DEFAULT_SETTINGS, incoming);
       setDraft(merged);
-      toast.ok("กู้คืนการตั้งค่าและคลังศัพท์แล้ว — กด Save เพื่อบันทึกใช้งาน");
+      toast.ok(t("settings.importOk"));
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
     }
@@ -281,14 +281,14 @@ export function SettingsDialog({
 
   const handleDownloadCtc = async () => {
     setCtcDownloading(true);
-    setCtcProgressMsg("กำลังเริ่มต้นดาวน์โหลดโมเดล…");
+    setCtcProgressMsg(t("settings.ctcDownloadingStart"));
     const unlisten = await listen<string>("ctc-download-progress", (e) => {
       setCtcProgressMsg(e.payload);
     });
     try {
       const res = await downloadCtcModel(draft.alignment.pythonPath);
       setCtcEnv(res);
-      toast.ok("ดาวน์โหลดโมเดล CTC Forced Aligner เสร็จสมบูรณ์");
+      toast.ok(t("settings.ctcDownloadOk"));
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
     } finally {
@@ -703,9 +703,9 @@ export function SettingsDialog({
           {tab === "advanced" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                <strong>1. สเปคเครื่องและสภาพแวดล้อม (GPU / Python)</strong>
+                <strong>{t("settings.advSec1")}</strong>
                 <label>
-                  <span>เลือกตามการ์ดจอ</span>
+                  <span>{t("settings.advProfile")}</span>
                   <select
                     value={matchGpuProfile(draft.alignment)}
                     onChange={(e) => {
@@ -728,7 +728,7 @@ export function SettingsDialog({
                 </label>
                 <div className="align-grid">
                   <label>
-                    <span>ตำแหน่งโปรแกรม Python</span>
+                    <span>{t("settings.advPythonPath")}</span>
                     <input
                       type="text"
                       value={draft.alignment.pythonPath}
@@ -741,7 +741,7 @@ export function SettingsDialog({
                     />
                   </label>
                   <label>
-                    <span>ภาษาของเสียงพูด</span>
+                    <span>{t("settings.advLanguage")}</span>
                     <input
                       type="text"
                       value={draft.alignment.language}
@@ -757,22 +757,22 @@ export function SettingsDialog({
               </div>
 
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
-                <strong>2. โมเดลที่ใช้งานในระบบ (ค่ามาตรฐานที่ปรับลงตัวแล้ว)</strong>
+                <strong>{t("settings.advSec2")}</strong>
                 <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.7 }}>
-                  <div>• <strong>txt&gt;srt (ซิงค์บทพูด):</strong> <code>MahmoudAshraf/mms-300m-1130-forced-aligner</code></div>
-                  <div>• <strong>Media&gt;txt&amp;srt (ถอดเสียง API + ซิงค์):</strong> <code>gemini-transcribe-1</code> + <code>mms-300m-1130-forced-aligner</code></div>
+                  <div>• <strong>{t("settings.advModelTxt")}</strong> <code>MahmoudAshraf/mms-300m-1130-forced-aligner</code></div>
+                  <div>• <strong>{t("settings.advModelApi")}</strong> <code>gemini-transcribe-1</code> + <code>mms-300m-1130-forced-aligner</code></div>
                 </div>
               </div>
 
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <strong>3. ความพร้อมของระบบและดาวน์โหลดโมเดล (.exe)</strong>
+                  <strong>{t("settings.advSec3")}</strong>
                   <button
                     type="button"
                     onClick={() => void refreshCtcEnv(draft.alignment.pythonPath)}
                     disabled={ctcChecking || ctcDownloading}
                   >
-                    <RefreshCw size={13} className={ctcChecking ? "spin" : ""} /> เช็กสถานะ
+                    <RefreshCw size={13} className={ctcChecking ? "spin" : ""} /> {t("settings.advCheckStatus")}
                   </button>
                 </div>
                 {ctcEnv && (
@@ -784,7 +784,7 @@ export function SettingsDialog({
                         <AlertCircle size={15} style={{ color: "var(--err)" }} />
                       )}
                       <span>
-                        <strong>Python &amp; PyTorch:</strong> {ctcEnv.pythonDetail || "ไม่พบ"}
+                        <strong>Python &amp; PyTorch:</strong> {ctcEnv.pythonDetail || t("settings.advNotFound")}
                       </span>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -794,10 +794,10 @@ export function SettingsDialog({
                         <AlertCircle size={15} style={{ color: "var(--err)" }} />
                       )}
                       <span>
-                        <strong>โมเดลซิงค์ซับ (~1.17 GB):</strong>{" "}
+                        <strong>{t("settings.advAlignModel")}</strong>{" "}
                         {ctcEnv.modelReady
-                          ? `พร้อมใช้งาน (${ctcEnv.modelSizeMb} MB)`
-                          : "ยังไม่ได้ดาวน์โหลด (จำเป็นสำหรับ txt>srt)"}
+                          ? t("settings.advModelReady", { size: ctcEnv.modelSizeMb })
+                          : t("settings.advModelMissing")}
                       </span>
                     </div>
                   </div>
@@ -810,7 +810,7 @@ export function SettingsDialog({
                     onClick={() => void handleDownloadCtc()}
                   >
                     {ctcDownloading ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
-                    {ctcEnv?.modelReady ? "ดาวน์โหลดซ้ำ / ตรวจสอบโมเดล" : "ดาวน์โหลดโมเดล (~1.17 GB)"}
+                    {ctcEnv?.modelReady ? t("settings.advRedownload") : t("settings.advDownload")}
                   </button>
                   {ctcProgressMsg && (
                     <span className="muted" style={{ fontSize: 12 }}>{ctcProgressMsg}</span>
@@ -819,7 +819,7 @@ export function SettingsDialog({
               </div>
 
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                <strong>4. ตั้งค่า Gemini API &amp; คลังคำศัพท์เฉพาะทาง (Media&gt;txt&amp;srt)</strong>
+                <strong>{t("settings.advSec4")}</strong>
                 <label>
                   <span>Gemini API Key</span>
                   <span className="field-row">
@@ -854,7 +854,7 @@ export function SettingsDialog({
                       onClick={() => void handleTestGeminiKey()}
                     >
                       {geminiTestBusy ? <Loader2 size={14} className="spin" /> : <Plug size={14} />}
-                      {geminiTestBusy ? "กำลังทดสอบ…" : "ทดสอบ Gemini API Key"}
+                      {geminiTestBusy ? t("settings.advTestingKey") : t("settings.advTestKey")}
                     </button>
                   </span>
                 </label>
@@ -864,7 +864,7 @@ export function SettingsDialog({
                   </p>
                 )}
                 <label>
-                  <span>คลังคำศัพท์เฉพาะทาง (คั่นด้วยลูกน้ำ , หรือขึ้นบรรทัดใหม่ — สูงสุด 1,000 คำ)</span>
+                  <span>{t("settings.advVocabLabel")}</span>
                   <textarea
                     rows={3}
                     value={draft.transcription.vocabulary ?? ""}
@@ -873,13 +873,13 @@ export function SettingsDialog({
                         transcription: { ...draft.transcription, vocabulary: e.target.value },
                       })
                     }
-                    placeholder="เช่น Case Study, ฝันในฝัน, ดุสิตบุรี"
+                    placeholder={t("settings.advVocabPlaceholder")}
                   />
                 </label>
                 <div className="muted" style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span>ต้องการปรับ Provider, Model หรือ Prompt ถอดเสียงเพิ่มเติม?</span>
+                  <span>{t("settings.advMorePrompt")}</span>
                   <button type="button" onClick={() => setTab("transcription")}>
-                    ไปที่แท็บถอดเสียง
+                    {t("settings.advGoTranscribe")}
                   </button>
                 </div>
               </div>
@@ -889,9 +889,9 @@ export function SettingsDialog({
           {tab === "accounts" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                <strong>1. เชื่อมต่อ YouTube (YouTube Data API v3)</strong>
+                <strong>{t("settings.accSec1")}</strong>
                 <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-                  สร้าง OAuth Client ID (ประเภท Desktop app) จาก Google Cloud Console ที่เปิดใช้ YouTube Data API v3 แล้วนำมากรอกด้านล่างเพื่อกดอัปโหลดจากหน้าทำวิดีโอได้ทันที
+                  {t("settings.accYtHelp")}
                 </div>
                 <div className="align-grid">
                   <label>
@@ -919,7 +919,7 @@ export function SettingsDialog({
                 </div>
                 <div className="align-grid">
                   <label>
-                    <span>สถานะเริ่มต้นตอนอัปโหลด</span>
+                    <span>{t("settings.accDefaultPrivacy")}</span>
                     <select
                       value={ytCfg.defaultPrivacy}
                       onChange={(e) =>
@@ -931,13 +931,13 @@ export function SettingsDialog({
                         })
                       }
                     >
-                      <option value="private">Private (ส่วนตัว — ปลอดภัยสุด)</option>
-                      <option value="unlisted">Unlisted (ไม่แสดงสาธารณะ / มีลิงก์ดูได้)</option>
-                      <option value="public">Public (สาธารณะ)</option>
+                      <option value="private">{t("settings.accPrivacyPrivate")}</option>
+                      <option value="unlisted">{t("settings.accPrivacyUnlisted")}</option>
+                      <option value="public">{t("settings.accPrivacyPublic")}</option>
                     </select>
                   </label>
                   <label>
-                    <span>แท็กเริ่มต้น (คั่นด้วยลูกน้ำ ,)</span>
+                    <span>{t("settings.accDefaultTags")}</span>
                     <input
                       type="text"
                       value={ytCfg.defaultTags}
@@ -951,10 +951,10 @@ export function SettingsDialog({
                   {ytStatus?.connected ? (
                     <>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, color: "var(--ok)" }}>
-                        <CheckCircle2 size={15} /> เชื่อมต่อแล้ว{ytStatus.channelTitle ? `: ${ytStatus.channelTitle}` : ""}
+                        <CheckCircle2 size={15} /> {t("settings.accConnected")}{ytStatus.channelTitle ? `: ${ytStatus.channelTitle}` : ""}
                       </span>
                       <button type="button" onClick={() => void handleLogoutYouTube()}>
-                        ยกเลิกการเชื่อมต่อ
+                        {t("settings.accDisconnect")}
                       </button>
                     </>
                   ) : (
@@ -965,37 +965,37 @@ export function SettingsDialog({
                       onClick={() => void handleConnectYouTube()}
                     >
                       {ytConnecting ? <Loader2 size={14} className="spin" /> : <Plug size={14} />}
-                      {ytConnecting ? "กำลังรอการยืนยันในเบราว์เซอร์…" : "เชื่อมต่อบัญชี YouTube"}
+                      {ytConnecting ? t("settings.accWaitingAuth") : t("settings.accConnectYt")}
                     </button>
                   )}
                 </div>
               </div>
 
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                <strong>2. ตั้งค่าเริ่มต้นสำหรับ TikTok</strong>
+                <strong>{t("settings.accSec2")}</strong>
                 <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-                  กำหนดแคปชันและแฮชแท็กเริ่มต้นสำหรับคัดลอกอัตโนมัติเมื่อกดปุ่ม TikTok (แยกจากแท็กของ YouTube)
+                  {t("settings.accTikTokHelp")}
                 </div>
                 <label>
-                  <span>แคปชันเริ่มต้น (ต่อท้ายชื่อตอน)</span>
+                  <span>{t("settings.accTikTokCaption")}</span>
                   <textarea
                     rows={2}
                     value={tiktokCfg.defaultCaption}
                     onChange={(e) =>
                       patch({ tiktok: { ...tiktokCfg, defaultCaption: e.target.value } })
                     }
-                    placeholder="เช่น ฟังธรรมะสบายๆ ก่อนนอน"
+                    placeholder={t("settings.accTikTokCaptionPh")}
                   />
                 </label>
                 <label>
-                  <span>แฮชแท็กเริ่มต้น (คั่นด้วยเว้นวรรค หรือลูกน้ำ ,)</span>
+                  <span>{t("settings.accTikTokHashtags")}</span>
                   <input
                     type="text"
                     value={tiktokCfg.defaultHashtags}
                     onChange={(e) =>
                       patch({ tiktok: { ...tiktokCfg, defaultHashtags: e.target.value } })
                     }
-                    placeholder="#ธรรมะ #เคสสตั๊ดดี้ #ข้อคิดดีๆ"
+                    placeholder={t("settings.accTikTokHashtagsPh")}
                   />
                 </label>
               </div>
@@ -1086,16 +1086,16 @@ export function SettingsDialog({
                 <small className="muted">{t("settings.overlayHint")}</small>
               </fieldset>
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 8, marginTop: 6 }}>
-                <strong>สำรอง / กู้คืนการตั้งค่าและคลังศัพท์ (.json)</strong>
+                <strong>{t("settings.backupTitle")}</strong>
                 <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-                  ส่งออกค่าตั้งค่าทั้งหมดรวมถึงคลังคำศัพท์เฉพาะทางเป็นไฟล์ .json สำหรับย้ายเครื่องหรือกู้คืนภายหลัง
+                  {t("settings.backupHelp")}
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button type="button" onClick={() => void handleExportSettings()}>
-                    <Download size={14} /> ส่งออกการตั้งค่า (.json)
+                    <Download size={14} /> {t("settings.backupExport")}
                   </button>
                   <button type="button" onClick={() => void handleImportSettings()}>
-                    <Upload size={14} /> นำเข้าการตั้งค่า (.json)
+                    <Upload size={14} /> {t("settings.backupImport")}
                   </button>
                 </div>
               </div>

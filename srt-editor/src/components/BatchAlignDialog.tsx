@@ -140,7 +140,7 @@ export function BatchAlignDialog({
 
         <div className="ui-card" style={{ marginBottom: 8, padding: "8px 12px" }}>
           <div className="ui-card-group">
-            <strong style={{ fontSize: 12.5 }}>โหมดทำงาน:</strong>
+            <strong style={{ fontSize: 12.5 }}>{t("batchAlign.workMode")}</strong>
             <button
               type="button"
               className={mode === "txt2srt" ? "primary" : ""}
@@ -149,7 +149,7 @@ export function BatchAlignDialog({
                 setItems((prev) => applySelectionForMode(prev, "txt2srt", skipExistingSrt));
               }}
             >
-              txt&gt;srt (ต้องมี .txt)
+              {t("batchAlign.modeTxt")}
             </button>
             <button
               type="button"
@@ -159,12 +159,12 @@ export function BatchAlignDialog({
                 setItems((prev) => applySelectionForMode(prev, "mediaApi", skipExistingSrt));
               }}
             >
-              Media&gt;txt&amp;srt (API — เลือกไฟล์เสียงอย่างเดียวได้)
+              {t("batchAlign.modeApi")}
             </button>
           </div>
           {mode === "mediaApi" && (
             <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-              <span>หน่วงเวลาระหว่างไฟล์ (วินาที):</span>
+              <span>{t("batchAlign.delaySec")}</span>
               <input
                 type="number"
                 min={0}
@@ -276,7 +276,7 @@ export function BatchAlignDialog({
                     {it.hasTxt
                       ? `txt: ${it.txtPath.split(/[\\/]/).pop()}`
                       : mode === "mediaApi"
-                        ? "พร้อมถอดเสียงด้วย Media>txt&srt (API)"
+                        ? t("batchAlign.readyApi")
                         : t("batchAlign.missingTxt")}
                   </div>
                   {it.error && (

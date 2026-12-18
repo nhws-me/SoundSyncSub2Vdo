@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ExternalLink,
   Eye,
+  FileText,
   Film,
   FolderOpen,
   Image as ImageIcon,
@@ -28,7 +29,12 @@ import {
   type YouTubePlaylist,
   type YouTubeUploadProgress,
 } from "../lib/youtube/client";
-import { buildYouTubeTemplate } from "../lib/youtube/templates";
+import {
+  buildTranscriptDescription,
+  buildYouTubeTemplate,
+  truncateYouTubeDescription,
+  YOUTUBE_MAX_DESCRIPTION_CHARS,
+} from "../lib/youtube/templates";
 import {
   extractFileName,
   findUploadedEntry,
@@ -149,7 +155,7 @@ export function VideoTabPhotoActions() {
       </button>
       <span
         className={`ui-file-chip ${photos.length > 0 ? "is-clickable" : ""}`}
-        title={photos.length > 0 ? "คลิกเพื่อดู/เปลี่ยนรูปแรก" : ""}
+        title={photos.length > 0 ? t("video.photoClickHint") : ""}
         onClick={() => {
           if (photos.length > 0) setOpen((v) => !v);
         }}
@@ -157,14 +163,14 @@ export function VideoTabPhotoActions() {
       >
         <span className="ui-file-chip-name">
           {photos.length > 1
-            ? `${photos.length} รูป (${photos[0].split(/[\\/]/).pop()})`
+            ? t("video.photoCount", { count: photos.length, name: photos[0].split(/[\\/]/).pop() ?? "" })
             : photos[0]?.split(/[\\/]/).pop() ?? t("ambient.noPhoto")}
         </span>
         {photos.length > 0 && !running && (
           <button
             type="button"
             className="ui-file-chip-clear"
-            title="ล้างรูปทั้งหมด"
+            title={t("video.clearPhotosHint")}
             onClick={(e) => {
               e.stopPropagation();
               setPhotos([]);
@@ -177,13 +183,13 @@ export function VideoTabPhotoActions() {
       {open && photos.length > 0 && (
         <div className="video-photo-popover">
           <div className="video-photo-popover-head">
-            <span>รูปภาพที่เลือก ({photos.length})</span>
+            <span>{t("video.selectedPhotos", { count: photos.length })}</span>
             <button
               type="button"
               disabled={running}
               onClick={() => setPhotos([])}
             >
-              ล้างทั้งหมด
+              {t("video.clearAll")}
             </button>
           </div>
           {photos.length > 6 && (
@@ -191,7 +197,7 @@ export function VideoTabPhotoActions() {
               type="text"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="ค้นหาชื่อรูป..."
+              placeholder={t("video.searchPhotoPh")}
               style={{ width: "100%", marginBottom: 6 }}
             />
           )}
@@ -221,7 +227,7 @@ export function VideoTabPhotoActions() {
                           setPhotos([p, ...photos.filter((x) => x !== p)])
                         }
                       >
-                        ตั้งเป็นรูปแรก
+                        {t("video.setCover")}
                       </button>
                     )}
                     <button
@@ -265,7 +271,7 @@ export function VideoTabActions() {
   );
 }
 
-const THEME_LABELS: Record<string, string> = {
+const THEME_LABELS_TH: Record<string, string> = {
   amber: "อำพันอบอุ่น",
   midnight: "รัตติกาลสงบ",
   jade: "หยกพนา",
@@ -282,27 +288,46 @@ const THEME_LABELS: Record<string, string> = {
   "roasted-espresso": "กาแฟคั่วเข้ม",
 };
 
-const LAYOUTS_16X9 = [
-  { id: "blend", label: "ภาพขอบฟุ้งกลืนฉากหลัง (blend)" },
-  { id: "card-left", label: "การ์ดขอบมนด้านซ้าย (card-left)" },
-  { id: "card-right", label: "การ์ดขอบมนด้านขวา (card-right)" },
-  { id: "card-top", label: "การ์ดใหญ่ด้านบน (card-top)" },
-  { id: "mini-top", label: "การ์ดเล็กด้านบน (mini-top)" },
-  { id: "full-bg", label: "ภาพพื้นหลังเต็มจอ (full-bg)" },
+const THEME_LABELS_EN: Record<string, string> = {
+  amber: "Warm Amber",
+  midnight: "Calm Midnight",
+  jade: "Forest Jade",
+  lotus: "Lotus Petal",
+  saffron: "Golden Saffron",
+  "royal-indigo": "Royal Indigo",
+  "deep-teal": "Deep Teal",
+  sandalwood: "Sandalwood",
+  "dawn-rose": "Dawn Rose",
+  "deep-emerald": "Deep Emerald",
+  "sapphire-dusk": "Sapphire Dusk",
+  "garnet-glow": "Garnet Glow",
+  "misty-slate": "Misty Slate",
+  "roasted-espresso": "Roasted Espresso",
+};
+
+type LayoutOption = { id: string; labelKey: "video.layoutBlend" | "video.layoutCardLeft" | "video.layoutCardRight" | "video.layoutCardTop" | "video.layoutMiniTop" | "video.layoutFullBg" };
+
+const LAYOUTS_16X9: LayoutOption[] = [
+  { id: "blend", labelKey: "video.layoutBlend" },
+  { id: "card-left", labelKey: "video.layoutCardLeft" },
+  { id: "card-right", labelKey: "video.layoutCardRight" },
+  { id: "card-top", labelKey: "video.layoutCardTop" },
+  { id: "mini-top", labelKey: "video.layoutMiniTop" },
+  { id: "full-bg", labelKey: "video.layoutFullBg" },
 ];
 
-const LAYOUTS_1X1 = [
-  { id: "blend", label: "ภาพขอบฟุ้งกลืนฉากหลัง (blend)" },
-  { id: "card-top", label: "การ์ดใหญ่ด้านบน (card-top)" },
-  { id: "mini-top", label: "การ์ดเล็กด้านบน (mini-top)" },
-  { id: "full-bg", label: "ภาพพื้นหลังเต็มจอ (full-bg)" },
+const LAYOUTS_1X1: LayoutOption[] = [
+  { id: "blend", labelKey: "video.layoutBlend" },
+  { id: "card-top", labelKey: "video.layoutCardTop" },
+  { id: "mini-top", labelKey: "video.layoutMiniTop" },
+  { id: "full-bg", labelKey: "video.layoutFullBg" },
 ];
 
-const LAYOUTS_9X16 = [
-  { id: "blend", label: "ภาพขอบฟุ้งกลืนฉากหลัง (blend)" },
-  { id: "card-top", label: "การ์ดใหญ่ด้านบน (card-top)" },
-  { id: "mini-top", label: "การ์ดเล็กด้านบน (mini-top)" },
-  { id: "full-bg", label: "ภาพพื้นหลังเต็มจอ (full-bg)" },
+const LAYOUTS_9X16: LayoutOption[] = [
+  { id: "blend", labelKey: "video.layoutBlend" },
+  { id: "card-top", labelKey: "video.layoutCardTop" },
+  { id: "mini-top", labelKey: "video.layoutMiniTop" },
+  { id: "full-bg", labelKey: "video.layoutFullBg" },
 ];
 
 function toggleListItem(list: string[], id: string): string[] {
@@ -397,7 +422,7 @@ function AspectConfigCard({
   disabled,
 }: {
   label: string;
-  layoutsList: Array<{ id: string; label: string }>;
+  layoutsList: LayoutOption[];
   selectedLayouts: string[];
   onChangeLayouts: (next: string[]) => void;
   selectedThemes: string[];
@@ -408,7 +433,9 @@ function AspectConfigCard({
   onCopyStyleToOthers?: () => void;
   disabled: boolean;
 }) {
+  const uiLanguage = useAppStore((s) => s.settings.uiLanguage);
   const t = useT();
+  const themeLabels = uiLanguage === "th" ? THEME_LABELS_TH : THEME_LABELS_EN;
   const [showColors, setShowColors] = useState(false);
   const [showTextStyle, setShowTextStyle] = useState(false);
   const isProceduralTheme =
@@ -427,9 +454,9 @@ function AspectConfigCard({
               type="button"
               onClick={onCopyStyleToOthers}
               disabled={disabled}
-              title="คัดลอกสีพื้นหลัง สีตัวอักษร และความโปร่งใสไปยังขนาดอื่นที่เปิดอยู่"
+              title={t("video.copyStyleHint")}
             >
-              คัดลอกสไตล์ไปยังขนาดอื่น
+              {t("video.copyStyleBtn")}
             </button>
           )}
           <button
@@ -466,7 +493,7 @@ function AspectConfigCard({
                 }
               />
               <LayoutWireframe id={l.id} />
-              <span>{l.label}</span>
+              <span>{t(l.labelKey)}</span>
             </label>
           ))}
         </div>
@@ -483,7 +510,7 @@ function AspectConfigCard({
               setShowTextStyle(false);
             }}
           >
-            เลือกสี ({isProceduralTheme ? "สุ่มอิสระไม่ซ้ำ" : `${selectedThemes.length} สี`})
+            {t("video.pickColors", { label: isProceduralTheme ? t("video.randomDistinct") : t("video.colorCount", { count: selectedThemes.length }) })}
           </button>
           <button
             type="button"
@@ -494,7 +521,7 @@ function AspectConfigCard({
               setShowColors(false);
             }}
           >
-            สีตัวอักษร
+            {t("video.textColor")}
           </button>
         </div>
 
@@ -509,7 +536,7 @@ function AspectConfigCard({
                   className={isProceduralTheme ? "primary" : ""}
                   onClick={() => onChangeThemes(["procedural"])}
                 >
-                  สุ่มอิสระไม่ซ้ำ (รวมขาวนวล)
+                  {t("video.randomDistinctAll")}
                 </button>
                 <button
                   type="button"
@@ -517,7 +544,7 @@ function AspectConfigCard({
                   className={allThemesSelected ? "primary" : ""}
                   onClick={() => onChangeThemes([...ALL_THEME_IDS])}
                 >
-                  เลือกทั้ง 14 สี
+                  {t("video.selectAll14")}
                 </button>
               </div>
             </div>
@@ -542,7 +569,7 @@ function AspectConfigCard({
                       className="theme-swatch"
                       style={{ background: THEME_SWATCHES[id] }}
                     />
-                    <span>{THEME_LABELS[id]}</span>
+                    <span>{themeLabels[id]}</span>
                   </label>
                 );
               })}
@@ -667,6 +694,7 @@ export function VideoTab() {
 
   const mediaPath = useAppStore((s) => s.mediaPath);
   const blocks = useAppStore((s) => s.blocks);
+  const alignTranscript = useAppStore((s) => s.alignTranscript);
   const selectedBlockIds = useAppStore((s) => s.selectedBlockIds);
   const lastVideoAudioPath = useAppStore((s) => s.videoAudioPath);
   const settings = useAppStore((s) => s.settings);
@@ -762,10 +790,17 @@ export function VideoTab() {
           ? title
           : stemWithoutOrig || stem;
     const ytCfg = settings.youtube;
+    const baseDesc =
+      ytCfg?.defaultDescription?.trim() ||
+      buildTranscriptDescription(
+        alignTranscript,
+        blocks.map((b) => b.text),
+        "",
+      );
     const tpl = buildYouTubeTemplate(
       filePath,
       preferredTitle,
-      ytCfg?.defaultDescription ?? "",
+      baseDesc,
       ytCfg?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้",
     );
     setYtUploadFile(filePath);
@@ -782,7 +817,7 @@ export function VideoTab() {
     void youtubeAuthStatus()
       .then((st) => {
         setYtConnectedChannel(
-          st.connected ? st.channelTitle || "เชื่อมต่อแล้ว" : "",
+          st.connected ? st.channelTitle || t("video.ytConnected") : "",
         );
         if (st.connected) {
           void youtubeListPlaylists(settings.alignment.pythonPath)
@@ -804,7 +839,7 @@ export function VideoTab() {
       {
         filePath: ytUploadFile,
         title: ytTitle.trim() || fileStem(ytUploadFile),
-        description: ytDesc,
+        description: truncateYouTubeDescription(ytDesc),
         tags,
         privacyStatus: ytPrivacy,
         categoryId: ytCategory,
@@ -813,7 +848,7 @@ export function VideoTab() {
         publishAt: publishIso,
       },
     ]);
-    toast.info(`ส่ง "${ytTitle.trim() || fileStem(ytUploadFile)}" เข้าคิวอัปโหลด YouTube แล้ว`);
+    toast.info(t("video.ytQueuedToast", { title: ytTitle.trim() || fileStem(ytUploadFile) }));
     setYtUploadFile(null);
   };
 
@@ -846,13 +881,13 @@ export function VideoTab() {
       };
     });
     enqueueYouTube(items);
-    toast.ok(`ส่ง ${items.length} ไฟล์เข้าคิวอัปโหลด YouTube แล้ว`);
+    toast.ok(t("video.ytQueuedManyToast", { count: items.length }));
   };
 
   const runYouTubeUpload = async () => {
     if (!ytUploadFile || ytUploading) return;
     setYtUploading(true);
-    setYtProgress({ pct: 0, label: "กำลังเชื่อมต่อ YouTube API…" });
+    setYtProgress({ pct: 0, label: t("ytFloat.connecting") });
     setYtUploadedUrl(null);
     const unlisten = await listen<YouTubeUploadProgress>(
       "youtube-upload-progress",
@@ -867,7 +902,7 @@ export function VideoTab() {
         settings.alignment.pythonPath,
         ytUploadFile,
         ytTitle.trim() || fileStem(ytUploadFile),
-        ytDesc,
+        truncateYouTubeDescription(ytDesc),
         tags,
         ytPrivacy,
         {
@@ -891,20 +926,20 @@ export function VideoTab() {
       setYtHistory(nextHistory);
       saveUploadHistory(nextHistory);
       if (res.thumbnailApplied) {
-        appendLog("ตั้งภาพปก YouTube อัตโนมัติจากฉากแรกเรียบร้อย", "ok");
+        appendLog(t("video.ytThumbOk"), "ok");
       } else if (res.thumbnailWarning) {
         appendLog(`[YouTube Thumbnail] ${res.thumbnailWarning}`, "info");
       }
       if (res.playlistAdded) {
-        appendLog("เพิ่มวิดีโอเข้า Playlist YouTube เรียบร้อย", "ok");
+        appendLog(t("video.ytPlaylistOk"), "ok");
       } else if (res.playlistWarning) {
         appendLog(`[YouTube Playlist] ${res.playlistWarning}`, "info");
       }
-      appendLog(`อัปโหลด YouTube สำเร็จ: ${res.url}`, "ok");
-      toast.ok(`อัปโหลดขึ้น YouTube สำเร็จ (${res.videoId})`);
+      appendLog(t("video.ytUploadOkLog", { url: res.url }), "ok");
+      toast.ok(t("video.ytUploadOkToast", { id: res.videoId }));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      appendLog(`อัปโหลด YouTube ไม่สำเร็จ: ${msg}`, "err");
+      appendLog(t("video.ytUploadFailLog", { msg }), "err");
       toast.err(msg);
     } finally {
       unlisten();
@@ -925,9 +960,9 @@ export function VideoTab() {
     const captionText = [stem, defaultCaption, tagText].filter(Boolean).join(" ");
     try {
       await navigator.clipboard.writeText(captionText);
-      toast.ok("คัดลอกชื่อคลิป + แฮชแท็ก และเปิดโฟลเดอร์ไฟล์ให้แล้ว (ลากไฟล์วางใน TikTok Studio ได้เลย)");
+      toast.ok(t("video.tiktokCopiedToast"));
     } catch {
-      toast.info("เปิดหน้าอัปโหลด TikTok Studio และโฟลเดอร์ไฟล์ให้แล้ว");
+      toast.info(t("video.tiktokOpenedToast"));
     }
     try {
       await revealItemInDir(filePath);
@@ -947,12 +982,12 @@ export function VideoTab() {
   const renderedTitle = formatEpisodeTitle(title, titleMode, titleDelimiter);
   const missingItems: string[] = [];
   if (!isBatchMode) {
-    if (!effectiveAudio) missingItems.push("ยังไม่ได้เลือกไฟล์เสียง");
-    if (!hasSubtitles) missingItems.push("ยังไม่ได้เลือกไฟล์ .srt");
+    if (!effectiveAudio) missingItems.push(t("video.missingAudio"));
+    if (!hasSubtitles) missingItems.push(t("video.missingSrt"));
   }
-  if (!hasPhotos) missingItems.push("ยังไม่ได้เลือกรูปภาพ");
-  if (!use16x9 && !use1x1 && !use9x16) missingItems.push("ยังไม่ได้เลือกขนาดวิดีโอ");
-  if (!outDir.trim()) missingItems.push("ยังไม่ได้เลือกโฟลเดอร์เซฟไฟล์");
+  if (!hasPhotos) missingItems.push(t("video.missingPhotos"));
+  if (!use16x9 && !use1x1 && !use9x16) missingItems.push(t("video.missingRatio"));
+  if (!outDir.trim()) missingItems.push(t("video.missingOutDir"));
 
   // Auto-populate Episode Title and Output Name from the active audio filename.
   useEffect(() => {
@@ -1062,7 +1097,7 @@ export function VideoTab() {
       videoRunning: true,
       videoStopping: false,
       videoStopRequested: false,
-      videoProgress: { pct: 0, label: "กำลังเริ่มต้นเรนเดอร์…" },
+      videoProgress: { pct: 0, label: t("video.startingRender") },
     });
 
     let activeBatchLabel = "";
@@ -1151,7 +1186,7 @@ export function VideoTab() {
             });
             doneCount++;
             batchCreated.push(...res.files);
-            appendLog(`[วิดีโอชุด] ทำสำเร็จ: ${cur.name}`, "ok");
+            appendLog(t("video.batchItemOk", { name: cur.name }), "ok");
             if (notifySound && i < selectedBatch.length - 1) {
               playAlignNotificationSound(1);
             }
@@ -1159,13 +1194,13 @@ export function VideoTab() {
             if (useAppStore.getState().videoStopRequested) break;
             errCount++;
             const msg = e instanceof Error ? e.message : String(e);
-            appendLog(`[วิดีโอชุด] ไม่สำเร็จ: ${cur.name}: ${msg}`, "err");
+            appendLog(t("video.batchItemErr", { name: cur.name, msg }), "err");
           }
         }
 
         if (!useAppStore.getState().videoStopRequested) {
           setVideoField({
-            videoProgress: { pct: 100, label: "เสร็จทั้งหมด" },
+            videoProgress: { pct: 100, label: t("video.allDone") },
           });
           if (notifySound && doneCount > 0) {
             playAlignNotificationSound(2);
@@ -1195,7 +1230,7 @@ export function VideoTab() {
             setVideoField({
               videoProgress: {
                 pct: 5,
-                label: `กำลังตัดต่อเสียง ${selectedBlockIds.length} ท่อนที่เลือก…`,
+                label: t("video.cuttingClips", { count: selectedBlockIds.length }),
               },
             });
             const ranges = buildClipRanges(blocks, selectedBlockIds, 0.1, 0.2);
@@ -1208,7 +1243,7 @@ export function VideoTab() {
               ranges,
             });
             if (!mergedRes.files[0]) {
-              throw new Error("ไม่พบไฟล์เสียงที่รวมจากท่อนที่เลือก");
+              throw new Error(t("video.noMergedClip"));
             }
             tempCleanupPaths.push(...mergedRes.files);
             targetAudio = mergedRes.files[0];
@@ -1223,7 +1258,7 @@ export function VideoTab() {
 
           const jobs = buildJobs();
           appendLog(
-            `กำลังเรนเดอร์วิดีโอ (${jobs.map((j) => j.mode).join(" + ")}, ฟอนต์ ${font}, ตัวเข้ารหัส ${encoder})…`,
+            t("video.renderingLog", { modes: jobs.map((j) => j.mode).join(" + "), font, encoder }),
             "run",
           );
           const res = await invoke<{ files: string[] }>("render_ambient_video", {
@@ -1244,13 +1279,13 @@ export function VideoTab() {
             introCue,
           });
           setVideoField({
-            videoProgress: { pct: 100, label: "เสร็จเรียบร้อย" },
+            videoProgress: { pct: 100, label: t("video.renderDone") },
           });
           if (notifySound) {
             playAlignNotificationSound(1);
           }
           appendLog(
-            `เรนเดอร์วิดีโอเสร็จแล้ว (${res.files.length} ไฟล์) บันทึกที่ ${outDir}`,
+            t("video.renderDoneLog", { count: res.files.length, dir: outDir }),
             "ok",
           );
           if (res.files.length > 0) {
@@ -1268,7 +1303,7 @@ export function VideoTab() {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (!useAppStore.getState().videoStopRequested) {
-        appendLog(`เรนเดอร์วิดีโอไม่สำเร็จ: ${msg}`, "err");
+        appendLog(t("video.renderFailLog", { msg }), "err");
         toast.err(t("toast.ambientFailed", { error: msg }));
       }
     } finally {
@@ -1284,7 +1319,7 @@ export function VideoTab() {
 
   const runPreviewFrame = async (ratio: "16:9" | "1:1" | "9:16") => {
     if (effectivePhotos.length === 0) {
-      toast.err("กรุณาเลือกรูปภาพก่อนดูตัวอย่างการ์ดแรก");
+      toast.err(t("video.needPhotoForPreview"));
       return;
     }
     setPreviewOpen(true);
@@ -1318,7 +1353,7 @@ export function VideoTab() {
         photoPath: effectivePhotos[0],
         job,
         fontFamily: font,
-        title: renderedTitle || title || "ตัวอย่างชื่อตอน",
+        title: renderedTitle || title || t("video.sampleTitle"),
         speaker,
         cycleSecs,
         introCard,
@@ -1335,7 +1370,7 @@ export function VideoTab() {
     <div className="video-tab">
       {missingItems.length > 0 && (
         <div className="video-missing-banner" role="status">
-          <span>⚠️ ยังขาดข้อมูล: {missingItems.join(" • ")}</span>
+          <span>⚠️ {t("video.missingBanner", { items: missingItems.join(" • ") })}</span>
         </div>
       )}
 
@@ -1347,10 +1382,8 @@ export function VideoTab() {
             justifyContent: "space-between",
             alignItems: "center",
             gap: 10,
-            background: ytUploadedUrl
-              ? "color-mix(in srgb, var(--ok) 14%, var(--bg-raised))"
-              : "color-mix(in srgb, var(--accent) 14%, var(--bg-raised))",
-            borderColor: ytUploadedUrl ? "var(--ok)" : "var(--accent)",
+            background: "color-mix(in srgb, var(--accent) 14%, var(--bg-raised))",
+            borderColor: "var(--accent)",
             color: "var(--text)",
           }}
         >
@@ -1358,26 +1391,26 @@ export function VideoTab() {
             {ytUploading ? (
               <Loader2 size={14} className="spin" />
             ) : ytUploadedUrl ? (
-              <CheckCircle2 size={14} style={{ color: "var(--ok)" }} />
+              <CheckCircle2 size={14} style={{ color: "var(--accent)" }} />
             ) : (
               <Upload size={14} />
             )}
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {ytUploading
-                ? `กำลังอัปโหลด YouTube (${ytProgress?.pct ?? 0}%): ${ytTitle}`
+                ? t("video.ytMinUploading", { pct: ytProgress?.pct ?? 0, title: ytTitle })
                 : ytUploadedUrl
-                  ? `อัปโหลด YouTube สำเร็จ: ${ytTitle}`
+                  ? t("video.ytMinDone", { title: ytTitle })
                   : `YouTube: ${ytTitle}`}
             </span>
           </span>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
             {ytUploadedUrl && (
               <button type="button" onClick={() => void openUrl(ytUploadedUrl)}>
-                <ExternalLink size={12} /> เปิดดูบน YouTube
+                <ExternalLink size={12} /> {t("ytFloat.openOnYt")}
               </button>
             )}
             <button type="button" onClick={() => setYtMinimized(false)}>
-              แสดงหน้าต่าง
+              {t("video.showWindow")}
             </button>
             {ytUploading ? (
               <button
@@ -1385,11 +1418,11 @@ export function VideoTab() {
                 className="danger"
                 onClick={() => void youtubeCancelUpload()}
               >
-                ยกเลิก
+                {t("video.cancel")}
               </button>
             ) : (
               <button type="button" onClick={() => setYtUploadFile(null)}>
-                ปิด
+                {t("video.close")}
               </button>
             )}
           </span>
@@ -1428,7 +1461,7 @@ export function VideoTab() {
       <div className="video-columns">
         <div className="video-col">
           <div className="ambient-step">
-            <label className="step-title">1. ขนาดวิดีโอ</label>
+            <label className="step-title">{t("video.step1")}</label>
             <div
               className="ambient-checks"
               style={{
@@ -1439,7 +1472,7 @@ export function VideoTab() {
                 alignItems: "center",
               }}
             >
-              <label className="ambient-check-item" title="1920×1080 YouTube แนวนอน">
+              <label className="ambient-check-item" title={t("video.hint16x9")}>
                 <input
                   type="checkbox"
                   checked={use16x9}
@@ -1467,7 +1500,7 @@ export function VideoTab() {
                   <rect x="0.75" y="0.75" width="11.5" height="11.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
                 </svg>
               </label>
-              <label className="ambient-check-item" title="1080×1920 TikTok / Shorts แนวตั้ง">
+              <label className="ambient-check-item" title={t("video.hint9x16")}>
                 <input
                   type="checkbox"
                   checked={use9x16}
@@ -1496,7 +1529,7 @@ export function VideoTab() {
             return (
               <div className="ambient-step">
                 <div className="ambient-subcard-head" style={{ marginBottom: 8 }}>
-                  <label className="step-title">2. รูปแบบภาพและสี</label>
+                  <label className="step-title">{t("video.step2")}</label>
                   {enabledAspects.length > 1 && (
                     <div className="video-aspect-tabs" role="tablist">
                       {enabledAspects.map((ratio) => (
@@ -1543,7 +1576,7 @@ export function VideoTab() {
                     }}
                     style={{ maxWidth: 200 }}
                   >
-                    <option value="">— Preset สไตล์ช่อง ({presets.length}) —</option>
+                    <option value="">{t("video.presetSelect", { count: presets.length })}</option>
                     {presets.map((p) => (
                       <option key={p.name} value={p.name}>
                         {p.name}
@@ -1560,9 +1593,9 @@ export function VideoTab() {
                         saveVideoPresets(next);
                         setSelectedPreset("");
                       }}
-                      title="ลบ Preset ที่เลือก"
+                      title={t("video.deletePresetHint")}
                     >
-                      ลบ Preset
+                      {t("video.deletePreset")}
                     </button>
                   )}
                   {savingPreset ? (
@@ -1571,7 +1604,7 @@ export function VideoTab() {
                         type="text"
                         value={presetNameInput}
                         onChange={(e) => setPresetNameInput(e.target.value)}
-                        placeholder="ชื่อ Preset เช่น ช่องหลัก"
+                        placeholder={t("video.presetNamePh")}
                         style={{ maxWidth: 160 }}
                         disabled={running}
                       />
@@ -1606,7 +1639,7 @@ export function VideoTab() {
                           setSavingPreset(false);
                         }}
                       >
-                        บันทึก
+                        {t("video.save")}
                       </button>
                       <button
                         type="button"
@@ -1616,7 +1649,7 @@ export function VideoTab() {
                           setPresetNameInput("");
                         }}
                       >
-                        ยกเลิก
+                        {t("video.cancel")}
                       </button>
                     </>
                   ) : (
@@ -1625,14 +1658,14 @@ export function VideoTab() {
                       disabled={running}
                       onClick={() => setSavingPreset(true)}
                     >
-                      บันทึก Preset
+                      {t("video.savePreset")}
                     </button>
                   )}
                 </div>
 
                 {currentAspect === "16:9" && (
                   <AspectConfigCard
-                    label="ตั้งค่าเฉพาะ 16:9 (แนวนอน)"
+                    label={t("video.ratio16x9Label")}
                     layoutsList={LAYOUTS_16X9}
                     selectedLayouts={layouts16x9}
                     onChangeLayouts={(next) =>
@@ -1663,7 +1696,7 @@ export function VideoTab() {
 
                 {currentAspect === "1:1" && (
                   <AspectConfigCard
-                    label="ตั้งค่าเฉพาะ 1:1 (จัตุรัส)"
+                    label={t("video.ratio1x1Label")}
                     layoutsList={LAYOUTS_1X1}
                     selectedLayouts={layouts1x1}
                     onChangeLayouts={(next) =>
@@ -1694,7 +1727,7 @@ export function VideoTab() {
 
                 {currentAspect === "9:16" && (
                   <AspectConfigCard
-                    label="ตั้งค่าเฉพาะ 9:16 (แนวตั้ง TikTok / Shorts)"
+                    label={t("video.ratio9x16Label")}
                     layoutsList={LAYOUTS_9X16}
                     selectedLayouts={layouts9x16}
                     onChangeLayouts={(next) =>
@@ -1733,11 +1766,11 @@ export function VideoTab() {
                     }
                     disabled={running}
                   >
-                    <option value={20}>20 วินาที</option>
-                    <option value={30}>30 วินาที</option>
-                    <option value={45}>45 วินาที</option>
-                    <option value={60}>60 วินาที</option>
-                    <option value={90}>90 วินาที</option>
+                    <option value={20}>{t("video.sec20")}</option>
+                    <option value={30}>{t("video.sec30")}</option>
+                    <option value={45}>{t("video.sec45")}</option>
+                    <option value={60}>{t("video.sec60")}</option>
+                    <option value={90}>{t("video.sec90")}</option>
                   </select>
                 </label>
               )}
@@ -1749,7 +1782,7 @@ export function VideoTab() {
         <div className="video-col">
           <div className="ambient-step">
             <div className="ambient-subcard-head">
-              <label className="step-title">3. ชื่อตอนและฟอนต์</label>
+              <label className="step-title">{t("video.step3")}</label>
               <button
                 type="button"
                 disabled={running}
@@ -1778,10 +1811,10 @@ export function VideoTab() {
                 disabled={running}
               >
                 <option value="sarabun">
-                  Sarabun (อ่านง่าย สบายตา — ค่าตั้งต้น)
+                  {t("video.fontSarabun")}
                 </option>
                 <option value="ibm-plex">
-                  IBM Plex Sans Thai (ทันสมัย คมชัด)
+                  {t("video.fontIbm")}
                 </option>
               </select>
             </label>
@@ -1790,7 +1823,7 @@ export function VideoTab() {
               className="step-inline"
               style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
             >
-              <span>ชื่อตอน (ใช้แสดงบนวิดีโอ, ตั้งชื่อไฟล์ และชื่อคลิป YouTube):</span>
+              <span>{t("video.titleLabel")}</span>
               <input
                 type="text"
                 value={title}
@@ -1807,7 +1840,7 @@ export function VideoTab() {
               />
             </label>
             <label className="step-inline">
-              <span>รูปแบบชื่อตอน:</span>
+              <span>{t("video.titleModeLabel")}</span>
               <select
                 value={titleMode}
                 disabled={running}
@@ -1817,11 +1850,11 @@ export function VideoTab() {
                   })
                 }
               >
-                <option value="full">ใช้ชื่อเต็ม</option>
-                <option value="strip-prefix">ตัดคำนำหน้าตอน (EP.01 / กัณฑ์ที่ ๓๐)</option>
-                <option value="parentheses">ดึงเฉพาะข้อความในวงเล็บ ( ... )</option>
-                <option value="strip-parentheses">ตัดข้อความในวงเล็บ ( ... ) ทิ้ง</option>
-                <option value="after-delimiter">ตัดเอาข้อความหลังคำคั่นที่กำหนด</option>
+                <option value="full">{t("video.titleModeFull")}</option>
+                <option value="strip-prefix">{t("video.titleModeStripPrefix")}</option>
+                <option value="parentheses">{t("video.titleModeParens")}</option>
+                <option value="strip-parentheses">{t("video.titleModeStripParens")}</option>
+                <option value="after-delimiter">{t("video.titleModeAfterDelim")}</option>
               </select>
             </label>
             {titleMode === "after-delimiter" && (
@@ -1829,28 +1862,28 @@ export function VideoTab() {
                 className="step-inline"
                 style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
               >
-                <span>คำคั่นสำหรับตัด (แสดงเฉพาะข้อความหลังคำนี้):</span>
+                <span>{t("video.delimLabel")}</span>
                 <input
                   type="text"
                   value={titleDelimiter}
                   onChange={(e) =>
                     setVideoField({ videoTitleDelimiter: e.target.value })
                   }
-                  placeholder="ใส่คำคั่น เช่น - หรือ คาถา"
+                  placeholder={t("video.delimPh")}
                   disabled={running}
                 />
               </label>
             )}
             {renderedTitle && (titleMode !== "full" || renderedTitle !== title.trim()) && (
               <div className="muted" style={{ fontSize: 11.5 }}>
-                ชื่อตอนที่จะแสดง: <strong>{renderedTitle}</strong>
+                {t("video.titlePreview")} <strong>{renderedTitle}</strong>
               </div>
             )}
             <label
               className="step-inline"
               style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
             >
-              <span>ชื่อผู้บรรยาย (ไม่บังคับ — เว้นว่างได้):</span>
+              <span>{t("video.speakerLabel")}</span>
               <input
                 type="text"
                 value={speaker}
@@ -1869,11 +1902,11 @@ export function VideoTab() {
                     setVideoField({ videoIntroCard: e.target.checked })
                   }
                 />
-                <span>แสดงการ์ดชื่อเรื่องใหญ่ก่อนเข้าเนื้อหา</span>
+                <span>{t("video.introCardLabel")}</span>
               </label>
               {introCard && (
                 <label className="ambient-check-item">
-                  <span className="muted">Transition เมื่อถึง</span>
+                  <span className="muted">{t("video.transitionAt")}</span>
                   <select
                     value={introCue}
                     disabled={running}
@@ -1883,9 +1916,9 @@ export function VideoTab() {
                       })
                     }
                   >
-                    <option value={1}>ประโยคที่ 1</option>
-                    <option value={2}>ประโยคที่ 2</option>
-                    <option value={3}>ประโยคที่ 3</option>
+                    <option value={1}>{t("video.cue1")}</option>
+                    <option value={2}>{t("video.cue2")}</option>
+                    <option value={3}>{t("video.cue3")}</option>
                   </select>
                 </label>
               )}
@@ -1897,7 +1930,7 @@ export function VideoTab() {
             aria-labelledby="video-output-folder-label"
           >
             <label id="video-output-folder-label" className="step-title">
-              4. บันทึกและสร้างวิดีโอ
+              {t("video.step4")}
             </label>
             <div className="step-row">
               <button
@@ -1914,7 +1947,7 @@ export function VideoTab() {
             </div>
             {!outDir.trim() && (
               <span className="missing-text" role="status">
-                ต้องเลือกโฟลเดอร์บันทึกก่อนเริ่มเรนเดอร์
+                {t("video.needOutDirWarn")}
               </span>
             )}
             {editingOutName ? (
@@ -1935,9 +1968,9 @@ export function VideoTab() {
                     setEditingOutName(false);
                     setVideoField({ videoOutName: title });
                   }}
-                  title="ใช้ชื่อเดียวกับชื่อตอน"
+                  title={t("video.useTitleNameHint")}
                 >
-                  ใช้ตามชื่อตอน
+                  {t("video.useTitleName")}
                 </button>
               </div>
             ) : (
@@ -1952,7 +1985,7 @@ export function VideoTab() {
                 }}
               >
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  ชื่อไฟล์ที่จะบันทึก: <strong>{(outName || title || "output").trim()}.mp4</strong>
+                  {t("video.outFileLabel")} <strong>{(outName || title || "output").trim()}.mp4</strong>
                 </span>
                 <button
                   type="button"
@@ -1960,7 +1993,7 @@ export function VideoTab() {
                   onClick={() => setEditingOutName(true)}
                   style={{ flexShrink: 0 }}
                 >
-                  แก้ไขชื่อไฟล์
+                  {t("video.editFileName")}
                 </button>
               </div>
             )}
@@ -1984,7 +2017,7 @@ export function VideoTab() {
                   onChange={(e) => setSelectedOnly(e.target.checked)}
                 />
                 <span>
-                  ทำวิดีโอเฉพาะท่อนที่ติ๊กเลือกไว้ ({selectedBlockIds.length} ท่อน)
+                  {t("video.selectedOnlyLabel", { count: selectedBlockIds.length })}
                 </span>
               </label>
             )}
@@ -2009,14 +2042,14 @@ export function VideoTab() {
                       )
                     }
                     disabled={effectivePhotos.length === 0 || previewLoading}
-                    title="สร้างภาพตัวอย่างเฟรมแรก (รูปโปรไฟล์ + ชื่อตอน + ฟอนต์ + สี) ภายใน ~1 วินาที"
+                    title={t("video.previewHint")}
                   >
                     {previewLoading ? (
                       <Loader2 size={14} className="spin" />
                     ) : (
                       <Eye size={14} />
                     )}{" "}
-                    ดูตัวอย่างการ์ดแรก
+                    {t("video.previewBtn")}
                   </button>
                   <button
                     className="primary"
@@ -2062,7 +2095,7 @@ export function VideoTab() {
               ) : (
                 <ChevronRight size={13} />
               )}
-              ตั้งค่าระบบเรนเดอร์
+              {t("video.renderSettings")}
             </button>
             {showTech && (
               <div
@@ -2076,7 +2109,7 @@ export function VideoTab() {
                 }}
               >
                 <label className="step-inline">
-                  <span>ตัวเข้ารหัส (Encoder):</span>
+                  <span>{t("video.encoderLabel")}</span>
                   <select
                     value={encoder}
                     onChange={(e) =>
@@ -2130,7 +2163,7 @@ export function VideoTab() {
           >
             <h2 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <Eye size={16} /> ตัวอย่างการ์ดแรก ({previewRatio})
+                <Eye size={16} /> {t("video.previewModalTitle", { ratio: previewRatio })}
               </span>
               <span style={{ display: "inline-flex", gap: 4 }}>
                 {(["16:9", "1:1", "9:16"] as const).map((r) => (
@@ -2163,7 +2196,7 @@ export function VideoTab() {
             >
               {previewLoading ? (
                 <div className="muted" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Loader2 size={18} className="spin" /> กำลังสร้างภาพตัวอย่างเฟรมแรก…
+                  <Loader2 size={18} className="spin" /> {t("video.previewGenerating")}
                 </div>
               ) : previewError ? (
                 <div className="form-error" style={{ padding: 12 }}>
@@ -2184,11 +2217,11 @@ export function VideoTab() {
             </div>
             <div className="modal-actions" style={{ marginTop: 12 }}>
               <span className="muted" style={{ fontSize: 12 }}>
-                {introCard ? "โหมดการ์ดชื่อเรื่อง (Intro Card)" : "โหมดหน้าเนื้อหา (เฟรมแรก)"}
+                {introCard ? t("video.previewModeIntro") : t("video.previewModeContent")}
               </span>
               <span className="spacer" />
               <button type="button" onClick={() => setPreviewOpen(false)}>
-                ปิด
+                {t("video.close")}
               </button>
             </div>
           </div>
@@ -2200,7 +2233,7 @@ export function VideoTab() {
           <div className="modal modal-narrow" onClick={(e) => e.stopPropagation()}>
             <h2>
               <CheckCircle2 size={18} style={{ color: "var(--ok)" }} />{" "}
-              สร้างวิดีโอเสร็จเรียบร้อยแล้ว!
+              {t("video.renderCompleteTitle")}
             </h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 240, overflowY: "auto" }}>
               {completedFiles.map((file) => {
@@ -2225,7 +2258,7 @@ export function VideoTab() {
                     <button
                       type="button"
                       onClick={() => void openUrl(uploaded.url)}
-                      title={`อัปโหลดแล้ว: ${uploaded.url}`}
+                      title={t("video.uploadedTitle", { url: uploaded.url })}
                       style={{
                         fontSize: 11,
                         padding: "2px 6px",
@@ -2233,20 +2266,20 @@ export function VideoTab() {
                         color: "var(--ok)",
                       }}
                     >
-                      ✓ อัปโหลดแล้ว
+                      {t("video.uploadedBadge")}
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => openYouTubeModal(file)}
-                    title="อัปโหลดวิดีโอนี้ขึ้น YouTube"
+                    title={t("video.uploadYtHint")}
                   >
                     <Upload size={13} /> YouTube
                   </button>
                   <button
                     type="button"
                     onClick={() => void openTikTokHelper(file)}
-                    title="เปิด TikTok Studio + โฟลเดอร์ + คัดลอกแคปชัน"
+                    title={t("video.tiktokHint")}
                   >
                     <Share2 size={13} /> TikTok
                   </button>
@@ -2254,7 +2287,7 @@ export function VideoTab() {
                     type="button"
                     onClick={() => void revealItemInDir(file)}
                   >
-                    <FolderOpen size={13} /> โฟลเดอร์
+                    <FolderOpen size={13} /> {t("video.folderBtn")}
                   </button>
                 </div>
                 );
@@ -2274,11 +2307,11 @@ export function VideoTab() {
                 }}
               >
                 <div style={{ fontSize: 12, fontWeight: 600 }}>
-                  อัปโหลดทั้งหมดเข้าคิว YouTube ({completedFiles.length} ไฟล์)
+                  {t("video.batchYtTitle", { count: completedFiles.length })}
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <label style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <span>ตั้งเวลาเริ่ม (ไม่บังคับ):</span>
+                    <span>{t("video.scheduleStart")}</span>
                     <input
                       type="datetime-local"
                       value={batchScheduleStart}
@@ -2287,7 +2320,7 @@ export function VideoTab() {
                   </label>
                   {batchScheduleStart && (
                     <label style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <span>ห่างกัน</span>
+                      <span>{t("video.intervalLabel")}</span>
                       <input
                         type="number"
                         min={1}
@@ -2296,7 +2329,7 @@ export function VideoTab() {
                         onChange={(e) => setBatchScheduleDays(Math.max(1, Number(e.target.value) || 1))}
                         style={{ width: 52 }}
                       />
-                      <span>วัน/ตอน</span>
+                      <span>{t("video.daysPerEp")}</span>
                     </label>
                   )}
                   <button
@@ -2305,7 +2338,7 @@ export function VideoTab() {
                     onClick={enqueueAllCompletedYouTube}
                     style={{ marginLeft: "auto" }}
                   >
-                    <Upload size={13} /> ส่งทั้งหมดเข้าคิว YouTube
+                    <Upload size={13} /> {t("video.queueAllYt")}
                   </button>
                 </div>
               </div>
@@ -2313,12 +2346,12 @@ export function VideoTab() {
             <div className="modal-actions" style={{ marginTop: 14 }}>
               {ytQueueItems.length > 0 && (
                 <span className="muted" style={{ fontSize: 11.5 }}>
-                  คิว YouTube: {ytQueueItems.filter((it) => it.status === "done").length}/{ytQueueItems.length}
+                  {t("video.ytQueueCount", { done: ytQueueItems.filter((it) => it.status === "done").length, total: ytQueueItems.length })}
                 </span>
               )}
               <span className="spacer" />
               <button type="button" onClick={() => setCompletedFiles([])}>
-                ปิด
+                {t("video.close")}
               </button>
             </div>
           </div>
@@ -2332,21 +2365,21 @@ export function VideoTab() {
         >
           <div className="modal modal-narrow" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
             <h2>
-              <Upload size={16} /> อัปโหลดขึ้น YouTube
+              <Upload size={16} /> {t("video.ytModalTitle")}
             </h2>
             {ytConnectedChannel === "" && (
               <div className="video-missing-banner" style={{ margin: "8px 0 0" }}>
-                <span>⚠️ ยังไม่ได้เชื่อมต่อบัญชี YouTube — กรุณาไปที่ ตั้งค่า (⚙) → ตั้งค่าขั้นสูง → ข้อ 5</span>
+                <span>{t("video.ytNotConnectedWarn")}</span>
               </div>
             )}
             {ytConnectedChannel && (
               <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                ช่องที่เชื่อมต่อ: <strong>{ytConnectedChannel}</strong>
+                {t("video.ytChannelLabel")} <strong>{ytConnectedChannel}</strong>
               </div>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
               <div className="muted" style={{ fontSize: 12 }}>
-                ไฟล์: <strong>{ytUploadFile.split(/[\\/]/).pop()}</strong>
+                {t("video.ytFileLabel")} <strong>{ytUploadFile.split(/[\\/]/).pop()}</strong>
               </div>
               {(() => {
                 const prev = findUploadedEntry(ytHistory, ytUploadFile);
@@ -2361,15 +2394,15 @@ export function VideoTab() {
                       gap: 8,
                     }}
                   >
-                    <span>⚠️ ไฟล์นี้เคยอัปโหลดขึ้น YouTube แล้ว (กันอัปโหลดซ้ำ)</span>
+                    <span>{t("video.ytDupWarn")}</span>
                     <button type="button" onClick={() => void openUrl(prev.url)}>
-                      <ExternalLink size={12} /> ดูคลิปเดิม
+                      <ExternalLink size={12} /> {t("video.ytViewOriginal")}
                     </button>
                   </div>
                 );
               })()}
               <label>
-                <span>ชื่อวิดีโอ (Title)</span>
+                <span>{t("video.ytTitleField")}</span>
                 <input
                   type="text"
                   value={ytTitle}
@@ -2378,17 +2411,68 @@ export function VideoTab() {
                 />
               </label>
               <label>
-                <span>คำอธิบาย (Description)</span>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span>
+                    {t("video.ytDescField")}{" "}
+                    <span className="muted" style={{ fontSize: 11.5 }}>
+                      ({ytDesc.length.toLocaleString()} /{" "}
+                      {YOUTUBE_MAX_DESCRIPTION_CHARS.toLocaleString()})
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rawLen = (
+                        alignTranscript.trim() ||
+                        blocks
+                          .map((b) => b.text.trim())
+                          .filter(Boolean)
+                          .join("\n")
+                      ).length;
+                      const filled = buildTranscriptDescription(
+                        alignTranscript,
+                        blocks.map((b) => b.text),
+                      );
+                      setYtDesc(filled);
+                      if (rawLen > YOUTUBE_MAX_DESCRIPTION_CHARS) {
+                        toast.info(
+                          t("video.ytDescTruncated", { max: YOUTUBE_MAX_DESCRIPTION_CHARS.toLocaleString() }),
+                        );
+                      }
+                    }}
+                    disabled={
+                      ytUploading ||
+                      (!alignTranscript.trim() && blocks.length === 0)
+                    }
+                    title={t("video.ytFillDescHint")}
+                    style={{ fontSize: 12, padding: "2px 8px" }}
+                  >
+                    <FileText size={12} /> {t("video.ytFillDescBtn")}
+                  </button>
+                </div>
                 <textarea
-                  rows={3}
+                  rows={4}
+                  maxLength={YOUTUBE_MAX_DESCRIPTION_CHARS}
                   value={ytDesc}
-                  onChange={(e) => setYtDesc(e.target.value)}
+                  onChange={(e) =>
+                    setYtDesc(
+                      e.target.value.slice(0, YOUTUBE_MAX_DESCRIPTION_CHARS),
+                    )
+                  }
                   disabled={ytUploading}
                 />
               </label>
               <div className="align-grid">
                 <label>
-                  <span>แท็ก (คั่นด้วยลูกน้ำ ,)</span>
+                  <span>{t("video.ytTagsField")}</span>
                   <input
                     type="text"
                     value={ytTags}
@@ -2397,7 +2481,7 @@ export function VideoTab() {
                   />
                 </label>
                 <label>
-                  <span>ความเป็นส่วนตัว</span>
+                  <span>{t("video.ytPrivacyField")}</span>
                   <select
                     value={ytPrivacy}
                     onChange={(e) =>
@@ -2405,32 +2489,32 @@ export function VideoTab() {
                     }
                     disabled={ytUploading}
                   >
-                    <option value="private">Private (ส่วนตัว)</option>
-                    <option value="unlisted">Unlisted (มีลิงก์ดูได้)</option>
-                    <option value="public">Public (สาธารณะ)</option>
+                    <option value="private">{t("settings.accPrivacyPrivate")}</option>
+                    <option value="unlisted">{t("settings.accPrivacyUnlisted")}</option>
+                    <option value="public">{t("settings.accPrivacyPublic")}</option>
                   </select>
                 </label>
               </div>
               <div className="align-grid">
                 <label>
-                  <span>หมวดหมู่ (Category)</span>
+                  <span>{t("video.ytCategoryField")}</span>
                   <select
                     value={ytCategory}
                     onChange={(e) => setYtCategory(e.target.value)}
                     disabled={ytUploading}
                   >
-                    <option value="22">บุคคลและบล็อก (People & Blogs)</option>
-                    <option value="27">การศึกษา (Education)</option>
-                    <option value="29">องค์กรไม่แสวงหากำไร (Nonprofits)</option>
-                    <option value="24">บันเทิง (Entertainment)</option>
+                    <option value="22">{t("video.ytCatPeople")}</option>
+                    <option value="27">{t("video.ytCatEdu")}</option>
+                    <option value="29">{t("video.ytCatNonprofit")}</option>
+                    <option value="24">{t("video.ytCatEnt")}</option>
                   </select>
                 </label>
                 <div className="muted" style={{ fontSize: 11.5, alignSelf: "end", paddingBottom: 6 }}>
-                  ภาษา: <strong>ไทย (th)</strong> · Made for Kids: <strong>ไม่ใช่</strong>
+                  {t("video.ytMetaLine")} <strong>{t("video.ytMetaLang")}</strong> · Made for Kids: <strong>{t("video.ytMetaNo")}</strong>
                 </div>
               </div>
               <label>
-                <span>เพิ่มเข้า Playlist (ไม่บังคับ)</span>
+                <span>{t("video.ytPlaylistField")}</span>
                 <select
                   value={ytPlaylistId}
                   onChange={(e) => {
@@ -2444,7 +2528,7 @@ export function VideoTab() {
                   }}
                   disabled={ytUploading}
                 >
-                  <option value="">— ไม่เพิ่มเข้า Playlist —</option>
+                  <option value="">{t("video.ytNoPlaylist")}</option>
                   {ytPlaylists.map((pl) => (
                     <option key={pl.id} value={pl.id}>
                       {pl.title}
@@ -2453,7 +2537,7 @@ export function VideoTab() {
                 </select>
               </label>
               <label>
-                <span>ตั้งเวลาเผยแพร่ (Schedule — ไม่บังคับ)</span>
+                <span>{t("video.ytScheduleField")}</span>
                 <input
                   type="datetime-local"
                   value={ytPublishAt}
@@ -2468,7 +2552,7 @@ export function VideoTab() {
                   disabled={ytUploading}
                   onChange={(e) => setYtAutoThumbnail(e.target.checked)}
                 />
-                <span>ตั้งภาพปก (Thumbnail) อัตโนมัติจากฉากแรกของวิดีโอ</span>
+                <span>{t("video.ytAutoThumb")}</span>
               </label>
 
               {ytProgress && (
@@ -2486,11 +2570,11 @@ export function VideoTab() {
               )}
 
               {ytUploadedUrl && (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--ok)", background: "var(--bg-raised)" }}>
-                  <CheckCircle2 size={15} style={{ color: "var(--ok)" }} />
+                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--accent)", background: "color-mix(in srgb, var(--accent) 12%, var(--bg-raised))" }}>
+                  <CheckCircle2 size={15} style={{ color: "var(--accent)" }} />
                   <span style={{ flex: 1, fontSize: 12.5 }}>{ytUploadedUrl}</span>
                   <button type="button" onClick={() => void openUrl(ytUploadedUrl)}>
-                    <ExternalLink size={13} /> เปิดดูบน YouTube
+                    <ExternalLink size={13} /> {t("ytFloat.openOnYt")}
                   </button>
                 </div>
               )}
@@ -2500,9 +2584,9 @@ export function VideoTab() {
               <button
                 type="button"
                 onClick={() => setYtMinimized(true)}
-                title="ซ่อนหน้าต่างนี้และทำงานอื่นต่อระหว่างอัปโหลด"
+                title={t("video.ytBgHint")}
               >
-                ทำงานเบื้องหลัง
+                {t("video.ytBgBtn")}
               </button>
               <span className="spacer" />
               {ytUploading ? (
@@ -2511,23 +2595,23 @@ export function VideoTab() {
                   className="danger"
                   onClick={() => void youtubeCancelUpload()}
                 >
-                  <Square size={13} /> ยกเลิกการอัปโหลด
+                  <Square size={13} /> {t("video.ytCancelBtn")}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setYtUploadFile(null)}
                 >
-                  ปิด
+                  {t("video.close")}
                 </button>
               )}
               <button
                 type="button"
                 disabled={ytUploading || !ytTitle.trim()}
                 onClick={enqueueSingleYouTubeUpload}
-                title="ส่งเข้าคิวทำงานเบื้องหลังและกลับไปจัดการไฟล์อื่นต่อได้ทันที"
+                title={t("video.ytQueueBgHint")}
               >
-                ส่งเข้าคิว (เบื้องหลัง)
+                {t("video.ytQueueBgBtn")}
               </button>
               <button
                 type="button"
@@ -2536,7 +2620,7 @@ export function VideoTab() {
                 onClick={() => void runYouTubeUpload()}
               >
                 {ytUploading ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}
-                {ytUploading ? "กำลังอัปโหลด…" : "เริ่มอัปโหลด"}
+                {ytUploading ? t("video.ytUploadingBtn") : t("video.ytStartBtn")}
               </button>
             </div>
           </div>

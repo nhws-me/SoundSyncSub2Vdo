@@ -1,3 +1,50 @@
+export const YOUTUBE_MAX_DESCRIPTION_CHARS = 5000;
+
+/**
+ * Truncate a YouTube video description so it never exceeds `maxChars` (5,000),
+ * preferring a clean newline or word boundary when trimming.
+ */
+export function truncateYouTubeDescription(
+  text: string,
+  maxChars = YOUTUBE_MAX_DESCRIPTION_CHARS,
+): string {
+  const normalized = text.replace(/\r\n?/g, "\n").trim();
+  if (maxChars <= 0) return "";
+  if (normalized.length <= maxChars) return normalized;
+  if (maxChars === 1) return normalized.slice(0, 1);
+
+  const limit = maxChars - 1;
+  const slice = normalized.slice(0, limit);
+  const minBreak = Math.floor(limit * 0.5);
+  const lastNewline = slice.lastIndexOf("\n");
+  const lastSpace = slice.lastIndexOf(" ");
+  const breakAt = Math.max(lastNewline, lastSpace);
+  const head = (breakAt >= minBreak ? slice.slice(0, breakAt) : slice).trimEnd();
+  return `${head}…`;
+}
+
+/**
+ * Build a YouTube description from `.txt` transcript text (preferred) or
+ * subtitle block texts, optionally prefixed by `baseDescription`, and
+ * automatically truncated to `maxChars` (default 5,000).
+ */
+export function buildTranscriptDescription(
+  transcript: string,
+  blockTexts: string[],
+  baseDescription = "",
+  maxChars = YOUTUBE_MAX_DESCRIPTION_CHARS,
+): string {
+  const cleanTranscript = transcript.replace(/\r\n?/g, "\n").trim();
+  const body =
+    cleanTranscript ||
+    blockTexts
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .join("\n");
+  const combined = [baseDescription.trim(), body].filter(Boolean).join("\n\n");
+  return truncateYouTubeDescription(combined, maxChars);
+}
+
 export type VideoOrientation = "16:9" | "1:1" | "9:16";
 
 export function detectOrientationFromPath(filePath: string): VideoOrientation {
@@ -40,14 +87,14 @@ export function buildYouTubeTemplate(
     }
     return {
       orientation,
-      description: nextDesc,
+      description: truncateYouTubeDescription(nextDesc),
       tags: tagList.join(", "),
     };
   }
 
   return {
     orientation,
-    description: desc || title.trim(),
+    description: truncateYouTubeDescription(desc || title.trim()),
     tags: tagList.join(", "),
   };
 }

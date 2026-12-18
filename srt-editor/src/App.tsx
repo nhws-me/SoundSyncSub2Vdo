@@ -23,7 +23,6 @@ import { APP_VERSION } from "./lib/version";
 import { applyTheme, applyUiFont } from "./lib/theme";
 import { toast } from "./state/toasts";
 import { Toolbar } from "./components/Toolbar";
-import { ExportMenu } from "./components/ExportMenu";
 import { ProcessPanel } from "./components/ProcessPanel";
 import { SoundSubTab } from "./components/SoundSubTab";
 import { VideoTab, VideoTabActions, VideoTabPhotoActions } from "./components/VideoTab";
@@ -171,7 +170,7 @@ function App() {
               useAppStore.getState().setAlignTranscript(content);
               useAppStore.getState().setAlignTxtPath(txtPath);
               useAppStore.getState().setWorkspaceTab("blocks");
-              toast.ok(`นำเข้าไฟล์บทพูด: ${txtPath.split(/[\\/]/).pop()}`);
+              toast.ok(t("app.importedTxt", { name: txtPath.split(/[\\/]/).pop() ?? "" }));
             })
             .catch((e) => {
               appendLog(`Failed to read .txt: ${e}`, "err");
@@ -265,8 +264,8 @@ function App() {
                   <button
                     type="button"
                     className="ui-file-chip-clear"
-                    title="เอาไฟล์สื่อออก"
-                    aria-label="เอาไฟล์สื่อออก"
+                    title={t("app.removeMedia")}
+                    aria-label={t("app.removeMedia")}
                     onClick={() => clearMedia()}
                   >
                     <X size={12} />
@@ -284,8 +283,8 @@ function App() {
                   <button
                     type="button"
                     className="ui-file-chip-clear"
-                    title="เอาไฟล์ซับออก"
-                    aria-label="เอาไฟล์ซับออก"
+                    title={t("app.removeSrt")}
+                    aria-label={t("app.removeSrt")}
                     onClick={() => clearSubtitles()}
                   >
                     <X size={12} />
@@ -306,8 +305,8 @@ function App() {
                       <button
                         type="button"
                         className="ui-file-chip-clear"
-                        title="เอาไฟล์บทพูดออก"
-                        aria-label="เอาไฟล์บทพูดออก"
+                        title={t("app.removeTxt")}
+                        aria-label={t("app.removeTxt")}
                         onClick={() => clearTranscript()}
                       >
                         <X size={12} />
@@ -323,7 +322,6 @@ function App() {
                   <button onClick={() => setShowBatchAlign(true)}>
                     <FolderOpen size={14} /> {t("batch.openFolder")}
                   </button>
-                  <ExportMenu />
                   <button
                     className="icon-only"
                     disabled={undoLabel === null}

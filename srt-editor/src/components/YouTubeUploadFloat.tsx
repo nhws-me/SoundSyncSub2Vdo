@@ -2,8 +2,12 @@ import { CheckCircle2, ExternalLink, Loader2, Square, X } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useYouTubeQueueStore } from "../state/youtubeQueue";
 import { formatUploadEta } from "../lib/youtube/schedule";
+import { useAppStore } from "../state/store";
+import { useT } from "../state/useT";
 
 export function YouTubeUploadFloat() {
+  const uiLanguage = useAppStore((s) => s.settings.uiLanguage);
+  const t = useT();
   const items = useYouTubeQueueStore((s) => s.items);
   const activeId = useYouTubeQueueStore((s) => s.activeId);
   const progress = useYouTubeQueueStore((s) => s.progress);
@@ -22,7 +26,7 @@ export function YouTubeUploadFloat() {
   const lastDone = [...items].reverse().find((it) => it.status === "done" && it.url);
   const pct = progress?.pct ?? 0;
   const eta =
-    running && startedAt ? formatUploadEta(pct, Date.now() - startedAt) : "";
+    running && startedAt ? formatUploadEta(pct, Date.now() - startedAt, uiLanguage) : "";
 
   return (
     <div
@@ -56,7 +60,7 @@ export function YouTubeUploadFloat() {
           <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {running && activeItem
               ? `YouTube (${activeIdx + 1}/${items.length}): ${activeItem.title}`
-              : `อัปโหลด YouTube เสร็จแล้ว (${doneCount}/${items.length})`}
+              : t("ytFloat.done", { done: doneCount, total: items.length })}
           </div>
           {running && (
             <div className="muted" style={{ fontSize: 11.5 }}>
@@ -69,16 +73,16 @@ export function YouTubeUploadFloat() {
             type="button"
             className="danger"
             onClick={() => void cancelActiveOrAll()}
-            title="ยกเลิกการอัปโหลด"
+            title={t("ytFloat.cancelTitle")}
             style={{ padding: "3px 7px", fontSize: 11.5 }}
           >
-            <Square size={11} /> ยกเลิก
+            <Square size={11} /> {t("ytFloat.cancel")}
           </button>
         ) : (
           <button
             type="button"
             onClick={clearFinished}
-            title="ปิดกล่องสถานะ"
+            title={t("ytFloat.closeTitle")}
             style={{ padding: "3px 6px" }}
           >
             <X size={13} />
@@ -99,7 +103,7 @@ export function YouTubeUploadFloat() {
             onClick={() => void openUrl(lastDone.url!)}
             style={{ fontSize: 11.5, padding: "3px 8px" }}
           >
-            <ExternalLink size={12} /> เปิดดูบน YouTube
+            <ExternalLink size={12} /> {t("ytFloat.openOnYt")}
           </button>
         </div>
       )}

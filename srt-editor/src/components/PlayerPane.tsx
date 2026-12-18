@@ -14,6 +14,7 @@ import {
 } from "../lib/player";
 import {
   FastForward,
+  LocateFixed,
   Pause,
   Play,
   Repeat,
@@ -34,8 +35,16 @@ function fmtClock(seconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
+interface PlayerPaneProps {
+  followPlayhead?: boolean;
+  onToggleFollowPlayhead?: () => void;
+}
+
 /** Video/audio player with transport controls and subtitle overlay. */
-export function PlayerPane() {
+export function PlayerPane({
+  followPlayhead,
+  onToggleFollowPlayhead,
+}: PlayerPaneProps = {}) {
   const {
     mediaUrl,
     mediaKind,
@@ -284,6 +293,19 @@ export function PlayerPane() {
         >
           <Repeat size={13} />
         </button>
+        {onToggleFollowPlayhead && (
+          <button
+            type="button"
+            className={followPlayhead ? "follow-playhead-btn loop-on" : "follow-playhead-btn"}
+            onClick={onToggleFollowPlayhead}
+            title={t("player.followPlayheadHint")}
+            aria-label={t("player.followPlayhead")}
+            aria-pressed={followPlayhead}
+          >
+            <LocateFixed size={12} />
+            <span>{t("player.followPlayhead")}</span>
+          </button>
+        )}
       </div>
     </div>
   );

@@ -168,11 +168,11 @@ export function AlignPanel() {
     try {
       const env = await checkCtcEnv(alignSettings.pythonPath);
       if (!env.pythonOk) {
-        toast.err(`ยังไม่ได้ตั้งค่า Python สำหรับจัดเวลาซับ: ${env.pythonDetail}`);
+        toast.err(t("alignPanel.pythonNotReady", { detail: env.pythonDetail }));
         return;
       }
       if (!env.modelReady) {
-        toast.err("ยังไม่พบโมเดล CTC Forced Aligner — กรุณาเปิดตั้งค่า (⚙) มุมบนขวา → แท็บ 'ตั้งค่าขั้นสูง' เพื่อดาวน์โหลดโมเดล");
+        toast.err(t("alignPanel.modelMissing"));
         return;
       }
     } catch {
@@ -181,7 +181,7 @@ export function AlignPanel() {
     setActiveRun("align");
     setRunning(true);
     setGenerating(true);
-    setProgress({ pct: 0, label: "กำลังเริ่มต้น…" });
+    setProgress({ pct: 0, label: t("alignPanel.starting") });
     try {
       await alignAndSaveSrt(mediaPath, transcript);
     } catch (e) {
@@ -240,7 +240,7 @@ export function AlignPanel() {
       processed++;
       setProgress({
         pct: Math.round(((processed - 1) / targets.length) * 100),
-        label: `กำลังทำทั้งโฟลเดอร์ ${processed}/${targets.length}: ${item.name}`,
+        label: t("alignPanel.batchProgress", { done: processed, total: targets.length, name: item.name }),
       });
 
       setBatchField({
@@ -250,7 +250,7 @@ export function AlignPanel() {
       });
 
       appendLog(
-        `กำลังทำทั้งโฟลเดอร์ (${mode === "mediaApi" ? "API" : "txt>srt"}) ${processed}/${targets.length}: ${item.name}`,
+        t("alignPanel.batchItemLog", { mode: mode === "mediaApi" ? "API" : "txt>srt", done: processed, total: targets.length, name: item.name }),
         "run",
       );
 
@@ -265,7 +265,7 @@ export function AlignPanel() {
             alignSettings.language || "th",
           );
           if (!out.segments || out.segments.length === 0) {
-            throw new Error("gemini-transcribe-1 ไม่พบเสียงพูดในไฟล์นี้");
+            throw new Error(t("alignPanel.noSpeech"));
           }
           const txtContent = out.segments
             .map((s) => s.text.trim())
@@ -286,7 +286,7 @@ export function AlignPanel() {
               onProgress: (p) => {
                 setProgress({
                   pct: p.pct,
-                  label: `กำลังจัดเวลาทั้งโฟลเดอร์ ${processed}/${targets.length}: ${item.name} (${p.pct}%)`,
+                  label: t("alignPanel.batchAlignProgress", { done: processed, total: targets.length, name: item.name, pct: p.pct }),
                 });
               },
             },
@@ -315,7 +315,7 @@ export function AlignPanel() {
         });
         setProgress({
           pct: Math.round((doneCount / targets.length) * 100),
-          label: `เสร็จสิ้น ${doneCount}/${targets.length}: ${item.name}`,
+          label: t("alignPanel.batchDoneItem", { done: doneCount, total: targets.length, name: item.name }),
         });
         appendLog(
           `[Batch ${doneCount}/${targets.length}] Saved ${item.srtPath} (${blocks.length} blocks)`,
@@ -327,7 +327,7 @@ export function AlignPanel() {
             if (batchAlignStopRef.current) break;
             setProgress({
               pct: Math.round((doneCount / targets.length) * 100),
-              label: `พักรอโควตา API ${rem} วินาที ก่อนเริ่มไฟล์ถัดไป (${doneCount}/${targets.length})…`,
+              label: t("alignPanel.quotaWait", { sec: rem, done: doneCount, total: targets.length }),
             });
             await new Promise((r) => setTimeout(r, 1000));
           }
@@ -411,7 +411,7 @@ export function AlignPanel() {
             alignSettings.language || "th",
           );
           if (!out.segments || out.segments.length === 0) {
-            throw new Error("gemini-transcribe-1 ไม่พบเสียงพูดในไฟล์นี้");
+            throw new Error(t("alignPanel.noSpeech"));
           }
           const txtContent = out.segments
             .map((s) => s.text.trim())
@@ -510,18 +510,71 @@ export function AlignPanel() {
     <section className="align-panel">
       <div className="align-sidebar-card">
         <div className="align-row-top">
-          <button
-            className="align-collapse-btn"
-            onClick={() => setShowTranscriptModal(true)}
-            type="button"
-            title="เปิดหน้าต่างแก้ไขบทพูด (Transcript)"
-          >
-            <FileText size={14} />
-            <strong>{t("align.panelTitle")}</strong>
-            <span className="muted" style={{ fontWeight: 400 }}>
-              ({t("align.linesCount", { count: linesCount })})
-            </span>
-          </button>
+          <div className="align-title-group">
+            <button
+              className="align-collapse-btn"
+              onClick={() => setShowTranscriptModal(true)}
+              type="button"
+              title={t("alignPanel.openTranscript")}
+            >
+              <FileText size={14} />
+              <strong>{t("align.panelTitle")}</strong>
+              <span className="muted" style={{ fontWeight: 400 }}>
+                ({t("align.linesCount", { count: linesCount })})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="align-status-icon-btn"
+              onClick={() => openSettingsAt("advanced")}
+              aria-label={
+                ctcReady === true
+                  ? t("alignPanel.ctcReady")
+                  : ctcReady === false
+                    ? t("alignPanel.ctcNotReady")
+                    : t("alignPanel.ctcChecking")
+              }
+              title={
+                ctcReady === true
+                  ? t("alignPanel.ctcReadyHint")
+                  : ctcReady === false
+                    ? t("alignPanel.ctcNotReadyHint")
+                    : t("alignPanel.ctcCheckingHint")
+              }
+            >
+              <span
+                className={
+                  ctcReady === true
+                    ? "status-dot ready"
+                    : ctcReady === false
+                      ? "status-dot warn"
+                      : "status-dot pending"
+                }
+              />
+            </button>
+
+            <button
+              type="button"
+              className="align-status-icon-btn"
+              onClick={() => openSettingsAt("advanced")}
+              aria-label={
+                geminiReady
+                  ? t("alignPanel.keyReady")
+                  : t("alignPanel.keyMissing")
+              }
+              title={
+                geminiReady
+                  ? t("alignPanel.keyReadyHint")
+                  : t("alignPanel.keyMissingHint")
+              }
+            >
+              <KeyRound size={13} />
+              <span
+                className={geminiReady ? "status-dot ready" : "status-dot warn"}
+              />
+            </button>
+          </div>
 
           <label className="align-notify-check">
             <input
@@ -542,16 +595,16 @@ export function AlignPanel() {
             className="align-vocab-btn"
             onClick={() => setShowVocabModal(true)}
             disabled={running}
-            title="จัดการคลังคำศัพท์เฉพาะทาง (สูงสุด 1,000 คำ)"
+            title={t("alignPanel.vocabManageHint")}
           >
-            <Plus size={14} /> เพิ่มศัพท์เฉพาะทาง ({vocabList.length})
+            <Plus size={14} /> {t("alignPanel.vocabBtn", { count: vocabList.length })}
           </button>
         </div>
 
         <div
           className="align-grid-2"
           role="group"
-          aria-label="โหมดผู้พูด"
+          aria-label={t("alignPanel.speakerModeLabel")}
         >
           <button
             type="button"
@@ -570,10 +623,10 @@ export function AlignPanel() {
                 },
               });
             }}
-            title="ถอดเสียงเฉพาะผู้บรรยายหลัก"
+            title={t("alignPanel.speakerMainHint")}
           >
             <User size={12} />
-            เฉพาะผู้บรรยายหลัก
+            {t("alignPanel.speakerMain")}
           </button>
           <button
             type="button"
@@ -592,58 +645,51 @@ export function AlignPanel() {
                 },
               });
             }}
-            title="เก็บทุกเสียงสนทนาในคลิป"
+            title={t("alignPanel.speakerAllHint")}
           >
             <Users size={12} />
-            เก็บทุกเสียงสนทนา
+            {t("alignPanel.speakerAll")}
           </button>
         </div>
 
-        <div className="align-grid-2">
+        <div
+          className="align-segmented-control"
+          role="group"
+          aria-label={t("alignPanel.endTimingLabel")}
+        >
           <button
             type="button"
-            className="status-dot-btn"
-            onClick={() => openSettingsAt("advanced")}
-            title={
-              ctcReady === true
-                ? "ระบบจัดเวลาซับอัตโนมัติ (CTC Forced Aligner) ทำงานปกติ พร้อมใช้งานทันที — คลิกเพื่อดูการตั้งค่า"
-                : ctcReady === false
-                  ? "ระบบจัดเวลาซับอัตโนมัติยังไม่ได้ติดตั้งหรือดาวน์โหลดโมเดล — คลิกที่นี่เพื่อเปิดหน้าตั้งค่าและกดดาวน์โหลดได้เลย"
-                  : "กำลังตรวจสอบความพร้อมของระบบจัดเวลาซับอัตโนมัติ…"
+            disabled={running}
+            className={
+              (alignSettings.extendToNext ?? true)
+                ? "align-seg-btn active"
+                : "align-seg-btn"
             }
+            onClick={() => {
+              const next = { ...alignSettings, extendToNext: true };
+              setAlignSettings(next);
+              void saveSettings({ ...settings, alignment: next });
+            }}
+            title={t("alignPanel.endNextHint")}
           >
-            <span
-              className={
-                ctcReady === true
-                  ? "status-dot ready"
-                  : ctcReady === false
-                    ? "status-dot warn"
-                    : "status-dot pending"
-              }
-            />
-            {ctcReady === true
-              ? "ระบบจัดเวลาซับ: พร้อม"
-              : ctcReady === false
-                ? "ระบบจัดเวลาซับ: ยังไม่พร้อม"
-                : "ระบบจัดเวลาซับ: กำลังเช็ก…"}
+            {t("alignPanel.endNext")}
           </button>
-
           <button
             type="button"
-            className="status-dot-btn"
-            onClick={() => openSettingsAt("advanced")}
-            title={
-              geminiReady
-                ? "รหัส Gemini API Key สำหรับถอดเสียงอัตโนมัติตั้งค่าเรียบร้อย พร้อมใช้งาน — คลิกเพื่อแก้ไขหรือทดสอบคีย์"
-                : "ยังไม่ได้ใส่รหัส Gemini API Key (ต้องใส่ก่อนกดถอดเสียงจากไฟล์สื่อ) — คลิกที่นี่เพื่อกรอกคีย์ได้เลย"
+            disabled={running}
+            className={
+              alignSettings.extendToNext === false
+                ? "align-seg-btn active"
+                : "align-seg-btn"
             }
+            onClick={() => {
+              const next = { ...alignSettings, extendToNext: false };
+              setAlignSettings(next);
+              void saveSettings({ ...settings, alignment: next });
+            }}
+            title={t("alignPanel.endSpeechHint")}
           >
-            <span
-              className={geminiReady ? "status-dot ready" : "status-dot warn"}
-            />
-            {geminiReady
-              ? "คีย์ AI ถอดเสียง: พร้อม"
-              : "คีย์ AI ถอดเสียง: ยังไม่ใส่คีย์"}
+            {t("alignPanel.endSpeech")}
           </button>
         </div>
 
@@ -670,7 +716,7 @@ export function AlignPanel() {
                 activeRun !== "align" &&
                 linesCount === 0)
             }
-            title="นำบทพูด .txt ที่มีอยู่มาซิงค์เวลาเป็น .srt"
+            title={t("alignPanel.alignBtnHint")}
           >
             {activeRun === "align" || (activeRun === "batchAlign" && batchAlignMode === "txt2srt") ? (
               <Square size={13} />
@@ -711,7 +757,7 @@ export function AlignPanel() {
               (batchAlignRunning && !(activeRun === "batchAlign" && batchAlignMode === "mediaApi")) ||
               (!mediaPath && batchApiCount === 0 && activeRun !== "api")
             }
-            title="ถอดเสียงและสร้าง .txt + .srt ด้วย Gemini Transcribe 1 API"
+            title={t("alignPanel.apiBtnHint")}
           >
             {activeRun === "api" || (activeRun === "batchAlign" && batchAlignMode === "mediaApi") ? (
               <Square size={13} />
@@ -808,7 +854,7 @@ export function AlignPanel() {
                 type="button"
                 className="icon-only"
                 onClick={() => setShowTranscriptModal(false)}
-                aria-label="ปิด"
+                aria-label={t("alignPanel.close")}
               >
                 <X size={14} />
               </button>
@@ -821,11 +867,11 @@ export function AlignPanel() {
                 onClick={() => {
                   const formatted = formatTranscriptLines(transcript, 42);
                   setTranscript(formatted);
-                  toast.ok(`จัดบรรทัดอัตโนมัติแล้ว (${formatted ? formatted.split("\n").length : 0} บรรทัด)`);
+                  toast.ok(t("alignPanel.autoWrapDone", { lines: formatted ? formatted.split("\n").length : 0 }));
                 }}
-                title="จัดแบ่งบรรทัดบทพูดยาวๆ ตามวรรค/ประโยค (ไม่เกิน 42 ตัวอักษร) และลบช่องว่างซ้ำ"
+                title={t("alignPanel.autoWrapHint")}
               >
-                <WrapText size={13} /> จัดบรรทัดอัตโนมัติ
+                <WrapText size={13} /> {t("alignPanel.autoWrap")}
               </button>
               <button
                 type="button"
@@ -833,11 +879,11 @@ export function AlignPanel() {
                 onClick={() => {
                   setTranscript("");
                   setAlignTxtPath(null);
-                  toast.info("ล้างข้อความบทพูดแล้ว");
+                  toast.info(t("alignPanel.cleared"));
                 }}
-                title="ล้างข้อความบทพูดทั้งหมด"
+                title={t("alignPanel.clearHint")}
               >
-                <Trash2 size={13} /> ล้างข้อความ
+                <Trash2 size={13} /> {t("alignPanel.clear")}
               </button>
             </div>
 
@@ -846,7 +892,7 @@ export function AlignPanel() {
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
               disabled={running}
-              placeholder="วางหรือเปิดไฟล์บทพูด (.txt) ที่นี่ก่อนกด txt>srt…"
+              placeholder={t("alignPanel.placeholder")}
               style={{
                 width: "100%",
                 minHeight: 220,
@@ -864,7 +910,7 @@ export function AlignPanel() {
                 className="primary"
                 onClick={() => setShowTranscriptModal(false)}
               >
-                ปิด
+                {t("alignPanel.close")}
               </button>
             </div>
           </div>
@@ -913,7 +959,7 @@ export function AlignPanel() {
                 className="primary"
                 onClick={() => setSavedSrtModalPath(null)}
               >
-                ปิด
+                {t("alignPanel.close")}
               </button>
             </div>
           </div>
@@ -928,13 +974,13 @@ export function AlignPanel() {
             style={{ maxWidth: 520 }}
           >
             <h2>
-              <Plus size={16} /> คลังคำศัพท์เฉพาะทาง ({vocabList.length} / 1,000 คำ)
+              <Plus size={16} /> {t("alignPanel.vocabModalTitle", { count: vocabList.length })}
               <span className="spacer" />
               <button
                 type="button"
                 className="icon-only"
                 onClick={() => setShowVocabModal(false)}
-                aria-label="ปิด"
+                aria-label={t("alignPanel.close")}
               >
                 <X size={14} />
               </button>
@@ -952,7 +998,7 @@ export function AlignPanel() {
                     addVocabWords();
                   }
                 }}
-                placeholder="พิมพ์คำศัพท์ใหม่ (เพิ่มหลายคำคั่นด้วย , ได้)"
+                placeholder={t("alignPanel.vocabPlaceholder")}
               />
               <button
                 type="button"
@@ -960,7 +1006,7 @@ export function AlignPanel() {
                 onClick={addVocabWords}
                 disabled={!newVocabInput.trim()}
               >
-                <Plus size={14} /> เพิ่มคำ
+                <Plus size={14} /> {t("alignPanel.vocabAdd")}
               </button>
             </div>
 
@@ -977,7 +1023,7 @@ export function AlignPanel() {
             >
               {vocabList.length === 0 ? (
                 <p className="muted" style={{ textAlign: "center", padding: "20px 0", fontSize: 13 }}>
-                  ยังไม่มีคำศัพท์ในคลัง — พิมพ์คำด้านบนเพื่อเพิ่มได้เลยครับ
+                  {t("alignPanel.vocabEmpty")}
                 </p>
               ) : (
                 vocabList.map((word, idx) => (
@@ -1008,7 +1054,7 @@ export function AlignPanel() {
                     <button
                       type="button"
                       className="icon-only"
-                      title="ลบคำนี้"
+                      title={t("alignPanel.vocabDeleteHint")}
                       onClick={() => {
                         const next = vocabList.filter((_, i) => i !== idx);
                         saveVocabList(next);
@@ -1028,7 +1074,7 @@ export function AlignPanel() {
                 className="primary"
                 onClick={() => setShowVocabModal(false)}
               >
-                ปิด
+                {t("alignPanel.close")}
               </button>
             </div>
           </div>

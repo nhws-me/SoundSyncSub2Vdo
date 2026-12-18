@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   alignTranscriptToSegments,
   alignTranscriptToWords,
+  applyAlignEndTiming,
   checkSyncQuality,
   extendBlocksToNextStart,
   formatTranscriptLines,
@@ -164,6 +165,31 @@ describe("setBlockGapBeforeNext & checkSyncQuality", () => {
     const out = setBlockGapBeforeNext(blocks, 0.4, 0.25);
     expect(out[0].end).toBe(3.45);
     expect(out[1].end).toBe(7.4);
+  });
+
+  it("applyAlignEndTiming extends to next.start - 0.4 without overlap when extendToNext is true", () => {
+    const blocks = [
+      { id: "1", start: 0.5, end: 1.8, text: "ท่อนแรก" },
+      { id: "2", start: 4.0, end: 5.2, text: "ท่อนสอง" },
+      { id: "3", start: 5.4, end: 6.5, text: "ท่อนสาม" },
+    ];
+    const out = applyAlignEndTiming(blocks, true, 0.4);
+    expect(out[0].end).toBe(3.6);
+    expect(out[0].end).toBeLessThanOrEqual(out[1].start);
+    // Gap between block 2 (5.2) and block 3 (5.4) is already < 0.4s, so keep 5.2
+    expect(out[1].end).toBe(5.2);
+    expect(out[1].end).toBeLessThanOrEqual(out[2].start);
+    // Last block is unchanged
+    expect(out[2].end).toBe(6.5);
+  });
+
+  it("applyAlignEndTiming keeps exact speech-aligned end times when extendToNext is false", () => {
+    const blocks = [
+      { id: "1", start: 0.5, end: 1.8, text: "ท่อนแรก" },
+      { id: "2", start: 4.0, end: 5.2, text: "ท่อนสอง" },
+    ];
+    const out = applyAlignEndTiming(blocks, false, 0.4);
+    expect(out).toEqual(blocks);
   });
 
   it("flags anomalous speaking rates in checkSyncQuality", () => {

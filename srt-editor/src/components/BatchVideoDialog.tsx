@@ -126,7 +126,7 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
           onPointerUp={onHeaderPointerUp}
           onPointerCancel={onHeaderPointerUp}
           style={{ cursor: "move", userSelect: "none", touchAction: "none" }}
-          title="ลากเพื่อย้ายตำแหน่งหน้าต่าง"
+          title={t("batchVideo.dragTitle")}
         >
           <h2>
             <FolderOpen size={16} /> <span id="batch-video-dialog-title">{t("batchVideo.title")}</span>
@@ -266,7 +266,7 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
                     <input
                       type="text"
                       value={it.customTitle ?? ""}
-                      placeholder={`ชื่อตอน: ${formatEpisodeTitle(fileStem(it.path), titleMode, titleDelimiter)}`}
+                      placeholder={t("batchVideo.titlePlaceholder", { title: formatEpisodeTitle(fileStem(it.path), titleMode, titleDelimiter) })}
                       onChange={(e) =>
                         setItems((prev) =>
                           prev.map((x) =>

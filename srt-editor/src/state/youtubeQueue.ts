@@ -12,6 +12,7 @@ import {
   upsertUploadHistory,
 } from "../lib/youtube/history";
 import { useAppStore } from "./store";
+import { translate } from "../lib/i18n";
 import { toast } from "./toasts";
 
 export interface YouTubeQueueItem {
@@ -107,7 +108,7 @@ async function processQueue() {
       useYouTubeQueueStore.setState((s) => ({
         activeId: next.id,
         startedAt: Date.now(),
-        progress: { pct: 0, label: "กำลังเชื่อมต่อ YouTube API…" },
+        progress: { pct: 0, label: translate(useAppStore.getState().settings.uiLanguage, "ytFloat.connecting") },
         items: s.items.map((it) =>
           it.id === next.id ? { ...it, status: "uploading" } : it,
         ),
@@ -148,18 +149,19 @@ async function processQueue() {
             it.id === next.id ? { ...it, status: "done", url: res.url } : it,
           ),
         }));
-        appState.appendLog(`อัปโหลด YouTube สำเร็จ: ${res.url}`, "ok");
+        const lang = appState.settings.uiLanguage;
+        appState.appendLog(translate(lang, "ytFloat.uploadOkLog", { url: res.url }), "ok");
         if (res.thumbnailApplied) {
-          appState.appendLog("ตั้งภาพปก YouTube อัตโนมัติจากฉากแรกเรียบร้อย", "ok");
+          appState.appendLog(translate(lang, "ytFloat.thumbOkLog"), "ok");
         } else if (res.thumbnailWarning) {
           appState.appendLog(`[YouTube Thumbnail] ${res.thumbnailWarning}`, "info");
         }
         if (res.playlistAdded) {
-          appState.appendLog("เพิ่มวิดีโอเข้า Playlist YouTube เรียบร้อย", "ok");
+          appState.appendLog(translate(lang, "ytFloat.playlistOkLog"), "ok");
         } else if (res.playlistWarning) {
           appState.appendLog(`[YouTube Playlist] ${res.playlistWarning}`, "info");
         }
-        toast.ok(`อัปโหลด YouTube สำเร็จ: ${next.title}`);
+        toast.ok(translate(lang, "ytFloat.uploadOkToast", { title: next.title }));
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         const isCancelled = useYouTubeQueueStore.getState().cancelRequested;
@@ -174,10 +176,11 @@ async function processQueue() {
               : it,
           ),
         }));
+        const lang = appState.settings.uiLanguage;
         appState.appendLog(
           isCancelled
-            ? `ยกเลิกการอัปโหลด YouTube: ${next.title}`
-            : `อัปโหลด YouTube ไม่สำเร็จ (${next.title}): ${msg}`,
+            ? translate(lang, "ytFloat.cancelledLog", { title: next.title })
+            : translate(lang, "ytFloat.failedLog", { title: next.title, msg }),
           isCancelled ? "info" : "err",
         );
         if (!isCancelled) {

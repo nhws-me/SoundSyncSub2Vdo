@@ -1,5 +1,38 @@
+@font-face {
+  font-family: "IBM Plex Sans Thai";
+  src: url("/fonts/IBMPlexSansThai-Medium.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Thai";
+  src: url("/fonts/IBMPlexSansThai-SemiBold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Sarabun";
+  src: url("/fonts/Sarabun-Medium.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Sarabun";
+  src: url("/fonts/Sarabun-SemiBold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  font-family: -apple-system, "SF Pro Text", Inter, Helvetica, Arial, sans-serif;
+  font-family: var(--ui-font, "Leelawadee UI", "Segoe UI", "Tahoma", sans-serif);
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   font-size: 14px;
   color-scheme: dark;
   /* Warm charcoal base with a burnt-orange / brown accent. */
@@ -354,14 +387,14 @@
   color-scheme: light;
   --bg: #fbf7ef;
   --bg-panel: #fffdf9;
-  --bg-raised: #ffffff;
-  --border: #eadfd2;
+  --bg-raised: #fffdf9;
+  --border: #e5d7c6;
   --text: #463628;
-  --muted: #847263;
-  --accent: #7f9cc4;
-  --accent-strong: #5f7ea8;
-  --accent-soft: rgba(127, 156, 196, 0.16);
-  --on-accent: #ffffff;
+  --muted: #7a6756;
+  --accent: #ecc4bc;
+  --accent-strong: #c98a7e;
+  --accent-soft: rgba(236, 196, 188, 0.28);
+  --on-accent: #463628;
   --ok: #4e7d45;
   --err: #b84b40;
   --warn-bg: #fef3c7;
@@ -372,8 +405,172 @@
   --neu-inset: inset 2px 2px 5px rgba(145, 125, 100, 0.12), inset -2px -2px 4px rgba(255, 255, 255, 0.85);
   --shadow: 0 10px 26px rgba(90, 70, 50, 0.12);
   --wave: #d7c3b2;
-  --wave-progress: #7f9cc4;
+  --wave-progress: #c98a7e;
   --wave-cursor: #463628;
+}
+
+/* Cozy Planner: idle/secondary buttons & controls */
+:root[data-theme="cozy-planner"] button,
+:root[data-theme="cozy-planner"] .qc-pill,
+:root[data-theme="cozy-planner"] .sermon-pill,
+:root[data-theme="cozy-planner"] .folder-tab {
+  background: #f5ece0;
+  border-color: #e3d3bf;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .qc-pill:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-pill:hover,
+:root[data-theme="cozy-planner"] .folder-tab:hover {
+  background: #efe3d3;
+  border-color: #c98a7e;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] button.active-toggle,
+:root[data-theme="cozy-planner"] .sermon-pill.checked,
+:root[data-theme="cozy-planner"] .qc-pill.active,
+:root[data-theme="cozy-planner"] .qc-pill.warn.active {
+  background: #ecc4bc;
+  border-color: #c98a7e;
+  color: #463628;
+  font-weight: 600;
+}
+
+/* Cozy Planner: 5-color pastel cycling for sibling buttons in a row */
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 1) {
+  background: #c3d3ea;
+  border-color: #a8bddc;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 2) {
+  background: #c4dcdb;
+  border-color: #a6c5c4;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 3) {
+  background: #f3cdc5;
+  border-color: #dfb0a6;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 4) {
+  background: #ddd4ec;
+  border-color: #bfb1d6;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 5) {
+  background: #f3e4b8;
+  border-color: #dac588;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:hover:not(:disabled) {
+  filter: brightness(0.96);
+  border-color: #8f7b68;
+}
+
+/* Cozy Planner: workspace tabs in warm cookie-brown */
+:root[data-theme="cozy-planner"] .folder-tabs .folder-tab {
+  background: #e8d4bc;
+  border-color: #d2b695;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .folder-tabs .folder-tab:hover {
+  background: #dfc6a8;
+  border-color: #b89872;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .folder-tabs .folder-tab[aria-selected="true"] {
+  background: #dfc6a8;
+  border-color: #463628;
+  color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+/* Cozy Planner: Transcript & Alignment segmented control */
+:root[data-theme="cozy-planner"] .align-segmented-control > button {
+  background: #f5ece0;
+  border-color: #e3d3bf;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .align-segmented-control > button:hover:not(:disabled) {
+  background: #efe3d3;
+  border-color: #c98a7e;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .align-segmented-control > button.active {
+  background: #c3d3ea;
+  border-color: #463628;
+  color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill.active {
+  border-color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+/* Cozy Planner: Sound | Sub timecode readability */
+:root[data-theme="cozy-planner"] .sermon-table .time-field {
+  color: #463628;
+}
+
+/* Cozy Planner: Primary CTA */
+:root[data-theme="cozy-planner"] button.primary,
+:root[data-theme="cozy-planner"] .sermon-export-btn.primary {
+  background: #ecc4bc;
+  border-color: #d6a298;
+  color: #463628;
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] button.primary:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-export-btn.primary:hover:not(:disabled) {
+  background: #e5b3a9;
+  border-color: #c48b80;
+  color: #463628;
 }
 
 /* Soft Tactile Sakura Blossom (ชมพูซากุระ) */
@@ -529,7 +726,8 @@ button.danger:hover:not(:disabled) {
 }
 
 input,
-textarea {
+textarea,
+select {
   font: inherit;
   color: var(--text);
   background: var(--bg);
@@ -755,6 +953,22 @@ textarea:focus {
 .transport .transport-play {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+.transport button.loop-on {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.transport button.follow-playhead-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  font-size: 12px;
+  min-height: 28px;
+  white-space: nowrap;
 }
 
 .transport-seek {
@@ -2811,12 +3025,11 @@ button.needs-input {
   margin: 8px 14px 0;
   padding: 8px 14px;
   border-radius: 10px;
-  border: 1px solid var(--warn-border, rgba(245, 158, 11, 0.55));
-  background: var(--warn-bg, rgba(245, 158, 11, 0.12));
-  color: var(--warn-text, #fcd34d);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-raised));
+  color: var(--text);
   font-weight: 600;
   font-size: 12.5px;
-  font-weight: 600;
 }
 
 .video-output-step {
@@ -3306,6 +3519,28 @@ button.needs-input {
   white-space: nowrap;
 }
 
+.sermon-export-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sermon-export-row .sermon-export-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.sermon-export-srt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
 .sermon-export-btn {
   padding: 6px 13px;
   min-height: 32px;
@@ -3640,36 +3875,126 @@ textarea {
 
 .sound-sub-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(305px, 35%, 440px);
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 12px var(--sermon-right-width, clamp(305px, 35%, 440px));
+  gap: 6px;
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
 
+.sound-sub-grid.right-collapsed {
+  grid-template-columns: minmax(0, 1fr) 12px;
+}
+
+.sermon-resizer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  cursor: col-resize;
+  border-radius: 6px;
+  background: transparent;
+  transition: background-color 0.15s ease;
+  touch-action: none;
+  user-select: none;
+}
+
+.sermon-resizer.is-collapsed {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--border) 35%, transparent);
+}
+
+.sermon-resizer-grip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  box-shadow: var(--neu-btn, none);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.sermon-resizer-grip::before,
+.sermon-resizer-grip::after {
+  content: "";
+  width: 1.5px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--muted);
+  opacity: 0.75;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.sermon-resizer-grip::before {
+  margin-right: 2px;
+}
+
+.sermon-resizer:hover,
+.sermon-resizer:active {
+  background: var(--accent-soft);
+}
+
+.sermon-resizer:hover .sermon-resizer-grip,
+.sermon-resizer:active .sermon-resizer-grip {
+  border-color: var(--accent);
+  background: var(--bg-panel);
+  transform: scaleY(1.06);
+}
+
+.sermon-resizer:hover .sermon-resizer-grip::before,
+.sermon-resizer:hover .sermon-resizer-grip::after,
+.sermon-resizer:active .sermon-resizer-grip::before,
+.sermon-resizer:active .sermon-resizer-grip::after {
+  background: var(--accent);
+  opacity: 1;
+}
+
 @container (max-width: 760px) {
-  .sound-sub-grid {
+  .sound-sub-grid,
+  .sound-sub-grid.right-collapsed {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(260px, 1fr) auto;
     overflow-y: auto;
   }
 
+  .sermon-resizer {
+    display: none;
+  }
+
   .sound-sub-grid .sermon-right {
     overflow-y: visible;
     padding-right: 0;
+  }
+
+  .sound-sub-grid.right-collapsed .sermon-right {
+    display: flex !important;
   }
 }
 
 @media (max-width: 960px) {
-  .sound-sub-grid {
+  .sound-sub-grid,
+  .sound-sub-grid.right-collapsed {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(260px, 1fr) auto;
     overflow-y: auto;
   }
 
+  .sermon-resizer {
+    display: none;
+  }
+
   .sound-sub-grid .sermon-right {
     overflow-y: visible;
     padding-right: 0;
+  }
+
+  .sound-sub-grid.right-collapsed .sermon-right {
+    display: flex !important;
   }
 }
 
@@ -3697,6 +4022,70 @@ textarea {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.align-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.align-status-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.align-status-icon-btn:hover {
+  border-color: var(--accent);
+}
+
+.align-segmented-control {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-sunken, var(--bg-raised));
+}
+
+.align-seg-btn {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 32px;
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.align-seg-btn + .align-seg-btn {
+  border-left: 1px solid var(--border);
+}
+
+.align-seg-btn:hover:not(:disabled):not(.active) {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.05));
+  color: var(--text);
+}
+
+.align-seg-btn.active {
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+  font-weight: 600;
 }
 
 .align-row-top .align-collapse-btn {

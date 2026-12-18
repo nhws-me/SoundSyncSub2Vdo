@@ -241,7 +241,9 @@ print(json.dumps({
     "channelId": channel_id,
 }, ensure_ascii=True), flush=True)
 "#;
-        let out = Command::new(&py)
+        let mut cmd = Command::new(&py);
+        crate::no_window(&mut cmd);
+        let out = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .args(["-c", script, &token_str, &cid, &csec])
@@ -329,7 +331,9 @@ for it in data.get("items") or []:
 
 print(json.dumps(items, ensure_ascii=True), flush=True)
 "#;
-        let out = Command::new(&py)
+        let mut cmd = Command::new(&py);
+        crate::no_window(&mut cmd);
+        let out = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .args(["-c", script, &token_str])
@@ -615,7 +619,9 @@ print(json.dumps({
     "playlistWarning": playlist_warning,
 }, ensure_ascii=True), flush=True)
 "#;
-        let mut child = Command::new(&py)
+        let mut cmd = Command::new(&py);
+        crate::no_window(&mut cmd);
+        let mut child = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .args([

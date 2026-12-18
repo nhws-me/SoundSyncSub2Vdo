@@ -24,43 +24,48 @@ export type UiFontId = "tahoma" | "leelawadee" | "ibm-plex" | "noto-sans" | "ser
 export interface ThemePreset {
   id: ThemeMode;
   label: string;
+  labelEn: string;
   group: "light" | "dark";
   /** [background, tab/accent, status/warn] */
   swatches: [string, string, string];
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "clean-sky", label: "Clean Sky (ขาวฟ้าสะอาดตา)", group: "light", swatches: ["#f6f8fb", "#2563eb", "#f59e0b"] },
-  { id: "tactile-teal", label: "Tactile Teal (ครีมเขียวเข้ม)", group: "light", swatches: ["#fdfbf7", "#006d77", "#e29578"] },
-  { id: "cozy-planner", label: "Cozy Planner (ครีมน้ำตาลพาสเทล)", group: "light", swatches: ["#faf7f2", "#8b5e3c", "#d97706"] },
-  { id: "sakura", label: "Sakura Blossom (ชมพูซากุระ)", group: "light", swatches: ["#fdf6f8", "#d64d7a", "#e67e22"] },
-  { id: "indigo", label: "Indigo (ขาวม่วง)", group: "light", swatches: ["#f6f6fb", "#5b4fe9", "#f59e0b"] },
-  { id: "calm", label: "Calm (เขียวสบายตา)", group: "light", swatches: ["#f3f7f6", "#3d796b", "#f59e0b"] },
-  { id: "studio-dark", label: "Studio Dark (มืดเขียวมิ้นต์)", group: "dark", swatches: ["#12161f", "#22c5a5", "#f59e0b"] },
-  { id: "eva-01", label: "EVA-01 (ม่วง-เขียว-ส้ม)", group: "dark", swatches: ["#1b1429", "#5cd669", "#e86f2c"] },
-  { id: "crimson-obsidian", label: "Crimson Obsidian (ดำด้าน-แดงเงา)", group: "dark", swatches: ["#121215", "#e03131", "#f59f00"] },
+  { id: "clean-sky", label: "Clean Sky (ขาวฟ้าสะอาดตา)", labelEn: "Clean Sky", group: "light", swatches: ["#f6f8fb", "#2563eb", "#f59e0b"] },
+  { id: "tactile-teal", label: "Tactile Teal (ครีมเขียวเข้ม)", labelEn: "Tactile Teal", group: "light", swatches: ["#fdfbf7", "#006d77", "#e29578"] },
+  { id: "cozy-planner", label: "Cozy Planner (ครีมน้ำตาลพาสเทล)", labelEn: "Cozy Planner", group: "light", swatches: ["#faf7f2", "#8b5e3c", "#d97706"] },
+  { id: "sakura", label: "Sakura Blossom (ชมพูซากุระ)", labelEn: "Sakura Blossom", group: "light", swatches: ["#fdf6f8", "#d64d7a", "#e67e22"] },
+  { id: "indigo", label: "Indigo (ขาวม่วง)", labelEn: "Indigo", group: "light", swatches: ["#f6f6fb", "#5b4fe9", "#f59e0b"] },
+  { id: "calm", label: "Calm (เขียวสบายตา)", labelEn: "Calm", group: "light", swatches: ["#f3f7f6", "#3d796b", "#f59e0b"] },
+  { id: "studio-dark", label: "Studio Dark (มืดเขียวมิ้นต์)", labelEn: "Studio Dark", group: "dark", swatches: ["#12161f", "#22c5a5", "#f59e0b"] },
+  { id: "eva-01", label: "EVA-01 (ม่วง-เขียว-ส้ม)", labelEn: "EVA-01", group: "dark", swatches: ["#1b1429", "#5cd669", "#e86f2c"] },
+  { id: "crimson-obsidian", label: "Crimson Obsidian (ดำด้าน-แดงเงา)", labelEn: "Crimson Obsidian", group: "dark", swatches: ["#121215", "#e03131", "#f59f00"] },
 ];
 
-export const UI_FONT_PRESETS: Array<{ id: UiFontId; label: string; css: string }> = [
-  { id: "tahoma", label: "Tahoma (มาตรฐาน)", css: '"Tahoma", "Segoe UI", sans-serif' },
+export const UI_FONT_PRESETS: Array<{ id: UiFontId; label: string; labelEn: string; css: string }> = [
+  { id: "tahoma", label: "Tahoma (มาตรฐาน)", labelEn: "Tahoma (Standard)", css: '"Tahoma", "Segoe UI", sans-serif' },
   {
     id: "leelawadee",
     label: "Leelawadee UI (ไทยคมชัด)",
+    labelEn: "Leelawadee UI",
     css: '"Leelawadee UI", "Segoe UI", "Tahoma", sans-serif',
   },
   {
     id: "ibm-plex",
     label: "IBM Plex Sans Thai",
+    labelEn: "IBM Plex Sans Thai",
     css: '"IBM Plex Sans Thai", "Leelawadee UI", "Tahoma", sans-serif',
   },
   {
     id: "noto-sans",
     label: "Noto Sans Thai",
+    labelEn: "Noto Sans Thai",
     css: '"Noto Sans Thai", "Leelawadee UI", "Tahoma", sans-serif',
   },
   {
     id: "serif-sarabun",
     label: "Sarabun / Cordia",
+    labelEn: "Sarabun / Cordia",
     css: '"Sarabun", "TH Sarabun New", "Cordia New", "Leelawadee UI", sans-serif',
   },
 ];

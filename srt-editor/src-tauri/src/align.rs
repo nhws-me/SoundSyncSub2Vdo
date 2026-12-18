@@ -80,7 +80,9 @@ fn extract_wav_16k(media_path: &str) -> Result<(TempDirGuard, PathBuf, f64), Str
     let guard = TempDirGuard(dir.clone());
     let wav_path = dir.join("audio.wav");
 
-    let out = Command::new(audio::resolve_bin("ffmpeg"))
+    let mut cmd = Command::new(audio::resolve_bin("ffmpeg"));
+    crate::no_window(&mut cmd);
+    let out = cmd
         .args([
             "-y",
             "-i",
@@ -166,7 +168,7 @@ print(json.dumps({
     "modelSizeMb": int(size_bytes // (1024 * 1024)),
 }))
 "#;
-        let out = Command::new(&py).args(["-c", script]).output();
+        let out = crate::no_window(Command::new(&py).args(["-c", script])).output();
         match out {
             Ok(o) if o.status.success() => {
                 let stdout = String::from_utf8_lossy(&o.stdout);
@@ -226,7 +228,9 @@ snapshot_download(repo_id="MahmoudAshraf/mms-300m-1130-forced-aligner", local_di
 sys.stderr.write("ดาวน์โหลดโมเดลเสร็จสมบูรณ์\n")
 sys.stderr.flush()
 "#;
-        let out = Command::new(&py_dl)
+        let mut cmd = Command::new(&py_dl);
+        crate::no_window(&mut cmd);
+        let out = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .args(["-c", script])
@@ -293,7 +297,7 @@ try:
 except Exception as e:
     print(json.dumps({"ok": False, "detail": str(e), "cuda": False}))
 "#;
-        let out = Command::new(&py).args(["-c", script]).output();
+        let out = crate::no_window(Command::new(&py).args(["-c", script])).output();
         match out {
             Ok(o) if o.status.success() => {
                 let stdout = String::from_utf8_lossy(&o.stdout);
@@ -436,7 +440,9 @@ print(json.dumps({
 
         let batch_str = batch_size.max(1).to_string();
         let prompt_arg = initial_prompt.unwrap_or_default();
-        let mut child = Command::new(&py)
+        let mut cmd = Command::new(&py);
+        crate::no_window(&mut cmd);
+        let mut child = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .args([
@@ -803,7 +809,9 @@ print(json.dumps({
 os._exit(0)
 "#;
 
-        let mut child = Command::new(&py)
+        let mut cmd = Command::new(&py);
+        crate::no_window(&mut cmd);
+        let mut child = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .args(["-c", script, &wav_str, &lines_str, device.trim(), language.trim()])
@@ -932,18 +940,20 @@ fn parse_silence_ranges(stderr: &str) -> Vec<(f64, f64)> {
 
 fn detect_audio_silences(media_path: &str) -> Vec<(f64, f64)> {
     let ffmpeg = audio::resolve_bin("ffmpeg");
-    let noise_db = Command::new(&ffmpeg)
-        .args(["-i", media_path, "-af", "volumedetect", "-f", "null", "-"])
-        .output()
+    let noise_db = crate::no_window(
+        Command::new(&ffmpeg).args(["-i", media_path, "-af", "volumedetect", "-f", "null", "-"]),
+    )
+    .output()
         .ok()
         .and_then(|out| parse_mean_volume_db(&String::from_utf8_lossy(&out.stderr)))
         .map(|mean| (mean - 5.5).clamp(-40.0, -24.0))
         .unwrap_or(-32.0);
 
     let filter = format!("silencedetect=noise={noise_db:.1}dB:d=0.12");
-    let Ok(out) = Command::new(&ffmpeg)
-        .args(["-i", media_path, "-af", &filter, "-f", "null", "-"])
-        .output()
+    let Ok(out) = crate::no_window(
+        Command::new(&ffmpeg).args(["-i", media_path, "-af", &filter, "-f", "null", "-"]),
+    )
+    .output()
     else {
         return Vec::new();
     };
@@ -1008,7 +1018,9 @@ pub async fn gemini_transcribe_1(
             .map_err(|e| format!("cannot create temp dir: {e}"))?;
         let _guard = TempDirGuard(tmp_dir.clone());
         let compact_mp3 = tmp_dir.join("upload.mp3");
-        let ff_out = Command::new(audio::resolve_bin("ffmpeg"))
+        let mut cmd = Command::new(audio::resolve_bin("ffmpeg"));
+        crate::no_window(&mut cmd);
+        let ff_out = cmd
             .args([
                 "-y",
                 "-i",
@@ -1050,7 +1062,9 @@ pub async fn gemini_transcribe_1(
                 let chunk_path = tmp_dir.join(format!("chunk_{idx:03}.mp3"));
                 let st_s = format!("{st:.3}");
                 let en_s = format!("{en:.3}");
-                let out = Command::new(&ffmpeg_bin)
+                let mut cmd = Command::new(&ffmpeg_bin);
+                crate::no_window(&mut cmd);
+                let out = cmd
                     .args([
                         "-y",
                         "-ss",
@@ -1081,7 +1095,9 @@ pub async fn gemini_transcribe_1(
             .map_err(|e| format!("failed to serialize chunks: {e}"))?;
 
         let ctc_wav = tmp_dir.join("ctc_16k.wav");
-        let wav_out = Command::new(audio::resolve_bin("ffmpeg"))
+        let mut cmd = Command::new(audio::resolve_bin("ffmpeg"));
+        crate::no_window(&mut cmd);
+        let wav_out = cmd
             .args(["-y", "-i", &upload_path, "-ar", "16000", "-ac", "1", "-f", "wav"])
             .arg(&ctc_wav)
             .output();
@@ -1389,7 +1405,9 @@ finally:
 os._exit(0)
 "#;
 
-        let mut child = Command::new(&py)
+        let mut cmd = Command::new(&py);
+        crate::no_window(&mut cmd);
+        let mut child = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .args([

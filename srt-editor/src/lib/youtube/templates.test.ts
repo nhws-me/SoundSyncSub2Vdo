@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildYouTubeTemplate, detectOrientationFromPath } from "./templates";
+import {
+  buildTranscriptDescription,
+  buildYouTubeTemplate,
+  detectOrientationFromPath,
+  truncateYouTubeDescription,
+  YOUTUBE_MAX_DESCRIPTION_CHARS,
+} from "./templates";
 
 describe("YouTube metadata templates", () => {
   it("detects orientation from filename", () => {
@@ -41,5 +47,32 @@ describe("YouTube metadata templates", () => {
     expect(res.orientation).toBe("16:9");
     expect(res.description).toBe("คำอธิบายหลัก");
     expect(res.tags).toBe("ธรรมะ");
+  });
+
+  it("truncates YouTube descriptions to at most 5,000 characters", () => {
+    const exact = "ก".repeat(YOUTUBE_MAX_DESCRIPTION_CHARS);
+    expect(truncateYouTubeDescription(exact)).toBe(exact);
+    expect(truncateYouTubeDescription(exact).length).toBe(5000);
+
+    const over = `${"คำอธิบาย ".repeat(700)}จบ`;
+    const truncated = truncateYouTubeDescription(over);
+    expect(truncated.length).toBeLessThanOrEqual(YOUTUBE_MAX_DESCRIPTION_CHARS);
+    expect(truncated.endsWith("…")).toBe(true);
+  });
+
+  it("builds description from .txt transcript first, falling back to subtitle blocks, within 5,000 chars", () => {
+    const fromTxt = buildTranscriptDescription(
+      "บรรทัดที่ 1\r\nบรรทัดที่ 2",
+      ["ซับ 1", "ซับ 2"],
+    );
+    expect(fromTxt).toBe("บรรทัดที่ 1\nบรรทัดที่ 2");
+
+    const fromBlocks = buildTranscriptDescription("", ["  ซับ 1  ", "", "ซับ 2"]);
+    expect(fromBlocks).toBe("ซับ 1\nซับ 2");
+
+    const longTranscript = Array.from({ length: 400 }, (_, i) => `ประโยคที่ ${i + 1} เนื้อหาธรรมะ`).join("\n");
+    const capped = buildTranscriptDescription(longTranscript, [], "บทนำ");
+    expect(capped.length).toBeLessThanOrEqual(YOUTUBE_MAX_DESCRIPTION_CHARS);
+    expect(capped.startsWith("บทนำ\n\n")).toBe(true);
   });
 });

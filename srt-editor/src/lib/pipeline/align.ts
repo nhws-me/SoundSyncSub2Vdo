@@ -2,8 +2,8 @@ import { listen } from "@tauri-apps/api/event";
 import {
   alignTranscriptToSegments,
   alignTranscriptToWords,
+  applyAlignEndTiming,
   parseTranscriptLines,
-  setBlockGapBeforeNext,
 } from "../align/align";
 import {
   alignCtcLocal,
@@ -80,8 +80,11 @@ export async function runForcedAlignment(
       const out = await alignCtcLocal(mediaPath, lines, settings);
       cb.onProgress?.({ pct: 99, label: "กำลังสร้างบล็อกซับไตเติล…" });
       const rawBlocks = segmentsToBlocks(out.segments);
-      // Extend across natural pauses up to 0.3s before the next sentence.
-      const blocks = setBlockGapBeforeNext(rawBlocks, 0.4, 0.25);
+      const blocks = applyAlignEndTiming(
+        rawBlocks,
+        settings.extendToNext ?? true,
+        0.4,
+      );
       cb.onProgress?.({ pct: 100, label: "เสร็จเรียบร้อย" });
       cb.log(`Done: ${blocks.length} CTC-aligned subtitle block(s)`, "ok");
       return blocks;
@@ -107,7 +110,11 @@ export async function runForcedAlignment(
       out.words.length > 0
         ? alignTranscriptToWords(lines, out.words, out.durationSec)
         : alignTranscriptToSegments(lines, out.segments, out.durationSec);
-    const blocks = setBlockGapBeforeNext(rawBlocks, 0.4, 0.25);
+    const blocks = applyAlignEndTiming(
+      rawBlocks,
+      settings.extendToNext ?? true,
+      0.4,
+    );
 
     cb.onProgress?.({ pct: 100, label: "เสร็จเรียบร้อย" });
     cb.log(`Done: ${blocks.length} aligned subtitle block(s)`, "ok");

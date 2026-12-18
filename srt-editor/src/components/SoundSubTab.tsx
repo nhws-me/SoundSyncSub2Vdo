@@ -7,7 +7,6 @@ import {
   FileText,
   FolderOpen,
   Loader2,
-  LocateFixed,
   Pause,
   Play,
   Plus,
@@ -82,6 +81,76 @@ export function SoundSubTab() {
   const normalizeAudio = false;
   const [autoExportSrt, setAutoExportSrt] = useState(true);
   const [exportBaseName, setExportBaseName] = useState("");
+  const [rightOpen, setRightOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sound-sub-right-open") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const [rightWidth, setRightWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem("sound-sub-right-width"));
+      return Number.isFinite(saved) && saved >= 280 && saved <= 700 ? saved : 380;
+    } catch {
+      return 380;
+    }
+  });
+  const gridRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("sound-sub-right-open", String(rightOpen));
+    } catch {
+      // ignore storage errors
+    }
+  }, [rightOpen]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("sound-sub-right-width", String(rightWidth));
+    } catch {
+      // ignore storage errors
+    }
+  }, [rightWidth]);
+
+  const startResizeRight = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const wasOpen = rightOpen;
+    const startWidth = wasOpen ? rightWidth : 0;
+    let didDrag = false;
+    const COLLAPSE_THRESHOLD = 180;
+
+    const onMove = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientX - startX) > 3) {
+        didDrag = true;
+      }
+      const rawWidth = startWidth + (startX - ev.clientX);
+      if (wasOpen) {
+        if (rawWidth < COLLAPSE_THRESHOLD) {
+          setRightOpen(false);
+        } else {
+          setRightOpen(true);
+          setRightWidth(Math.min(700, Math.max(280, rawWidth)));
+        }
+      } else if (rawWidth > 24) {
+        setRightOpen(true);
+        setRightWidth(Math.min(700, Math.max(280, rawWidth)));
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      if (!wasOpen && !didDrag) {
+        setRightOpen(true);
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
   const [outDir, setOutDir] = useState("");
   const [running, setRunning] = useState(false);
 
@@ -186,6 +255,7 @@ export function SoundSubTab() {
     if (visibleEntries.length === 0) return;
     if (e.code === "Space") {
       e.preventDefault();
+      e.stopPropagation();
       toggleHighlightedSelection();
       return;
     }
@@ -390,7 +460,7 @@ export function SoundSubTab() {
         : `seg-${Date.now()}`;
     const next = [
       ...blocks.slice(0, idx + 1),
-      { id: newId, start, end, text: "(ท่อนใหม่)" },
+      { id: newId, start, end, text: t("soundSub.newBlockText") },
       ...blocks.slice(idx + 1),
     ];
     setBlocks(next);
@@ -433,7 +503,7 @@ export function SoundSubTab() {
       const block = current[index];
       const next = current[index + 1];
       if (!block || !next) continue;
-      const targetEnd = Math.round((next.start - 0.1) * 100) / 100;
+      const targetEnd = Math.round((next.start - 0.4) * 100) / 100;
       if (targetEnd > block.end) {
         setTimes(block.id, block.start, targetEnd);
       }
@@ -465,7 +535,7 @@ export function SoundSubTab() {
         media && Number.isFinite(media.duration) ? media.duration : undefined,
       );
       if (ranges.length === 0) {
-        toast.err("ไม่มีท่อนเสียงที่เลือกสำหรับ Export");
+        toast.err(t("soundSub.noExportSelection"));
         return;
       }
       const baseName = exportBaseName.trim() || defaultBaseName;
@@ -498,13 +568,13 @@ export function SoundSubTab() {
       appendLog(`Exported ${res.files.length} audio file(s) to ${targetDir}`, "ok");
       toast.ok(
         srtSaved
-          ? `Export ไฟล์เสียง (${res.files.length} ไฟล์) + .srt สำเร็จ`
-          : `Export ไฟล์เสียงสำเร็จ (${res.files.length} ไฟล์)`,
+          ? t("soundSub.exportOkWithSrt", { count: res.files.length })
+          : t("soundSub.exportOk", { count: res.files.length }),
       );
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       appendLog(`Audio export failed: ${msg}`, "err");
-      toast.err(`Export ไม่สำเร็จ: ${msg}`);
+      toast.err(t("soundSub.exportFailed", { msg }));
     } finally {
       unlisten();
       setRunning(false);
@@ -525,19 +595,27 @@ export function SoundSubTab() {
     });
     if (!path) return;
     await saveTextFile(path, blocksToSrt(target));
-    toast.ok(`บันทึก .srt แล้ว (${target.length} ท่อน)`);
+    toast.ok(t("soundSub.savedSrt", { count: target.length }));
   };
 
   return (
     <div className="sound-sub-tab">
       {/* Unified Sound | Sub workspace */}
-      <div className="sound-sub-grid">
+      <div
+        ref={gridRef}
+        className={`sound-sub-grid${rightOpen ? "" : " right-collapsed"}`}
+        style={
+          rightOpen
+            ? ({ "--sermon-right-width": `${rightWidth}px` } as React.CSSProperties)
+            : undefined
+        }
+      >
         {/* Left pane: Single-row [QC + Search + Font + Follow] + Compact Contextual Actions + Table */}
         <div className="sermon-left">
           <div className="sermon-toolbar-row sound-sub-unified-row">
 
-            <div className="qc-filter-group" role="group" aria-label="ตัวกรองคุณภาพซับ">
-              <span className="qc-filter-label" title="ตัวกรองคุณภาพซับ">
+            <div className="qc-filter-group" role="group" aria-label={t("qc.filterLabel")}>
+              <span className="qc-filter-label" title={t("qc.filterLabel")}>
                 <AlertTriangle size={12} /> QC:
               </span>
               <button
@@ -545,7 +623,7 @@ export function SoundSubTab() {
                 className={qcFilter === "all" ? "qc-pill active" : "qc-pill"}
                 onClick={() => setQcFilter("all")}
               >
-                ทั้งหมด ({blocks.length})
+                {t("qc.all", { count: blocks.length })}
               </button>
               <button
                 type="button"
@@ -553,7 +631,7 @@ export function SoundSubTab() {
                 onClick={() => setQcFilter("issues")}
                 disabled={qc.totalWithIssues === 0}
               >
-                มีปัญหา ({qc.totalWithIssues})
+                {t("qc.issues", { count: qc.totalWithIssues })}
               </button>
               {qc.tooLong > 0 && (
                 <button
@@ -561,7 +639,7 @@ export function SoundSubTab() {
                   className={qcFilter === "too-long" ? "qc-pill warn active" : "qc-pill warn"}
                   onClick={() => setQcFilter("too-long")}
                 >
-                  ยาวเกิน ({qc.tooLong})
+                  {t("qc.tooLong")} ({qc.tooLong})
                 </button>
               )}
               {qc.tooShort > 0 && (
@@ -570,7 +648,7 @@ export function SoundSubTab() {
                   className={qcFilter === "too-short" ? "qc-pill warn active" : "qc-pill warn"}
                   onClick={() => setQcFilter("too-short")}
                 >
-                  สั้นเกิน ({qc.tooShort})
+                  {t("qc.tooShort")} ({qc.tooShort})
                 </button>
               )}
               {qc.overlap > 0 && (
@@ -579,7 +657,7 @@ export function SoundSubTab() {
                   className={qcFilter === "overlap" ? "qc-pill warn active" : "qc-pill warn"}
                   onClick={() => setQcFilter("overlap")}
                 >
-                  ซ้อนทับ ({qc.overlap})
+                  {t("qc.overlap")} ({qc.overlap})
                 </button>
               )}
               {qc.gapLong > 0 && (
@@ -588,7 +666,7 @@ export function SoundSubTab() {
                   className={qcFilter === "gap-long" ? "qc-pill warn active" : "qc-pill warn"}
                   onClick={() => setQcFilter("gap-long")}
                 >
-                  ห่างเกิน ({qc.gapLong})
+                  {t("qc.gapLong")} ({qc.gapLong})
                 </button>
               )}
             </div>
@@ -599,15 +677,15 @@ export function SoundSubTab() {
                 className="sermon-search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="ค้นหาข้อความ..."
+                placeholder={t("soundSub.searchPlaceholder")}
               />
               {search && (
                 <button
                   type="button"
                   className="sermon-search-clear"
                   onClick={() => setSearch("")}
-                  title="ล้างคำค้นหา"
-                  aria-label="ล้างคำค้นหา"
+                  title={t("soundSub.clearSearch")}
+                  aria-label={t("soundSub.clearSearch")}
                 >
                   ×
                 </button>
@@ -625,103 +703,93 @@ export function SoundSubTab() {
                 type="button"
                 className="sound-sub-font-btn"
                 onClick={() => setTableFontPx((v) => Math.max(11, v - 1))}
-                title="ลดขนาดตัวอักษร"
+                title={t("soundSub.fontDec")}
               >
-                ก-
+                {t("soundSub.fontDecLabel")}
               </button>
               <button
                 type="button"
                 className="sound-sub-font-btn"
                 onClick={() => setTableFontPx((v) => Math.min(24, v + 1))}
-                title="เพิ่มขนาดตัวอักษร"
+                title={t("soundSub.fontInc")}
               >
-                ก+
-              </button>
-              <button
-                type="button"
-                className={followPlayhead ? "qc-pill active" : "qc-pill"}
-                onClick={() => setFollowPlayhead((v) => !v)}
-                title="เปิด/ปิดการเลื่อนรายการซับอัตโนมัติตามตำแหน่งเสียงที่กำลังเล่น"
-                aria-pressed={followPlayhead}
-              >
-                <LocateFixed size={12} style={{ verticalAlign: "-2px", marginRight: 3 }} />
-                ตามเสียง
+                {t("soundSub.fontIncLabel")}
               </button>
             </div>
           </div>
 
           <div className="sermon-toolbar-row sermon-actions-single sermon-actions-compact">
-            <div className="sermon-tool-group" aria-label="เลือกท่อน">
+            <div className="sermon-tool-group" aria-label={t("soundSub.selectGroupLabel")}>
               <button type="button" onClick={selectAllBlocks} disabled={blocks.length === 0}>
-                ✓ ทั้งหมด
+                {t("soundSub.selectAll")}
               </button>
               {selectedBlockIds.length > 0 && (
                 <button type="button" onClick={clearBlockSelection}>
-                  ล้างเลือก
+                  {t("soundSub.clearSelection")}
                 </button>
               )}
               <button
                 type="button"
                 onClick={invertBlockSelection}
                 disabled={blocks.length === 0}
-                title="สลับการติ๊กเลือกทั้งหมด"
+                title={t("soundSub.invertSelectionHint")}
               >
-                ⇄ สลับ
+                {t("soundSub.invertSelection")}
               </button>
               <button
                 type="button"
                 onClick={addSegmentAfterActive}
-                title="เพิ่มท่อนใหม่ต่อจากแถวที่เลือก"
+                title={t("soundSub.addRowHint")}
               >
-                <Plus size={12} /> ท่อน
+                <Plus size={12} /> {t("soundSub.addRow")}
               </button>
             </div>
 
             {(selectedBlockIds.length >= 2 || activeBlock) && (
               <>
                 <span className="toolbar-sep" aria-hidden="true" />
-                <div className="sermon-tool-group sermon-contextual-group" aria-label="จัดการท่อนที่เลือก">
+                <div className="sermon-tool-group sermon-contextual-group" aria-label={t("soundSub.manageSelectedLabel")}>
                   {selectedBlockIds.length >= 2 && (
                     <button
                       type="button"
                       className="sermon-ctx-accent"
                       onClick={mergeSelectedRows}
                     >
-                      รวม {selectedBlockIds.length} ประโยค
+                      {t("soundSub.mergeSelected", { count: selectedBlockIds.length })}
                     </button>
                   )}
                   {activeBlock && (
                     <>
-                      <span className="muted">เริ่ม:</span>
-                      <button type="button" onClick={() => nudgeStart(-0.1)} title="ลดเวลาเริ่ม 0.1 วิ">
+                      <span className="muted">{t("soundSub.startLabel")}</span>
+                      <button type="button" onClick={() => nudgeStart(-0.1)} title={t("soundSub.startDecHint")}>
                         -0.1
                       </button>
-                      <button type="button" onClick={() => nudgeStart(0.1)} title="เพิ่มเวลาเริ่ม 0.1 วิ">
+                      <button type="button" onClick={() => nudgeStart(0.1)} title={t("soundSub.startIncHint")}>
                         +0.1
                       </button>
-                      <span className="muted">จบ:</span>
-                      <button type="button" onClick={() => nudgeEnd(-0.1)} title="ลดเวลาจบ 0.1 วิ">
+                      <span className="muted">{t("soundSub.endLabel")}</span>
+                      <button type="button" onClick={() => nudgeEnd(-0.1)} title={t("soundSub.endDecHint")}>
                         -0.1
                       </button>
-                      <button type="button" onClick={() => nudgeEnd(0.1)} title="เพิ่มเวลาจบ 0.1 วิ">
+                      <button type="button" onClick={() => nudgeEnd(0.1)} title={t("soundSub.endIncHint")}>
                         +0.1
                       </button>
                       {canExtendTargets && (
                         <button
                           type="button"
                           onClick={extendToNextSegment}
-                          title="ขยายเวลาจบของท่อนที่เลือกให้ชนท่อนถัดไป"
+                          title={t("soundSub.flushNextHint")}
                         >
-                          ⏭ ชนถัดไป{selectedBlockIds.length > 1 ? ` (${selectedBlockIds.length})` : ""}
+                          {t("soundSub.flushNext")}{selectedBlockIds.length > 1 ? ` (${selectedBlockIds.length})` : ""}
                         </button>
                       )}
                       <button
                         type="button"
                         className="sermon-danger-btn"
                         onClick={deleteActiveSegment}
-                        title="ลบท่อนที่เลือกอยู่"
+                        title={t("soundSub.deleteSelectedHint")}
                       >
-                        <Trash2 size={12} /> ลบ
+                        <Trash2 size={12} /> {t("soundSub.deleteSelected")}
                       </button>
                     </>
                   )}
@@ -731,11 +799,11 @@ export function SoundSubTab() {
 
             <span className="spacer" />
             <span className="muted sermon-selection-summary">
-              {selectedBlockIds.length}/{blocks.length} ท่อน
+              {t("soundSub.selectedCount", { selected: selectedBlockIds.length, total: blocks.length })}
               {selectedBlockIds.length > 0
-                ? ` (~${formatClipDurationSummary(selectedTotalSec)} น.)`
+                ? t("soundSub.durationUnit", { dur: formatClipDurationSummary(selectedTotalSec) })
                 : blocks.length > 0
-                  ? ` (~${formatClipDurationSummary(exportTotalSec)} น.)`
+                  ? t("soundSub.durationUnit", { dur: formatClipDurationSummary(exportTotalSec) })
                   : ""}
             </span>
           </div>
@@ -749,7 +817,7 @@ export function SoundSubTab() {
           ) : visibleEntries.length === 0 ? (
             <div className="sermon-table-wrap">
               <p className="muted" style={{ padding: 24, textAlign: "center" }}>
-                ไม่พบท่อนซับที่ตรงกับตัวกรองนี้
+                {t("qc.noMatch")}
               </p>
             </div>
           ) : (
@@ -759,18 +827,18 @@ export function SoundSubTab() {
               tabIndex={0}
               ref={tableWrapRef}
               onKeyDown={handleTableKeyDown}
-              title="กด Spacebar เพื่อติ๊ก/ยกเลิก • Shift+คลิก เลือกช่วง • Ctrl+คลิก เลือกทีละแถว"
+              title={t("soundSub.tableSelectHint")}
             >
               <table className="sermon-table">
                 <thead>
                   <tr>
                     <th style={{ width: 34 }}>✓</th>
                     <th style={{ width: 46 }}>#</th>
-                    <th style={{ width: 92 }}>เริ่ม</th>
-                    <th style={{ width: 92 }}>จบ</th>
-                    <th style={{ width: 64 }}>ยาว</th>
-                    <th style={{ width: 64 }}>ห่าง</th>
-                    <th>ข้อความ</th>
+                    <th style={{ width: 92 }}>{t("soundSub.colStart")}</th>
+                    <th style={{ width: 92 }}>{t("soundSub.colEnd")}</th>
+                    <th style={{ width: 64 }}>{t("soundSub.colLen")}</th>
+                    <th style={{ width: 64 }}>{t("soundSub.colGap")}</th>
+                    <th>{t("soundSub.colText")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -818,7 +886,7 @@ export function SoundSubTab() {
                             type="checkbox"
                             checked={checked}
                             onChange={() => {}}
-                            aria-label={`เลือกท่อน ${globalIdx + 1}`}
+                            aria-label={t("soundSub.rowSelectLabel", { index: globalIdx + 1 })}
                           />
                         </td>
                         <td className="muted">{globalIdx + 1}</td>
@@ -862,7 +930,7 @@ export function SoundSubTab() {
                             value={b.text}
                             onFocus={() => setActiveId(b.id)}
                             onChange={(e) => editText(b.id, e.target.value)}
-                            aria-label={`ข้อความท่อน ${globalIdx + 1}`}
+                            aria-label={t("soundSub.rowTextLabel", { index: globalIdx + 1 })}
                           />
                         </td>
                       </tr>
@@ -874,13 +942,27 @@ export function SoundSubTab() {
           )}
         </div>
 
+        <div
+          className={`sermon-resizer${rightOpen ? "" : " is-collapsed"}`}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t("soundSub.resizerLabel")}
+          title={rightOpen ? t("soundSub.resizerHint") : t("soundSub.showSidebar")}
+          onPointerDown={startResizeRight}
+        >
+          <span className="sermon-resizer-grip" aria-hidden="true" />
+        </div>
+
         {/* Right pane: Unified Sidebar (AlignPanel, Player + Listen, Export) */}
-        <div className="sermon-right">
+        <div className="sermon-right" style={rightOpen ? undefined : { display: "none" }}>
           <AlignPanel />
 
           <section className="sermon-group">
             <div className="sound-sub-sidebar-player">
-              <PlayerPane />
+              <PlayerPane
+                followPlayhead={followPlayhead}
+                onToggleFollowPlayhead={() => setFollowPlayhead((v) => !v)}
+              />
             </div>
             <div className="sermon-btn-row">
               <button
@@ -889,50 +971,50 @@ export function SoundSubTab() {
                 onClick={startPreviewChecked}
                 disabled={!mediaPath || blocks.length === 0}
               >
-                <Play size={14} /> ฟังที่ติ๊กทั้งหมด
+                <Play size={14} /> {t("soundSub.listenChecked")}
               </button>
               <button
                 type="button"
                 onClick={startPreviewSelectedRow}
                 disabled={!mediaPath || !activeBlock}
               >
-                <Play size={14} /> ฟังเฉพาะที่เลือกอยู่
+                <Play size={14} /> {t("soundSub.listenHighlighted")}
               </button>
             </div>
             {previewing && (
-              <div className="sermon-transport-bar" aria-label="ควบคุมการพรีวิว">
+              <div className="sermon-transport-bar" aria-label={t("soundSub.transportLabel")}>
                 <div className="sermon-transport-btns">
                   <button
                     type="button"
                     onClick={() => jumpPreviewStep(-1)}
-                    title="ท่อนก่อนหน้า"
-                    aria-label="ท่อนก่อนหน้า"
+                    title={t("soundSub.prevCue")}
+                    aria-label={t("soundSub.prevCue")}
                   >
                     <SkipBack size={13} />
                   </button>
                   <button
                     type="button"
                     onClick={togglePauseResume}
-                    title={paused ? "เล่นต่อ" : "พัก"}
+                    title={paused ? t("soundSub.resumeHint") : t("soundSub.pauseHint")}
                   >
                     {paused ? <Play size={13} /> : <Pause size={13} />}{" "}
-                    {paused ? "ต่อ" : "พัก"}
+                    {paused ? t("soundSub.resume") : t("soundSub.pause")}
                   </button>
-                  <button type="button" onClick={stopPreview} title="หยุดพรีวิว">
-                    <Square size={13} /> หยุด
+                  <button type="button" onClick={stopPreview} title={t("soundSub.stopHint")}>
+                    <Square size={13} /> {t("soundSub.stop")}
                   </button>
                   <button
                     type="button"
                     onClick={() => jumpPreviewStep(1)}
-                    title="ท่อนถัดไป"
-                    aria-label="ท่อนถัดไป"
+                    title={t("soundSub.nextCue")}
+                    aria-label={t("soundSub.nextCue")}
                   >
                     <SkipForward size={13} />
                   </button>
                 </div>
                 {previewIdx >= 0 && (
                   <span className="sermon-transport-status">
-                    ท่อน {previewIdx + 1}/{previewRangesRef.current.length}
+                    {t("soundSub.previewProgress", { current: previewIdx + 1, total: previewRangesRef.current.length })}
                   </span>
                 )}
               </div>
@@ -940,7 +1022,7 @@ export function SoundSubTab() {
           </section>
 
           <section className="sermon-group">
-            <div className="sermon-segmented" role="radiogroup" aria-label="สกุลไฟล์เสียง">
+            <div className="sermon-segmented" role="radiogroup" aria-label={t("soundSub.formatLabel")}>
               {(["mp3", "m4a", "wav"] as ClipFormat[]).map((fmt) => (
                 <label key={fmt} className={`sermon-pill ${format === fmt ? "checked" : ""}`}>
                   <input
@@ -954,7 +1036,7 @@ export function SoundSubTab() {
               ))}
             </div>
 
-            <div className="sermon-segmented" role="radiogroup" aria-label="โหมดการส่งออก">
+            <div className="sermon-segmented" role="radiogroup" aria-label={t("soundSub.exportModeLabel")}>
               <label className={`sermon-pill ${mode === "merge" ? "checked" : ""}`}>
                 <input
                   type="radio"
@@ -962,7 +1044,7 @@ export function SoundSubTab() {
                   checked={mode === "merge"}
                   onChange={() => setMode("merge")}
                 />
-                รวม 1 ไฟล์
+                {t("soundSub.modeMerged")}
               </label>
               <label className={`sermon-pill ${mode === "split" ? "checked" : ""}`}>
                 <input
@@ -971,7 +1053,7 @@ export function SoundSubTab() {
                   checked={mode === "split"}
                   onChange={() => setMode("split")}
                 />
-                แยกไฟล์ย่อย
+                {t("soundSub.modeSplit")}
               </label>
               <label className={`sermon-pill ${mode === "both" ? "checked" : ""}`}>
                 <input
@@ -980,7 +1062,7 @@ export function SoundSubTab() {
                   checked={mode === "both"}
                   onChange={() => setMode("both")}
                 />
-                ทั้งคู่
+                {t("soundSub.modeBoth")}
               </label>
             </div>
 
@@ -992,13 +1074,13 @@ export function SoundSubTab() {
                     checked={autoExportSrt}
                     onChange={(e) => setAutoExportSrt(e.target.checked)}
                   />
-                  ส่งออก .srt คู่กับไฟล์เสียงที่ตัดรวมอัตโนมัติ
+                  {t("soundSub.alsoExportSrt")}
                 </label>
               </div>
             )}
 
             <div className="sermon-name-row">
-              <label htmlFor="sermon-export-name">ชื่อไฟล์ผลลัพธ์:</label>
+              <label htmlFor="sermon-export-name">{t("soundSub.outputNameLabel")}</label>
               <input
                 id="sermon-export-name"
                 type="text"
@@ -1011,30 +1093,35 @@ export function SoundSubTab() {
 
             <div className="sermon-btn-row">
               <button type="button" onClick={pickOutFolder}>
-                <FolderOpen size={14} /> เลือกโฟลเดอร์เซฟ...
+                <FolderOpen size={14} /> {t("soundSub.pickFolder")}
               </button>
               <span className="muted sermon-path" style={{ flex: 1 }}>
-                {outDir || "ยังไม่เลือกโฟลเดอร์"}
+                {outDir || t("soundSub.noFolder")}
               </span>
             </div>
 
-            <button
-              type="button"
-              className="primary sermon-export-btn"
-              disabled={!mediaPath || blocks.length === 0 || running}
-              onClick={runExport}
-            >
-              {running ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
-              Export ไฟล์เสียงที่ติ๊ก ({exportCount} ท่อน)
-            </button>
+            <div className="sermon-export-row">
+              <button
+                type="button"
+                className="primary sermon-export-btn"
+                disabled={!mediaPath || blocks.length === 0 || running}
+                onClick={runExport}
+              >
+                {running ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+                {t("soundSub.exportAudioBtn", { count: exportCount })}
+              </button>
 
-            <button
-              type="button"
-              onClick={exportTextSrt}
-              disabled={blocks.length === 0}
-            >
-              <FileText size={14} /> Export บทถอดความ (.srt)
-            </button>
+              <button
+                type="button"
+                className="sermon-export-srt-btn"
+                onClick={exportTextSrt}
+                disabled={blocks.length === 0}
+                title={t("soundSub.exportSrtHint")}
+              >
+                <FileText size={14} style={{ color: "var(--accent)" }} />
+                Export .srt
+              </button>
+            </div>
           </section>
         </div>
       </div>

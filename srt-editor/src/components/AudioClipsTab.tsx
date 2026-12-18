@@ -612,7 +612,7 @@ export function AudioClipsTab() {
           tabIndex={0}
           ref={tableWrapRef}
           onKeyDown={handleTableKeyDown}
-          title="กด Spacebar เพื่อติ๊ก/ยกเลิก • Shift+คลิก เลือกช่วง • Ctrl+คลิก เลือกทีละแถว"
+          title="กด Spacebar เพื่อเลือก/ยกเลิก • Shift+คลิก เลือกช่วง • Ctrl+คลิก เลือกทีละแถว"
         >
           {blocks.length === 0 ? (
             <p className="muted" style={{ padding: 24, textAlign: "center" }}>
@@ -703,7 +703,7 @@ export function AudioClipsTab() {
               onClick={startPreviewChecked}
               disabled={!mediaPath || blocks.length === 0}
             >
-              <Play size={14} /> ฟังที่ติ๊กทั้งหมด
+              <Play size={14} /> ฟังที่เลือกทั้งหมด
             </button>
             <button
               type="button"
@@ -881,7 +881,7 @@ export function AudioClipsTab() {
             onClick={runExport}
           >
             {running ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
-            Export ไฟล์เสียงที่ติ๊ก ({exportCount} ท่อน)
+            Export ไฟล์เสียงที่เลือก ({exportCount} ท่อน)
           </button>
 
           <button

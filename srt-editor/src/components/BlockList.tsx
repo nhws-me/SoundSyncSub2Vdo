@@ -36,11 +36,11 @@ export function BlockList() {
   const handleAutoSplitLong = () => {
     const { blocks: next, splitCount } = autoSplitLongBlocks(blocks);
     if (splitCount === 0) {
-      toast.info("ไม่มีท่อนซับที่ยาวเกินกำหนด");
+      toast.info(t("qc.noLongCues"));
       return;
     }
     applyBulkEdit(next, "history.cut");
-    toast.ok(`แบ่งท่อนซับที่ยาวเกินอัตโนมัติ ${splitCount} ท่อนแล้ว`);
+    toast.ok(t("qc.autoSplitDone", { count: splitCount }));
   };
 
   const visibleEntries = useMemo(() => {
@@ -68,7 +68,7 @@ export function BlockList() {
   return (
     <main className="block-list" ref={listRef}>
       <div className="block-list-toolbar">
-        <div className="qc-filter-group" role="group" aria-label="ตัวกรองคุณภาพซับ">
+        <div className="qc-filter-group" role="group" aria-label={t("qc.filterLabel")}>
           <span className="qc-filter-label">
             <AlertTriangle size={13} /> QC:
           </span>
@@ -77,7 +77,7 @@ export function BlockList() {
             className={qcFilter === "all" ? "qc-pill active" : "qc-pill"}
             onClick={() => setQcFilter("all")}
           >
-            ทั้งหมด ({blocks.length})
+            {t("qc.all", { count: blocks.length })}
           </button>
           <button
             type="button"
@@ -85,7 +85,7 @@ export function BlockList() {
             onClick={() => setQcFilter("issues")}
             disabled={qc.totalWithIssues === 0}
           >
-            มีปัญหา ({qc.totalWithIssues})
+            {t("qc.issues", { count: qc.totalWithIssues })}
           </button>
           {qc.tooLong > 0 && (
             <button
@@ -93,7 +93,7 @@ export function BlockList() {
               className={qcFilter === "too-long" ? "qc-pill warn active" : "qc-pill warn"}
               onClick={() => setQcFilter("too-long")}
             >
-              ยาวเกิน ({qc.tooLong})
+              {t("qc.tooLong")} ({qc.tooLong})
             </button>
           )}
           {qc.tooShort > 0 && (
@@ -102,7 +102,7 @@ export function BlockList() {
               className={qcFilter === "too-short" ? "qc-pill warn active" : "qc-pill warn"}
               onClick={() => setQcFilter("too-short")}
             >
-              สั้นเกิน ({qc.tooShort})
+              {t("qc.tooShort")} ({qc.tooShort})
             </button>
           )}
           {qc.overlap > 0 && (
@@ -111,7 +111,7 @@ export function BlockList() {
               className={qcFilter === "overlap" ? "qc-pill warn active" : "qc-pill warn"}
               onClick={() => setQcFilter("overlap")}
             >
-              ซ้อนทับ ({qc.overlap})
+              {t("qc.overlap")} ({qc.overlap})
             </button>
           )}
           {qc.gapLong > 0 && (
@@ -120,7 +120,7 @@ export function BlockList() {
               className={qcFilter === "gap-long" ? "qc-pill warn active" : "qc-pill warn"}
               onClick={() => setQcFilter("gap-long")}
             >
-              ห่างเกิน ({qc.gapLong})
+              {t("qc.gapLong")} ({qc.gapLong})
             </button>
           )}
         </div>
@@ -131,27 +131,27 @@ export function BlockList() {
               type="button"
               className="qc-action-btn"
               onClick={handleAutoSplitLong}
-              title="แบ่งท่อนซับที่ยาวเกิน 42 ตัวอักษรออกเป็น 2 ท่อนตามวรรคพร้อมเฉลี่ยเวลาอัตโนมัติ"
+              title={t("qc.autoSplitHint")}
             >
-              <Scissors size={12} /> แบ่งท่อนยาวอัตโนมัติ ({qc.tooLong})
+              <Scissors size={12} /> {t("qc.autoSplit", { count: qc.tooLong })}
             </button>
           )}
           <button
             type="button"
             className={followPlayhead ? "qc-pill active" : "qc-pill"}
             onClick={() => setFollowPlayhead((v) => !v)}
-            title="เปิด/ปิดการเลื่อนรายการซับอัตโนมัติตามตำแหน่งเสียงที่กำลังเล่น"
+            title={t("player.followPlayheadHint")}
             aria-pressed={followPlayhead}
           >
             <LocateFixed size={12} style={{ verticalAlign: "-2px", marginRight: 4 }} />
-            เลื่อนตามเสียง
+            {t("player.followPlayhead")}
           </button>
         </div>
       </div>
 
       {visibleEntries.length === 0 ? (
         <p className="muted" style={{ textAlign: "center", padding: "24px 0" }}>
-          ไม่พบท่อนซับที่ตรงกับตัวกรองนี้
+          {t("qc.noMatch")}
         </p>
       ) : (
         visibleEntries.map(({ block, index, issues }) => (

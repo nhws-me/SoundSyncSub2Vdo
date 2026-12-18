@@ -1,5 +1,5 @@
 import { segmentsToBlocks } from "../audio/merge";
-import { MIN_BLOCK_DURATION } from "../blocks/ops";
+import { MIN_BLOCK_DURATION, setBlockTimes } from "../blocks/ops";
 import type { SubtitleBlock } from "../blocks/types";
 import type { TimedSegment, TimedWord } from "./types";
 
@@ -509,6 +509,31 @@ export function extendBlocksToNextStart(
     }
     return b;
   });
+}
+
+/**
+ * Apply the forced-alignment end-timing mode:
+ * - `extendToNext = true` ("ชนถัดไป (-0.4 วิ)"): extend each block's `end`
+ *   to `next.start - gapSec` via `setBlockTimes` without overlapping the next block.
+ * - `extendToNext = false` ("พอดีคำพูด"): keep exact speech-aligned end times.
+ */
+export function applyAlignEndTiming(
+  blocks: SubtitleBlock[],
+  extendToNext: boolean,
+  gapSec = 0.4,
+): SubtitleBlock[] {
+  if (!extendToNext || blocks.length <= 1) return blocks;
+  const safeGap = Math.max(MIN_BLOCK_DURATION, gapSec);
+  let result = blocks;
+  for (let i = result.length - 2; i >= 0; i--) {
+    const curr = result[i];
+    const next = result[i + 1];
+    const targetEnd = Math.round((next.start - safeGap) * 1000) / 1000;
+    if (targetEnd > curr.end) {
+      result = setBlockTimes(result, curr.id, curr.start, targetEnd);
+    }
+  }
+  return result;
 }
 
 /**

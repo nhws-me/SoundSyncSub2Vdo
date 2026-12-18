@@ -59,7 +59,9 @@ fn emit_log(app: &AppHandle, message: &str) {
 }
 
 pub fn ffprobe_duration(path: &str) -> Result<f64, String> {
-    let out = Command::new(resolve_bin("ffprobe"))
+    let mut cmd = Command::new(resolve_bin("ffprobe"));
+    crate::no_window(&mut cmd);
+    let out = cmd
         .args([
             "-v",
             "error",
@@ -85,7 +87,9 @@ pub fn ffprobe_duration(path: &str) -> Result<f64, String> {
 
 #[tauri::command]
 pub fn check_ffmpeg() -> Result<String, String> {
-    let out = Command::new(resolve_bin("ffmpeg"))
+    let mut cmd = Command::new(resolve_bin("ffmpeg"));
+    crate::no_window(&mut cmd);
+    let out = cmd
         .arg("-version")
         .output()
         .map_err(|_| {
@@ -149,7 +153,9 @@ pub fn decode_peaks(
         "Reading waveform ({duration_sec:.1}s, {buckets} buckets)…"
     ));
 
-    let mut child = Command::new(resolve_bin("ffmpeg"))
+    let mut cmd = Command::new(resolve_bin("ffmpeg"));
+    crate::no_window(&mut cmd);
+    let mut child = cmd
         .args([
             "-hide_banner",
             "-v",
@@ -243,7 +249,9 @@ pub fn extract_audio_chunks(
         &format!("Extracting audio → mono 16 kHz WAV, {chunk_secs}s chunks (ffmpeg)…"),
     );
     let pattern = dir.join("chunk-%04d.wav");
-    let out = Command::new(resolve_bin("ffmpeg"))
+    let mut cmd = Command::new(resolve_bin("ffmpeg"));
+    crate::no_window(&mut cmd);
+    let out = cmd
         .args([
             "-hide_banner",
             "-y",

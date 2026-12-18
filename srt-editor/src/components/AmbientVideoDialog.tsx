@@ -9,22 +9,22 @@ import { toast } from "../state/toasts";
 import { blocksToSrt } from "../lib/srt/generate";
 
 const AMBIENT_THEMES = [
-  { id: "auto", label: "Auto (from photo)" },
-  { id: "random", label: "Random (from 14 themes)" },
-  { id: "amber", label: "amber — อำพันอบอุ่น" },
-  { id: "midnight", label: "midnight — รัตติกาลสงบ" },
-  { id: "jade", label: "jade — หยกพนา" },
-  { id: "lotus", label: "lotus — กลีบบัว" },
-  { id: "saffron", label: "saffron — ทองสุวรรณ" },
-  { id: "royal-indigo", label: "royal-indigo — ม่วงดอกบัว" },
-  { id: "deep-teal", label: "deep-teal — ครามมหรรณพ" },
-  { id: "sandalwood", label: "sandalwood — ไม้จันทน์หอม" },
-  { id: "dawn-rose", label: "dawn-rose — อรุณรุ่ง" },
-  { id: "deep-emerald", label: "deep-emerald — มรกตเข้ม" },
-  { id: "sapphire-dusk", label: "sapphire-dusk — น้ำเงินไพลิน" },
-  { id: "garnet-glow", label: "garnet-glow — พลอยโกเมน" },
-  { id: "misty-slate", label: "misty-slate — หมอกขุนเขา" },
-  { id: "roasted-espresso", label: "roasted-espresso — กาแฟคั่วเข้ม" },
+  { id: "auto", label: "Auto (from photo)", labelTh: "Auto (จากรูปภาพ)" },
+  { id: "random", label: "Random (from 14 themes)", labelTh: "Random (สุ่มจาก 14 โทนสี)" },
+  { id: "amber", label: "amber — Warm Amber", labelTh: "amber — อำพันอบอุ่น" },
+  { id: "midnight", label: "midnight — Calm Midnight", labelTh: "midnight — รัตติกาลสงบ" },
+  { id: "jade", label: "jade — Forest Jade", labelTh: "jade — หยกพนา" },
+  { id: "lotus", label: "lotus — Lotus Petal", labelTh: "lotus — กลีบบัว" },
+  { id: "saffron", label: "saffron — Golden Saffron", labelTh: "saffron — ทองสุวรรณ" },
+  { id: "royal-indigo", label: "royal-indigo — Royal Indigo", labelTh: "royal-indigo — ม่วงดอกบัว" },
+  { id: "deep-teal", label: "deep-teal — Deep Teal", labelTh: "deep-teal — ครามมหรรณพ" },
+  { id: "sandalwood", label: "sandalwood — Sandalwood", labelTh: "sandalwood — ไม้จันทน์หอม" },
+  { id: "dawn-rose", label: "dawn-rose — Dawn Rose", labelTh: "dawn-rose — อรุณรุ่ง" },
+  { id: "deep-emerald", label: "deep-emerald — Deep Emerald", labelTh: "deep-emerald — มรกตเข้ม" },
+  { id: "sapphire-dusk", label: "sapphire-dusk — Sapphire Dusk", labelTh: "sapphire-dusk — น้ำเงินไพลิน" },
+  { id: "garnet-glow", label: "garnet-glow — Garnet Glow", labelTh: "garnet-glow — พลอยโกเมน" },
+  { id: "misty-slate", label: "misty-slate — Misty Slate", labelTh: "misty-slate — หมอกขุนเขา" },
+  { id: "roasted-espresso", label: "roasted-espresso — Roasted Espresso", labelTh: "roasted-espresso — กาแฟคั่วเข้ม" },
 ];
 
 export function AmbientVideoDialog({ onClose }: { onClose: () => void }) {
@@ -32,6 +32,7 @@ export function AmbientVideoDialog({ onClose }: { onClose: () => void }) {
   const blocks = useAppStore((s) => s.blocks);
   const pythonPath = useAppStore((s) => s.settings.alignment.pythonPath);
   const appendLog = useAppStore((s) => s.appendLog);
+  const uiLanguage = useAppStore((s) => s.settings.uiLanguage);
   const t = useT();
 
   const [photoPath, setPhotoPath] = useState("");
@@ -178,12 +179,12 @@ export function AmbientVideoDialog({ onClose }: { onClose: () => void }) {
               onChange={(e) => setLayout(e.target.value)}
               disabled={running}
             >
-              <option value="blend">blend (ภาพขอบฟุ้งกลืนฉากหลัง)</option>
-              <option value="card">card (การ์ดขอบมนมีเงา อัตโนมัติ)</option>
-              <option value="card-left">card-left (การ์ดซ้าย 16:9)</option>
-              <option value="card-right">card-right (การ์ดขวา 16:9)</option>
-              <option value="card-top">card-top (การ์ดใหญ่บน 1:1)</option>
-              <option value="mini-top">mini-top (การ์ดเล็กบน 1:1)</option>
+              <option value="blend">{t("ambient.layoutBlend")}</option>
+              <option value="card">{t("ambient.layoutCard")}</option>
+              <option value="card-left">{t("ambient.layoutCardLeft")}</option>
+              <option value="card-right">{t("ambient.layoutCardRight")}</option>
+              <option value="card-top">{t("ambient.layoutCardTop")}</option>
+              <option value="mini-top">{t("ambient.layoutMiniTop")}</option>
             </select>
           </label>
 
@@ -196,7 +197,7 @@ export function AmbientVideoDialog({ onClose }: { onClose: () => void }) {
             >
               {AMBIENT_THEMES.map((th) => (
                 <option key={th.id} value={th.id}>
-                  {th.label}
+                  {uiLanguage === "th" ? th.labelTh : th.label}
                 </option>
               ))}
             </select>

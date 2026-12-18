@@ -106,6 +106,7 @@ pub async fn export_audio_clips(
             );
 
             let mut cmd = Command::new(&ffmpeg);
+            crate::no_window(&mut cmd);
             cmd.args([
                 "-y",
                 "-ss",
@@ -158,6 +159,7 @@ pub async fn export_audio_clips(
 
             let merged_path = out_root.join(format!("{stem}_merged.{ext}"));
             let mut cmd = Command::new(&ffmpeg);
+            crate::no_window(&mut cmd);
             cmd.args(["-y", "-f", "concat", "-safe", "0", "-i"])
                 .arg(&list_path);
             if let Some(af) = build_merge_af(do_normalize) {

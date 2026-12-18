@@ -27,7 +27,7 @@ export interface AlignmentSettings {
   glossary: string;
   /** Play notification sound when alignment finishes. */
   notifySound: boolean;
-  /** Extend each cue's end time to 0.1s before the next cue's start (true) or cut at last spoken word (false). */
+  /** Extend each cue's end time to 0.4s before the next cue's start (true) or cut at last spoken word (false). */
   extendToNext?: boolean;
 }
 

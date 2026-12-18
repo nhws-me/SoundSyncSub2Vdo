@@ -136,7 +136,7 @@ export function Toolbar() {
                           <span key={idx} className="theme-swatch-dot" style={{ backgroundColor: color }} />
                         ))}
                       </span>
-                      <span>{preset.label}</span>
+                      <span>{store.settings.uiLanguage === "th" ? preset.label : preset.labelEn}</span>
                     </button>
                   ))}
                 </div>
@@ -172,7 +172,7 @@ export function Toolbar() {
                     setOpenPicker(null);
                   }}
                 >
-                  {preset.label}
+                  {store.settings.uiLanguage === "th" ? preset.label : preset.labelEn}
                 </button>
               ))}
             </div>
