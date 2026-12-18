@@ -3114,6 +3114,20 @@ button.needs-input {
   color: var(--text);
 }
 
+.sermon-options-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sermon-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
 .sermon-path {
   font-size: 12px;
   overflow: hidden;

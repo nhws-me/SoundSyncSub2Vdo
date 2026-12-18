@@ -55,6 +55,8 @@ export function AudioClipsTab() {
   const [mode, setMode] = useState<ClipExportMode>("merge");
   const [padStart, setPadStart] = useState(0.1);
   const [padEnd, setPadEnd] = useState(0.2);
+  const [fadeEdges, setFadeEdges] = useState(true);
+  const [normalizeAudio, setNormalizeAudio] = useState(false);
   const [outDir, setOutDir] = useState("");
   const [running, setRunning] = useState(false);
 
@@ -409,6 +411,8 @@ export function AudioClipsTab() {
         format,
         mode,
         ranges,
+        fadeSec: fadeEdges ? 0.05 : 0,
+        normalize: normalizeAudio,
       });
       appendLog(`Exported ${res.files.length} audio file(s) to ${targetDir}`, "ok");
       toast.ok(`Export ไฟล์เสียงสำเร็จ (${res.files.length} ไฟล์)`);
@@ -741,6 +745,25 @@ export function AudioClipsTab() {
                 value={padEnd}
                 onChange={(e) => setPadEnd(Math.max(0, Number(e.target.value) || 0))}
               />
+            </label>
+          </div>
+
+          <div className="sermon-options-col">
+            <label className="sermon-check">
+              <input
+                type="checkbox"
+                checked={fadeEdges}
+                onChange={(e) => setFadeEdges(e.target.checked)}
+              />
+              Fade รอยต่อหัว-ท้าย (~0.05 วิ) ลดเสียงสะดุด
+            </label>
+            <label className="sermon-check">
+              <input
+                type="checkbox"
+                checked={normalizeAudio}
+                onChange={(e) => setNormalizeAudio(e.target.checked)}
+              />
+              ปรับความดังเสียงสม่ำเสมอ (-14 LUFS)
             </label>
           </div>
 

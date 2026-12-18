@@ -127,6 +127,8 @@ export async function exportAudioClips(params: {
   format: ClipFormat;
   mode: ClipExportMode;
   ranges: ClipRange[];
+  fadeSec?: number;
+  normalize?: boolean;
 }): Promise<ExportClipsResult> {
   return invoke<ExportClipsResult>("export_audio_clips", params);
 }

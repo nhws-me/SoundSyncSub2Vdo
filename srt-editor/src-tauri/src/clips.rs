@@ -55,10 +55,14 @@ pub async fn export_audio_clips(
     format: String,
     mode: String,
     ranges: Vec<ClipRange>,
+    fade_sec: Option<f64>,
+    normalize: Option<bool>,
 ) -> Result<ExportClipsResult, String> {
     if ranges.is_empty() {
         return Err("No clip ranges to export".to_string());
     }
+    let fade = fade_sec.unwrap_or(0.0).max(0.0);
+    let do_normalize = normalize.unwrap_or(false);
 
     tokio::task::spawn_blocking(move || {
         let out_root = PathBuf::from(&out_dir);
@@ -112,6 +116,9 @@ pub async fn export_audio_clips(
                 &media_path,
                 "-vn",
             ]);
+            if let Some(af) = build_clip_af(dur, fade, do_normalize && !do_merge) {
+                cmd.args(["-af", &af]);
+            }
             for arg in &codec {
                 cmd.arg(arg);
             }
@@ -153,6 +160,9 @@ pub async fn export_audio_clips(
             let mut cmd = Command::new(&ffmpeg);
             cmd.args(["-y", "-f", "concat", "-safe", "0", "-i"])
                 .arg(&list_path);
+            if let Some(af) = build_merge_af(do_normalize) {
+                cmd.args(["-af", &af]);
+            }
             for arg in &codec {
                 cmd.arg(arg);
             }
@@ -178,6 +188,33 @@ pub async fn export_audio_clips(
     .map_err(|e| format!("clips task failed: {e}"))?
 }
 
+pub fn build_clip_af(dur: f64, fade_sec: f64, normalize: bool) -> Option<String> {
+    let mut filters: Vec<String> = Vec::new();
+    if fade_sec > 0.0 && dur > 0.02 {
+        let f = fade_sec.min(dur * 0.45);
+        let out_start = (dur - f).max(0.0);
+        filters.push(format!(
+            "afade=t=in:st=0:d={f:.3},afade=t=out:st={out_start:.3}:d={f:.3}"
+        ));
+    }
+    if normalize {
+        filters.push("loudnorm=I=-14:TP=-1.5:LRA=11".to_string());
+    }
+    if filters.is_empty() {
+        None
+    } else {
+        Some(filters.join(","))
+    }
+}
+
+pub fn build_merge_af(normalize: bool) -> Option<String> {
+    if normalize {
+        Some("loudnorm=I=-14:TP=-1.5:LRA=11".to_string())
+    } else {
+        None
+    }
+}
+
 pub fn build_concat_list(paths: &[PathBuf]) -> String {
     paths
         .iter()
@@ -198,5 +235,23 @@ mod tests {
         let paths = vec![PathBuf::from("C:/tmp/a.wav"), PathBuf::from("C:/tmp/b.wav")];
         let body = build_concat_list(&paths);
         assert_eq!(body, "file 'C:/tmp/a.wav'\nfile 'C:/tmp/b.wav'");
+    }
+
+    #[test]
+    fn clip_af_builds_fade_and_loudnorm() {
+        assert_eq!(build_clip_af(2.0, 0.0, false), None);
+        assert_eq!(
+            build_clip_af(2.0, 0.05, false).as_deref(),
+            Some("afade=t=in:st=0:d=0.050,afade=t=out:st=1.950:d=0.050")
+        );
+        assert_eq!(
+            build_clip_af(2.0, 0.05, true).as_deref(),
+            Some("afade=t=in:st=0:d=0.050,afade=t=out:st=1.950:d=0.050,loudnorm=I=-14:TP=-1.5:LRA=11")
+        );
+        assert_eq!(
+            build_merge_af(true).as_deref(),
+            Some("loudnorm=I=-14:TP=-1.5:LRA=11")
+        );
+        assert_eq!(build_merge_af(false), None);
     }
 }
