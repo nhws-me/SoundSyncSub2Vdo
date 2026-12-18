@@ -1099,7 +1099,7 @@ export function VideoTab() {
       <div className="video-columns">
         <div className="video-col">
           <div className="ambient-step">
-            <label className="step-title">{t("ambient.step3")}</label>
+            <label className="step-title">1. ขนาดวิดีโอ</label>
             <div
               className="ambient-checks"
               style={{
@@ -1157,7 +1157,7 @@ export function VideoTab() {
 
           {(use16x9 || use1x1 || use9x16) && (
             <div className="ambient-step">
-              <label className="step-title">{t("ambient.step4")}</label>
+              <label className="step-title">2. รูปแบบภาพและสี</label>
 
               {use16x9 && (
                 <AspectConfigCard
@@ -1247,7 +1247,7 @@ export function VideoTab() {
         <div className="video-col">
           <div className="ambient-step">
             <div className="ambient-subcard-head">
-              <label className="step-title">{t("ambient.step5")}</label>
+              <label className="step-title">3. ชื่อตอนและฟอนต์</label>
               <button
                 type="button"
                 disabled={running}
@@ -1409,7 +1409,7 @@ export function VideoTab() {
             aria-labelledby="video-output-folder-label"
           >
             <label id="video-output-folder-label" className="step-title">
-              {t("ambient.saveStep")}
+              4. บันทึกและสร้างวิดีโอ
             </label>
             <div className="step-row">
               <button
