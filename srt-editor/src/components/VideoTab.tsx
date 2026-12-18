@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   youtubeAuthStatus,
+  youtubeCancelUpload,
   youtubeListPlaylists,
   youtubeUploadVideo,
   type YouTubePlaylist,
@@ -1313,7 +1314,15 @@ export function VideoTab() {
             <button type="button" onClick={() => setYtMinimized(false)}>
               แสดงหน้าต่าง
             </button>
-            {!ytUploading && (
+            {ytUploading ? (
+              <button
+                type="button"
+                className="danger"
+                onClick={() => void youtubeCancelUpload()}
+              >
+                ยกเลิก
+              </button>
+            ) : (
               <button type="button" onClick={() => setYtUploadFile(null)}>
                 ปิด
               </button>
@@ -2367,13 +2376,22 @@ export function VideoTab() {
                 ทำงานเบื้องหลัง
               </button>
               <span className="spacer" />
-              <button
-                type="button"
-                disabled={ytUploading}
-                onClick={() => setYtUploadFile(null)}
-              >
-                ปิด
-              </button>
+              {ytUploading ? (
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => void youtubeCancelUpload()}
+                >
+                  <Square size={13} /> ยกเลิกการอัปโหลด
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setYtUploadFile(null)}
+                >
+                  ปิด
+                </button>
+              )}
               <button
                 type="button"
                 className="primary"

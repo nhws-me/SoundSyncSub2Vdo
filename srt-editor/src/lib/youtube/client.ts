@@ -59,6 +59,10 @@ export interface YouTubeUploadOptions {
   playlistId?: string;
 }
 
+export async function youtubeCancelUpload(): Promise<void> {
+  await invoke("youtube_cancel_upload");
+}
+
 export async function youtubeUploadVideo(
   pythonPath: string,
   videoPath: string,

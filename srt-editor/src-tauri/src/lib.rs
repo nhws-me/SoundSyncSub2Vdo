@@ -81,7 +81,8 @@ pub fn run() {
             youtube::youtube_auth_start,
             youtube::youtube_auth_logout,
             youtube::youtube_list_playlists,
-            youtube::youtube_upload_video
+            youtube::youtube_upload_video,
+            youtube::youtube_cancel_upload
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

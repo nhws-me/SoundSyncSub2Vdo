@@ -2,8 +2,35 @@ use serde::Serialize;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::thread;
 use tauri::{AppHandle, Emitter, Manager};
+
+static YOUTUBE_UPLOAD_PID: AtomicU32 = AtomicU32::new(0);
+static YOUTUBE_UPLOAD_CANCELLED: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn youtube_cancel_upload() {
+    YOUTUBE_UPLOAD_CANCELLED.store(true, Ordering::SeqCst);
+    let pid = YOUTUBE_UPLOAD_PID.swap(0, Ordering::SeqCst);
+    if pid != 0 {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let _ = Command::new("taskkill")
+                .args(["/F", "/T", "/PID", &pid.to_string()])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = Command::new("kill")
+                .args(["-TERM", &pid.to_string()])
+                .output();
+        }
+    }
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -113,6 +140,7 @@ pub async fn youtube_auth_start(
     let csec = client_secret.trim().to_string();
 
     tokio::task::spawn_blocking(move || {
+        YOUTUBE_UPLOAD_CANCELLED.store(false, Ordering::SeqCst);
         let script = r#"
 import http.server, json, os, sys, threading, urllib.parse, urllib.request, webbrowser
 
@@ -262,6 +290,7 @@ pub async fn youtube_list_playlists(
     let token_str = token_path.to_string_lossy().into_owned();
 
     tokio::task::spawn_blocking(move || {
+        YOUTUBE_UPLOAD_CANCELLED.store(false, Ordering::SeqCst);
         let script = r#"
 import json, sys, urllib.parse, urllib.request
 
@@ -373,6 +402,7 @@ pub async fn youtube_upload_video(
     let pl_id = playlist_id.unwrap_or_default().trim().to_string();
 
     tokio::task::spawn_blocking(move || {
+        YOUTUBE_UPLOAD_CANCELLED.store(false, Ordering::SeqCst);
         let script = r#"
 import json, os, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
@@ -605,6 +635,7 @@ print(json.dumps({
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("cannot launch {py}: {e}"))?;
+        YOUTUBE_UPLOAD_PID.store(child.id(), Ordering::SeqCst);
 
         let stdout = child.stdout.take().ok_or("missing stdout")?;
         let out_handle = thread::spawn(move || {
@@ -636,8 +667,12 @@ print(json.dumps({
         });
 
         let status = child.wait().map_err(|e| format!("wait failed: {e}"))?;
+        YOUTUBE_UPLOAD_PID.store(0, Ordering::SeqCst);
         let out_bytes = out_handle.join().unwrap_or_default();
         let err_lines = stderr_handle.map(|h| h.join().unwrap_or_default()).unwrap_or_default();
+        if YOUTUBE_UPLOAD_CANCELLED.load(Ordering::SeqCst) {
+            return Err("ยกเลิกการอัปโหลด YouTube แล้ว".to_string());
+        }
         if !status.success() {
             return Err(format!("อัปโหลด YouTube ไม่สำเร็จ: {}", err_lines.join(" | ")));
         }
