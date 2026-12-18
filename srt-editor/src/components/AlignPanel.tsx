@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   CheckCircle2,
@@ -34,6 +34,7 @@ import { generateBlocks } from "../lib/pipeline/generate";
 
 export function AlignPanel() {
   const mediaPath = useAppStore((s) => s.mediaPath);
+  const hasBlocks = useAppStore((s) => s.blocks.length > 0);
   const settings = useAppStore((s) => s.settings);
   const saveSettings = useAppStore((s) => s.saveSettings);
   const setBlocks = useAppStore((s) => s.setBlocks);
@@ -54,7 +55,16 @@ export function AlignPanel() {
   const setBatchField = useAppStore((s) => s.setBatchField);
   const t = useT();
 
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(
+    () => useAppStore.getState().blocks.length === 0,
+  );
+  const prevHasBlocksRef = useRef(hasBlocks);
+  useEffect(() => {
+    if (!prevHasBlocksRef.current && hasBlocks) {
+      setExpanded(false);
+    }
+    prevHasBlocksRef.current = hasBlocks;
+  }, [hasBlocks]);
   const [savedSrtModalPath, setSavedSrtModalPath] = useState<string | null>(null);
   const [activeRun, setActiveRun] = useState<"align" | "api" | "batchAlign" | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);
