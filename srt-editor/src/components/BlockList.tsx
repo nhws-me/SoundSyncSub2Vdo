@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { AlertTriangle, Scissors } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, LocateFixed, Scissors } from "lucide-react";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import { toast } from "../state/toasts";
@@ -20,6 +20,16 @@ export function BlockList() {
   const activeId = findActiveBlock(blocks, currentTime)?.id;
   const t = useT();
   const [qcFilter, setQcFilter] = useState<QcFilterMode>("all");
+  const [followPlayhead, setFollowPlayhead] = useState(true);
+  const listRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!followPlayhead || !activeId || !listRef.current) return;
+    const el = listRef.current.querySelector<HTMLElement>(
+      `[data-block-id="${CSS.escape(activeId)}"]`,
+    );
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [activeId, followPlayhead]);
 
   const qc = useMemo(() => analyzeBlocksQc(blocks), [blocks]);
 
@@ -56,7 +66,7 @@ export function BlockList() {
   }
 
   return (
-    <main className="block-list">
+    <main className="block-list" ref={listRef}>
       <div className="block-list-toolbar">
         <div className="qc-filter-group" role="group" aria-label="ตัวกรองคุณภาพซับ">
           <span className="qc-filter-label">
@@ -117,6 +127,16 @@ export function BlockList() {
               <Scissors size={12} /> แบ่งท่อนยาวอัตโนมัติ ({qc.tooLong})
             </button>
           )}
+          <button
+            type="button"
+            className={followPlayhead ? "qc-pill active" : "qc-pill"}
+            onClick={() => setFollowPlayhead((v) => !v)}
+            title="เปิด/ปิดการเลื่อนรายการซับอัตโนมัติตามตำแหน่งเสียงที่กำลังเล่น"
+            aria-pressed={followPlayhead}
+          >
+            <LocateFixed size={12} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+            เลื่อนตามเสียง
+          </button>
         </div>
       </div>
 

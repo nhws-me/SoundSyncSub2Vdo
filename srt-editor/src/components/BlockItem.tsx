@@ -135,7 +135,7 @@ export function BlockItem({
     .join(" ");
 
   return (
-    <div className={blockClass}>
+    <div className={blockClass} data-block-id={block.id}>
       <div className="block-head">
         <input
           type="checkbox"
