@@ -30,9 +30,22 @@ export function Toolbar() {
   const store = useAppStore();
   const t = useT();
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<
+    "general" | "advanced" | "accounts" | "transcription" | "translation" | "profiles" | "export"
+  >("general");
   const [showAbout, setShowAbout] = useState(false);
   const [openPicker, setOpenPicker] = useState<"theme" | "font" | null>(null);
   const pickerGroupRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onOpenSettings = (e: Event) => {
+      const tab = (e as CustomEvent<{ tab?: typeof settingsTab }>).detail?.tab;
+      setSettingsTab(tab ?? "general");
+      setShowSettings(true);
+    };
+    window.addEventListener("open-settings", onOpenSettings);
+    return () => window.removeEventListener("open-settings", onOpenSettings);
+  }, []);
 
   useEffect(() => {
     if (!openPicker) return;
@@ -179,7 +192,10 @@ export function Toolbar() {
       </div>
       <button
         className="icon-only"
-        onClick={() => setShowSettings(true)}
+        onClick={() => {
+          setSettingsTab("general");
+          setShowSettings(true);
+        }}
         title={t("toolbar.settings")}
         aria-label={t("toolbar.settings")}
       >
@@ -196,7 +212,10 @@ export function Toolbar() {
       <OpProgress />
       {showSettings && (
         <Suspense fallback={null}>
-          <SettingsDialog onClose={() => setShowSettings(false)} />
+          <SettingsDialog
+            initialTab={settingsTab}
+            onClose={() => setShowSettings(false)}
+          />
         </Suspense>
       )}
       {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}

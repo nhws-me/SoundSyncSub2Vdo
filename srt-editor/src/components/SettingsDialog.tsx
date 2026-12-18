@@ -77,7 +77,15 @@ import { translatedLanguages } from "../lib/blocks/translations";
 import { buildExportName } from "../lib/srt/naming";
 import { APP_VERSION } from "../lib/version";
 
-type Tab = "general" | "advanced" | "accounts" | "transcription" | "translation" | "profiles" | "export";
+export type SettingsTab =
+  | "general"
+  | "advanced"
+  | "accounts"
+  | "transcription"
+  | "translation"
+  | "profiles"
+  | "export";
+type Tab = SettingsTab;
 
 const TABS: { id: Tab; labelKey?: TKey; label?: string }[] = [
   { id: "general", labelKey: "settings.tab.general" },
@@ -112,7 +120,13 @@ const EMPTY_STAGE_UI: StageUi = {
   showKey: false,
 };
 
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+export function SettingsDialog({
+  onClose,
+  initialTab = "general",
+}: {
+  onClose: () => void;
+  initialTab?: SettingsTab;
+}) {
   const settings = useAppStore((s) => s.settings);
   const saveSettings = useAppStore((s) => s.saveSettings);
   const appendLog = useAppStore((s) => s.appendLog);
@@ -121,7 +135,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const blocks = useAppStore((s) => s.blocks);
   const t = useT();
 
-  const [tab, setTab] = useState<Tab>("general");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [draft, setDraft] = useState<Settings>(settings);
   const [profileName, setProfileName] = useState("");
   const [ctcEnv, setCtcEnv] = useState<CtcEnvStatus | null>(null);

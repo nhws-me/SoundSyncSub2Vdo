@@ -115,6 +115,29 @@ export function AlignPanel() {
   const [alignSettings, setAlignSettings] = useState<AlignmentSettings>(
     settings.alignment,
   );
+  const [ctcReady, setCtcReady] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    checkCtcEnv(alignSettings.pythonPath)
+      .then((env) => {
+        if (!cancelled) setCtcReady(env.pythonOk && env.modelReady);
+      })
+      .catch(() => {
+        if (!cancelled) setCtcReady(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [alignSettings.pythonPath]);
+
+  const geminiReady =
+    settings.transcription.provider === "acp" ||
+    settings.transcription.apiKey.trim().length > 0;
+
+  const openSettingsAt = (tab: "advanced" | "transcription") => {
+    window.dispatchEvent(new CustomEvent("open-settings", { detail: { tab } }));
+  };
 
   const maxChars = 70;
   const linesCount = parseTranscriptLines(transcript, maxChars).length;
@@ -593,6 +616,46 @@ export function AlignPanel() {
           </div>
 
           <div className="ui-card-group">
+            <button
+              type="button"
+              className="status-dot-btn"
+              onClick={() => openSettingsAt("advanced")}
+              title={
+                ctcReady === true
+                  ? "โมเดล CTC Forced Aligner พร้อมใช้งาน (คลิกเพื่อเปิดตั้งค่า)"
+                  : ctcReady === false
+                    ? "ยังไม่พร้อม: คลิกเพื่อตั้งค่า Python / ดาวน์โหลดโมเดล CTC"
+                    : "กำลังตรวจสอบสถานะโมเดล CTC…"
+              }
+            >
+              <span
+                className={
+                  ctcReady === true
+                    ? "status-dot ready"
+                    : ctcReady === false
+                      ? "status-dot warn"
+                      : "status-dot pending"
+                }
+              />
+              CTC
+            </button>
+
+            <button
+              type="button"
+              className="status-dot-btn"
+              onClick={() => openSettingsAt("advanced")}
+              title={
+                geminiReady
+                  ? "Gemini API Key พร้อมใช้งาน (คลิกเพื่อเปิดตั้งค่า)"
+                  : "ยังไม่ได้ตั้งค่า Gemini API Key (คลิกเพื่อเปิดตั้งค่า)"
+              }
+            >
+              <span
+                className={geminiReady ? "status-dot ready" : "status-dot warn"}
+              />
+              Gemini
+            </button>
+
             <button
               type="button"
               className={(activeRun === "align" || (activeRun === "batchAlign" && batchAlignMode === "txt2srt")) ? "danger" : "primary"}
