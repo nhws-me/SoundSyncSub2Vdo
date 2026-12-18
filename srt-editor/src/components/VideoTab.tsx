@@ -422,6 +422,7 @@ export function VideoTab() {
   const [showTech, setShowTech] = useState(false);
   const [showPhotoList, setShowPhotoList] = useState(false);
   const [photoFilter, setPhotoFilter] = useState("");
+  const [editingOutName, setEditingOutName] = useState(false);
   const [completedFiles, setCompletedFiles] = useState<string[]>([]);
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -1305,7 +1306,14 @@ export function VideoTab() {
               <input
                 type="text"
                 value={title}
-                onChange={(e) => setVideoField({ videoTitle: e.target.value })}
+                onChange={(e) => {
+                  const nextTitle = e.target.value;
+                  setVideoField(
+                    editingOutName
+                      ? { videoTitle: nextTitle }
+                      : { videoTitle: nextTitle, videoOutName: nextTitle },
+                  );
+                }}
                 placeholder={t("ambient.titleField")}
                 disabled={running}
               />
@@ -1421,16 +1429,53 @@ export function VideoTab() {
                 ต้องเลือกโฟลเดอร์บันทึกก่อนเริ่มเรนเดอร์
               </span>
             )}
-            <label className="style-ctrl">
-              <span>{t("ambient.outNameLabel")}</span>
-              <input
-                type="text"
-                value={outName}
-                onChange={(e) => setVideoField({ videoOutName: e.target.value })}
-                placeholder="filename"
-                disabled={running}
-              />
-            </label>
+            {editingOutName ? (
+              <div className="style-ctrl" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <span style={{ flexShrink: 0 }}>{t("ambient.outNameLabel")}</span>
+                <input
+                  type="text"
+                  value={outName}
+                  onChange={(e) => setVideoField({ videoOutName: e.target.value })}
+                  placeholder="filename"
+                  disabled={running}
+                  style={{ flex: 1 }}
+                />
+                <button
+                  type="button"
+                  disabled={running}
+                  onClick={() => {
+                    setEditingOutName(false);
+                    setVideoField({ videoOutName: title });
+                  }}
+                  title="ใช้ชื่อเดียวกับชื่อตอน"
+                >
+                  ใช้ตามชื่อตอน
+                </button>
+              </div>
+            ) : (
+              <div
+                className="muted"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  fontSize: 12,
+                }}
+              >
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  ชื่อไฟล์ที่จะบันทึก: <strong>{(outName || title || "output").trim()}.mp4</strong>
+                </span>
+                <button
+                  type="button"
+                  disabled={running}
+                  onClick={() => setEditingOutName(true)}
+                  style={{ flexShrink: 0 }}
+                >
+                  แก้ไขชื่อไฟล์
+                </button>
+              </div>
+            )}
             <label className="ambient-check-item">
               <input
                 type="checkbox"
