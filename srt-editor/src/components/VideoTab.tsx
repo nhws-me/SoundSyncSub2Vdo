@@ -28,6 +28,14 @@ import {
   type YouTubeUploadProgress,
 } from "../lib/youtube/client";
 import { buildYouTubeTemplate } from "../lib/youtube/templates";
+import {
+  extractFileName,
+  findUploadedEntry,
+  loadUploadHistory,
+  saveUploadHistory,
+  upsertUploadHistory,
+  type YouTubeUploadHistoryEntry,
+} from "../lib/youtube/history";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import { toast } from "../state/toasts";
@@ -728,6 +736,9 @@ export function VideoTab() {
   const [ytUploadedUrl, setYtUploadedUrl] = useState<string | null>(null);
   const [ytConnectedChannel, setYtConnectedChannel] = useState<string | null>(null);
   const [ytMinimized, setYtMinimized] = useState(false);
+  const [ytHistory, setYtHistory] = useState<YouTubeUploadHistoryEntry[]>(() =>
+    loadUploadHistory(),
+  );
 
   const openYouTubeModal = (filePath: string) => {
     const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");
@@ -803,6 +814,16 @@ export function VideoTab() {
         },
       );
       setYtUploadedUrl(res.url);
+      const nextHistory = upsertUploadHistory(ytHistory, {
+        filePath: ytUploadFile,
+        fileName: extractFileName(ytUploadFile),
+        title: ytTitle.trim() || fileStem(ytUploadFile),
+        videoId: res.videoId,
+        url: res.url,
+        uploadedAt: new Date().toISOString(),
+      });
+      setYtHistory(nextHistory);
+      saveUploadHistory(nextHistory);
       if (res.thumbnailApplied) {
         appendLog("ตั้งภาพปก YouTube อัตโนมัติจากฉากแรกเรียบร้อย", "ok");
       } else if (res.thumbnailWarning) {
@@ -2108,7 +2129,9 @@ export function VideoTab() {
               สร้างวิดีโอเสร็จเรียบร้อยแล้ว!
             </h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 240, overflowY: "auto" }}>
-              {completedFiles.map((file) => (
+              {completedFiles.map((file) => {
+                const uploaded = findUploadedEntry(ytHistory, file);
+                return (
                 <div
                   key={file}
                   style={{
@@ -2124,6 +2147,21 @@ export function VideoTab() {
                   <span style={{ flex: 1, fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={file}>
                     {file.split(/[\\/]/).pop()}
                   </span>
+                  {uploaded && (
+                    <button
+                      type="button"
+                      onClick={() => void openUrl(uploaded.url)}
+                      title={`อัปโหลดแล้ว: ${uploaded.url}`}
+                      style={{
+                        fontSize: 11,
+                        padding: "2px 6px",
+                        borderColor: "var(--ok)",
+                        color: "var(--ok)",
+                      }}
+                    >
+                      ✓ อัปโหลดแล้ว
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => openYouTubeModal(file)}
@@ -2145,7 +2183,8 @@ export function VideoTab() {
                     <FolderOpen size={13} /> โฟลเดอร์
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
             <div className="modal-actions" style={{ marginTop: 14 }}>
               <span className="spacer" />
@@ -2180,6 +2219,26 @@ export function VideoTab() {
               <div className="muted" style={{ fontSize: 12 }}>
                 ไฟล์: <strong>{ytUploadFile.split(/[\\/]/).pop()}</strong>
               </div>
+              {(() => {
+                const prev = findUploadedEntry(ytHistory, ytUploadFile);
+                if (!prev || ytUploadedUrl) return null;
+                return (
+                  <div
+                    className="video-missing-banner"
+                    style={{
+                      margin: 0,
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <span>⚠️ ไฟล์นี้เคยอัปโหลดขึ้น YouTube แล้ว (กันอัปโหลดซ้ำ)</span>
+                    <button type="button" onClick={() => void openUrl(prev.url)}>
+                      <ExternalLink size={12} /> ดูคลิปเดิม
+                    </button>
+                  </div>
+                );
+              })()}
               <label>
                 <span>ชื่อวิดีโอ (Title)</span>
                 <input
