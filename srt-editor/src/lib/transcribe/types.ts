@@ -23,6 +23,8 @@ export const TRANSCRIBE_PROVIDERS: ProviderSpec[] = PROVIDERS.filter(
 /** The strongly recommended default; shown as a hint in Settings. */
 export const RECOMMENDED_TRANSCRIBE_MODEL = DEFAULT_MODEL;
 
+export type DiarizationMode = "narrator" | "all";
+
 export interface TranscriptionSettings {
   provider: ProviderId;
   /** Endpoint root. Fixed by the preset unless it is a self-hosted one. */
@@ -32,6 +34,8 @@ export interface TranscriptionSettings {
   prompt: string;
   /** Optional domain vocabulary (comma or newline separated) appended to the prompt. */
   vocabulary: string;
+  /** Speaker handling mode: main narrator only or keep all conversation voices. */
+  diarizationMode?: DiarizationMode;
   /** Seconds of audio per request, 30–1800. */
   chunkSecs: number;
   /**
@@ -51,6 +55,7 @@ export const DEFAULT_TRANSCRIPTION: TranscriptionSettings = {
   model: DEFAULT_MODEL,
   prompt: DEFAULT_PROMPT,
   vocabulary: "",
+  diarizationMode: "narrator",
   chunkSecs: DEFAULT_CHUNK_SECS,
   agentCmd: "",
 };
@@ -67,6 +72,7 @@ export function normalizeTranscription(
     // Settings saved before 0.5.0 predate the field.
     agentCmd: settings.agentCmd ?? "",
     vocabulary: settings.vocabulary ?? "",
+    diarizationMode: settings.diarizationMode === "all" ? "all" : "narrator",
     chunkSecs: Math.min(
       MAX_CHUNK_SECS,
       Math.max(MIN_CHUNK_SECS, Math.round(settings.chunkSecs) || DEFAULT_CHUNK_SECS),

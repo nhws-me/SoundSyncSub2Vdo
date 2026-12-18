@@ -12,6 +12,8 @@ import {
   Plus,
   Square,
   Trash2,
+  User,
+  Users,
   WrapText,
   X,
 } from "lucide-react";
@@ -536,6 +538,58 @@ export function AlignPanel() {
             >
               <Plus size={13} /> เพิ่มศัพท์เฉพาะทาง ({vocabList.length})
             </button>
+
+            <div
+              className="qc-filter-group"
+              role="group"
+              aria-label="โหมดผู้พูด"
+              style={{ gap: 4 }}
+            >
+              <button
+                type="button"
+                disabled={running}
+                className={
+                  (settings.transcription.diarizationMode ?? "narrator") === "narrator"
+                    ? "qc-pill active"
+                    : "qc-pill"
+                }
+                onClick={() => {
+                  void saveSettings({
+                    ...settings,
+                    transcription: {
+                      ...settings.transcription,
+                      diarizationMode: "narrator",
+                    },
+                  });
+                }}
+                title="ถอดเสียงเฉพาะผู้บรรยายหลัก"
+              >
+                <User size={11} style={{ verticalAlign: "-1px", marginRight: 3 }} />
+                เฉพาะผู้บรรยายหลัก
+              </button>
+              <button
+                type="button"
+                disabled={running}
+                className={
+                  settings.transcription.diarizationMode === "all"
+                    ? "qc-pill active"
+                    : "qc-pill"
+                }
+                onClick={() => {
+                  void saveSettings({
+                    ...settings,
+                    transcription: {
+                      ...settings.transcription,
+                      diarizationMode: "all",
+                    },
+                  });
+                }}
+                title="เก็บทุกเสียงสนทนาในคลิป"
+              >
+                <Users size={11} style={{ verticalAlign: "-1px", marginRight: 3 }} />
+                เก็บทุกเสียงสนทนา
+              </button>
+            </div>
           </div>
 
           <div className="ui-card-group">
