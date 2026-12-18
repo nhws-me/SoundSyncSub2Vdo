@@ -56,6 +56,7 @@ pub fn run() {
             align::cancel_alignment,
             ambient::check_ambient_python,
             ambient::render_ambient_video,
+            ambient::preview_ambient_frame,
             ambient::cancel_ambient_video,
             ambient::cleanup_temp_files,
             ambient::preview_ambient_frame,

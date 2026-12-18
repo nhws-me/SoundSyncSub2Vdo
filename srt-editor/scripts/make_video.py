@@ -2797,11 +2797,12 @@ def unique_output_path(path: Path) -> Path:
 
 def main():
     parser = argparse.ArgumentParser(description="Generate dhamma-player style ambient lyrics video")
-    parser.add_argument("--audio", required=True, help="Path to audio file (.mp3, .wav, .m4a)")
+    parser.add_argument("--audio", required=False, help="Path to audio file (.mp3, .wav, .m4a)")
     parser.add_argument("--photo", help="Path to photo (if omitted, picks randomly from 02_luangpu_photos)")
     parser.add_argument("--srt", help="Path to .srt file (if omitted, matches audio stem in 03_srt_sub)")
     parser.add_argument("--out-dir", default=str(SCRIPT_DIR / "04_vdo_outputs"))
     parser.add_argument("--mode", choices=["long", "short", "vertical", "both"], default="both")
+    parser.add_argument("--preview-frame", default="", help="Render only the first frame (intro card / layout) to this PNG path and exit")
     parser.add_argument(
         "--theme",
         default="auto",
@@ -2831,7 +2832,9 @@ def main():
     parser.add_argument("--intro-cue", type=int, default=1, choices=[1, 2, 3], help="Cue number (1, 2, or 3) to transition from intro card into content")
     args = parser.parse_args()
 
-    audio_path = Path(args.audio)
+    if not args.preview_frame and not args.audio:
+        parser.error("--audio is required unless --preview-frame is specified")
+
     base_dir = SCRIPT_DIR
 
     if args.photo:
@@ -2849,6 +2852,41 @@ def main():
     photo_paths = order_photos_for_video(photo_paths)
     photo_path = photo_paths[0]
 
+    font_path = find_thai_font(args.font, args.font_family)
+
+    if args.preview_frame:
+        preview_mode = "long" if args.mode == "both" else args.mode
+        parts = [p.strip() for p in args.layout.split(",") if p.strip()]
+        base_layout = parts[0] if parts else "blend"
+        if base_layout in ("cycle", "card"):
+            base_layout = "card-left" if preview_mode == "long" else "card-top"
+        preview_layout = "intro-card" if args.intro_card else base_layout
+        width, height, _, _, _, _, _ = layout_geometry(
+            preview_mode,
+            base_layout if preview_layout == "intro-card" else preview_layout,
+        )
+        theme = resolve_theme(args.theme, photo_path)
+        bd = AnimatedBackdrop(
+            width,
+            height,
+            photo_path,
+            mode=preview_mode,
+            theme=theme,
+            layout=preview_layout,
+            title=args.title or "",
+            speaker=(args.speaker or "").strip(),
+            font_path=font_path,
+            portrait_opacity=args.portrait_opacity,
+        )
+        img = bd.render_bg(0.0, cycle_secs=args.cycle_secs)
+        out_p = Path(args.preview_frame)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        img.save(out_p, format="PNG")
+        print(f"PREVIEW_SAVED:{out_p}", flush=True)
+        return
+
+    audio_path = Path(args.audio)
+
     if args.srt:
         srt_path = Path(args.srt)
     else:
@@ -2856,7 +2894,6 @@ def main():
         if not srt_path.exists():
             raise FileNotFoundError(f"Matching SRT not found: {srt_path}")
 
-    font_path = find_thai_font(args.font, args.font_family)
     out_dir = Path(args.out_dir)
 
     out_stem = sanitize_filename_stem(args.out_name.strip() or audio_path.stem)
