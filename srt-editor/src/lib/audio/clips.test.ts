@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildClipRanges, buildMergedSubtitles } from "./clips";
+import {
+  buildClipRanges,
+  buildMergedSubtitles,
+  calculateTotalClipDuration,
+  formatClipDurationSummary,
+} from "./clips";
 import type { SubtitleBlock } from "../blocks/types";
 
 const sampleBlocks: SubtitleBlock[] = [
@@ -32,5 +37,20 @@ describe("buildMergedSubtitles", () => {
     expect(shifted[0]).toMatchObject({ id: "a", start: 0.1, end: 1.9, text: "First" });
     // Block c: [6.0, 8.5] with pad (0.1, 0.2) -> clip [5.9, 8.7] (dur 2.8) -> cue [2.2, 4.7]
     expect(shifted[1]).toMatchObject({ id: "c", start: 2.2, end: 4.7, text: "Third" });
+  });
+});
+
+describe("calculateTotalClipDuration & formatClipDurationSummary", () => {
+  it("sums durations of selected blocks with padding", () => {
+    const total = calculateTotalClipDuration(sampleBlocks, ["a", "c"], 0.1, 0.2);
+    // a: 2.1s, c: 2.8s -> 4.9s
+    expect(total).toBeCloseTo(4.9, 2);
+  });
+
+  it("formats seconds as M:SS and H:MM:SS", () => {
+    expect(formatClipDurationSummary(0)).toBe("0:00");
+    expect(formatClipDurationSummary(45.4)).toBe("0:45");
+    expect(formatClipDurationSummary(125)).toBe("2:05");
+    expect(formatClipDurationSummary(3665)).toBe("1:01:05");
   });
 });

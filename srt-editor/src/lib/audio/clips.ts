@@ -91,6 +91,35 @@ export function buildMergedSubtitles(
   });
 }
 
+export function calculateTotalClipDuration(
+  blocks: SubtitleBlock[],
+  selectedIds: string[],
+  padStartSec = 0,
+  padEndSec = 0,
+  maxDurationSec?: number,
+): number {
+  const ranges = buildClipRanges(
+    blocks,
+    selectedIds,
+    padStartSec,
+    padEndSec,
+    maxDurationSec,
+  );
+  return ranges.reduce((sum, r) => sum + Math.max(0, r.endSec - r.startSec), 0);
+}
+
+export function formatClipDurationSummary(totalSec: number): string {
+  const rounded = Math.max(0, Math.round(totalSec));
+  const hours = Math.floor(rounded / 3600);
+  const mins = Math.floor((rounded % 3600) / 60);
+  const secs = rounded % 60;
+  const ss = String(secs).padStart(2, "0");
+  if (hours > 0) {
+    return `${hours}:${String(mins).padStart(2, "0")}:${ss}`;
+  }
+  return `${mins}:${ss}`;
+}
+
 export async function exportAudioClips(params: {
   mediaPath: string;
   outDir: string;

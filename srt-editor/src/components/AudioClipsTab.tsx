@@ -21,7 +21,9 @@ import { saveTextFile } from "../lib/audio/tauri";
 import { PlayerPane } from "./PlayerPane";
 import {
   buildClipRanges,
+  calculateTotalClipDuration,
   exportAudioClips,
+  formatClipDurationSummary,
   type ClipExportMode,
   type ClipFormat,
   type ClipRange,
@@ -162,6 +164,17 @@ export function AudioClipsTab() {
   const activeBlock = activeIdx >= 0 ? blocks[activeIdx] : null;
   const exportCount =
     selectedBlockIds.length > 0 ? selectedBlockIds.length : blocks.length;
+  const selectedTotalSec = useMemo(
+    () =>
+      selectedBlockIds.length > 0
+        ? calculateTotalClipDuration(blocks, selectedBlockIds, padStart, padEnd)
+        : 0,
+    [blocks, selectedBlockIds, padStart, padEnd],
+  );
+  const exportTotalSec = useMemo(
+    () => calculateTotalClipDuration(blocks, selectedBlockIds, padStart, padEnd),
+    [blocks, selectedBlockIds, padStart, padEnd],
+  );
   const extendTargets =
     selectedBlockIds.length > 0
       ? selectedBlockIds
@@ -523,7 +536,12 @@ export function AudioClipsTab() {
           </button>
           <span className="spacer" />
           <span className="muted" style={{ fontSize: 12 }}>
-            เลือก {selectedBlockIds.length}/{blocks.length}
+            เลือก {selectedBlockIds.length}/{blocks.length} ท่อน
+            {selectedBlockIds.length > 0
+              ? ` (รวม ~${formatClipDurationSummary(selectedTotalSec)} นาที)`
+              : blocks.length > 0
+                ? ` (ทั้งหมด ~${formatClipDurationSummary(exportTotalSec)} นาที)`
+                : ""}
           </span>
         </div>
 
