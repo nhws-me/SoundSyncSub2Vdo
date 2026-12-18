@@ -69,11 +69,12 @@ import { translatedLanguages } from "../lib/blocks/translations";
 import { buildExportName } from "../lib/srt/naming";
 import { APP_VERSION } from "../lib/version";
 
-type Tab = "general" | "advanced" | "transcription" | "translation" | "profiles" | "export";
+type Tab = "general" | "advanced" | "accounts" | "transcription" | "translation" | "profiles" | "export";
 
 const TABS: { id: Tab; labelKey?: TKey; label?: string }[] = [
   { id: "general", labelKey: "settings.tab.general" },
-  { id: "advanced", label: "ตั้งค่าขั้นสูง" },
+  { id: "advanced", label: "ระบบ & AI" },
+  { id: "accounts", label: "เชื่อมต่อบัญชี" },
   { id: "transcription", labelKey: "settings.tab.transcription" },
   { id: "translation", labelKey: "settings.tab.translation" },
   { id: "profiles", labelKey: "settings.tab.profiles" },
@@ -145,6 +146,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (tab === "advanced") {
       void refreshCtcEnv(draft.alignment.pythonPath);
+    }
+    if (tab === "accounts") {
       void youtubeAuthStatus().then(setYtStatus).catch(() => {});
     }
   }, [tab, draft.alignment.pythonPath, refreshCtcEnv]);
@@ -749,10 +752,20 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                     placeholder="เช่น Case Study, ฝันในฝัน, ดุสิตบุรี"
                   />
                 </label>
+                <div className="muted" style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span>ต้องการปรับ Provider, Model หรือ Prompt ถอดเสียงเพิ่มเติม?</span>
+                  <button type="button" onClick={() => setTab("transcription")}>
+                    ไปที่แท็บถอดเสียง
+                  </button>
+                </div>
               </div>
+            </div>
+          )}
 
+          {tab === "accounts" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-                <strong>5. เชื่อมต่อ YouTube (YouTube Data API v3)</strong>
+                <strong>1. เชื่อมต่อ YouTube (YouTube Data API v3)</strong>
                 <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
                   สร้าง OAuth Client ID (ประเภท Desktop app) จาก Google Cloud Console ที่เปิดใช้ YouTube Data API v3 แล้วนำมากรอกด้านล่างเพื่อกดอัปโหลดจากหน้าทำวิดีโอได้ทันที
                 </div>
