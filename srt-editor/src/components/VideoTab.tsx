@@ -37,6 +37,8 @@ import {
   upsertUploadHistory,
   type YouTubeUploadHistoryEntry,
 } from "../lib/youtube/history";
+import { buildScheduleIso } from "../lib/youtube/schedule";
+import { useYouTubeQueueStore } from "../state/youtubeQueue";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import { toast } from "../state/toasts";
@@ -740,6 +742,11 @@ export function VideoTab() {
   const [ytHistory, setYtHistory] = useState<YouTubeUploadHistoryEntry[]>(() =>
     loadUploadHistory(),
   );
+  const [ytPublishAt, setYtPublishAt] = useState("");
+  const [batchScheduleStart, setBatchScheduleStart] = useState("");
+  const [batchScheduleDays, setBatchScheduleDays] = useState(1);
+  const enqueueYouTube = useYouTubeQueueStore((s) => s.enqueue);
+  const ytQueueItems = useYouTubeQueueStore((s) => s.items);
 
   const openYouTubeModal = (filePath: string) => {
     const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");
@@ -768,6 +775,7 @@ export function VideoTab() {
     setYtTags(tpl.tags);
     setYtPrivacy(ytCfg?.defaultPrivacy ?? "private");
     setYtCategory("22");
+    setYtPublishAt("");
     setYtProgress(null);
     setYtUploadedUrl(null);
     setYtConnectedChannel(null);
@@ -783,6 +791,62 @@ export function VideoTab() {
         }
       })
       .catch(() => setYtConnectedChannel(""));
+  };
+
+  const enqueueSingleYouTubeUpload = () => {
+    if (!ytUploadFile) return;
+    const tags = ytTags
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const publishIso = buildScheduleIso(ytPublishAt, 0, 0);
+    enqueueYouTube([
+      {
+        filePath: ytUploadFile,
+        title: ytTitle.trim() || fileStem(ytUploadFile),
+        description: ytDesc,
+        tags,
+        privacyStatus: ytPrivacy,
+        categoryId: ytCategory,
+        autoThumbnail: ytAutoThumbnail,
+        playlistId: ytPlaylistId || undefined,
+        publishAt: publishIso,
+      },
+    ]);
+    toast.info(`ส่ง "${ytTitle.trim() || fileStem(ytUploadFile)}" เข้าคิวอัปโหลด YouTube แล้ว`);
+    setYtUploadFile(null);
+  };
+
+  const enqueueAllCompletedYouTube = () => {
+    if (completedFiles.length === 0) return;
+    const ytCfg = settings.youtube;
+    const items = completedFiles.map((filePath, idx) => {
+      const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");
+      const tpl = buildYouTubeTemplate(
+        filePath,
+        stem,
+        ytCfg?.defaultDescription ?? "",
+        ytCfg?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้",
+      );
+      const tags = tpl.tags
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const publishIso = buildScheduleIso(batchScheduleStart, idx, batchScheduleDays);
+      return {
+        filePath,
+        title: stem,
+        description: tpl.description,
+        tags,
+        privacyStatus: ytCfg?.defaultPrivacy ?? "private",
+        categoryId: ytCategory,
+        autoThumbnail: ytAutoThumbnail,
+        playlistId: ytPlaylistId || undefined,
+        publishAt: publishIso,
+      };
+    });
+    enqueueYouTube(items);
+    toast.ok(`ส่ง ${items.length} ไฟล์เข้าคิวอัปโหลด YouTube แล้ว`);
   };
 
   const runYouTubeUpload = async () => {
@@ -812,6 +876,7 @@ export function VideoTab() {
           madeForKids: false,
           autoThumbnail: ytAutoThumbnail,
           playlistId: ytPlaylistId || undefined,
+          publishAt: buildScheduleIso(ytPublishAt, 0, 0),
         },
       );
       setYtUploadedUrl(res.url);
@@ -2130,7 +2195,7 @@ export function VideoTab() {
         </div>
       )}
 
-      {completedFiles.length > 0 && !ytUploadFile && (
+      {completedFiles.length > 0 && (!ytUploadFile || ytMinimized) && (
         <div className="modal-backdrop">
           <div className="modal modal-narrow" onClick={(e) => e.stopPropagation()}>
             <h2>
@@ -2195,7 +2260,62 @@ export function VideoTab() {
                 );
               })}
             </div>
+            {completedFiles.length > 1 && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  border: "1px solid var(--border)",
+                  background: "var(--bg-raised)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 600 }}>
+                  อัปโหลดทั้งหมดเข้าคิว YouTube ({completedFiles.length} ไฟล์)
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <label style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <span>ตั้งเวลาเริ่ม (ไม่บังคับ):</span>
+                    <input
+                      type="datetime-local"
+                      value={batchScheduleStart}
+                      onChange={(e) => setBatchScheduleStart(e.target.value)}
+                    />
+                  </label>
+                  {batchScheduleStart && (
+                    <label style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <span>ห่างกัน</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={30}
+                        value={batchScheduleDays}
+                        onChange={(e) => setBatchScheduleDays(Math.max(1, Number(e.target.value) || 1))}
+                        style={{ width: 52 }}
+                      />
+                      <span>วัน/ตอน</span>
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={enqueueAllCompletedYouTube}
+                    style={{ marginLeft: "auto" }}
+                  >
+                    <Upload size={13} /> ส่งทั้งหมดเข้าคิว YouTube
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="modal-actions" style={{ marginTop: 14 }}>
+              {ytQueueItems.length > 0 && (
+                <span className="muted" style={{ fontSize: 11.5 }}>
+                  คิว YouTube: {ytQueueItems.filter((it) => it.status === "done").length}/{ytQueueItems.length}
+                </span>
+              )}
               <span className="spacer" />
               <button type="button" onClick={() => setCompletedFiles([])}>
                 ปิด
@@ -2332,6 +2452,15 @@ export function VideoTab() {
                   ))}
                 </select>
               </label>
+              <label>
+                <span>ตั้งเวลาเผยแพร่ (Schedule — ไม่บังคับ)</span>
+                <input
+                  type="datetime-local"
+                  value={ytPublishAt}
+                  onChange={(e) => setYtPublishAt(e.target.value)}
+                  disabled={ytUploading}
+                />
+              </label>
               <label className="ambient-check-item">
                 <input
                   type="checkbox"
@@ -2392,6 +2521,14 @@ export function VideoTab() {
                   ปิด
                 </button>
               )}
+              <button
+                type="button"
+                disabled={ytUploading || !ytTitle.trim()}
+                onClick={enqueueSingleYouTubeUpload}
+                title="ส่งเข้าคิวทำงานเบื้องหลังและกลับไปจัดการไฟล์อื่นต่อได้ทันที"
+              >
+                ส่งเข้าคิว (เบื้องหลัง)
+              </button>
               <button
                 type="button"
                 className="primary"

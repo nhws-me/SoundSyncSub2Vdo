@@ -34,6 +34,7 @@ import { FindReplaceBar } from "./components/FindReplaceBar";
 import { TimingDialog } from "./components/TimingDialog";
 import { Splitter } from "./components/Splitter";
 import { Toasts } from "./components/Toasts";
+import { YouTubeUploadFloat } from "./components/YouTubeUploadFloat";
 import "./App.css";
 
 let booted = false;
@@ -423,6 +424,7 @@ function App() {
       {showTiming && <TimingDialog onClose={() => setShowTiming(false)} />}
       {dragging && <div className="drop-overlay">{t("player.drop")}</div>}
       <Toasts />
+      <YouTubeUploadFloat />
     </div>
   );
 }

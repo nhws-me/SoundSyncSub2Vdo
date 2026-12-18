@@ -57,6 +57,7 @@ export interface YouTubeUploadOptions {
   madeForKids?: boolean;
   autoThumbnail?: boolean;
   playlistId?: string;
+  publishAt?: string;
 }
 
 export async function youtubeCancelUpload(): Promise<void> {
@@ -84,5 +85,6 @@ export async function youtubeUploadVideo(
     madeForKids: options?.madeForKids ?? false,
     autoThumbnail: options?.autoThumbnail ?? true,
     playlistId: options?.playlistId || undefined,
+    publishAt: options?.publishAt || undefined,
   });
 }

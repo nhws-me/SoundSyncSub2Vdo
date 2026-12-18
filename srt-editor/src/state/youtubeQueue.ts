@@ -1,0 +1,197 @@
+import { create } from "zustand";
+import { listen } from "@tauri-apps/api/event";
+import {
+  youtubeCancelUpload,
+  youtubeUploadVideo,
+  type YouTubeUploadProgress,
+} from "../lib/youtube/client";
+import {
+  extractFileName,
+  loadUploadHistory,
+  saveUploadHistory,
+  upsertUploadHistory,
+} from "../lib/youtube/history";
+import { useAppStore } from "./store";
+import { toast } from "./toasts";
+
+export interface YouTubeQueueItem {
+  id: string;
+  filePath: string;
+  title: string;
+  description: string;
+  tags: string[];
+  privacyStatus: "private" | "unlisted" | "public";
+  categoryId: string;
+  autoThumbnail: boolean;
+  playlistId?: string;
+  publishAt?: string;
+  status: "queued" | "uploading" | "done" | "error" | "cancelled";
+  url?: string;
+  error?: string;
+}
+
+interface YouTubeQueueState {
+  items: YouTubeQueueItem[];
+  activeId: string | null;
+  progress: YouTubeUploadProgress | null;
+  startedAt: number | null;
+  running: boolean;
+  cancelRequested: boolean;
+  enqueue: (items: Omit<YouTubeQueueItem, "id" | "status">[]) => void;
+  cancelActiveOrAll: () => Promise<void>;
+  clearFinished: () => void;
+}
+
+let seq = 0;
+
+export const useYouTubeQueueStore = create<YouTubeQueueState>((set, get) => ({
+  items: [],
+  activeId: null,
+  progress: null,
+  startedAt: null,
+  running: false,
+  cancelRequested: false,
+
+  enqueue: (newItems) => {
+    const wrapped: YouTubeQueueItem[] = newItems.map((it) => ({
+      ...it,
+      id: `yt-${Date.now()}-${++seq}`,
+      status: "queued",
+    }));
+    set((s) => ({
+      items: [...s.items, ...wrapped],
+      cancelRequested: false,
+    }));
+    if (!get().running) {
+      void processQueue();
+    }
+  },
+
+  cancelActiveOrAll: async () => {
+    set((s) => ({
+      cancelRequested: true,
+      items: s.items.map((it) =>
+        it.status === "queued" ? { ...it, status: "cancelled" } : it,
+      ),
+    }));
+    await youtubeCancelUpload().catch(() => {});
+  },
+
+  clearFinished: () => {
+    set((s) => ({
+      items: s.items.filter(
+        (it) => it.status === "queued" || it.status === "uploading",
+      ),
+    }));
+  },
+}));
+
+async function processQueue() {
+  if (useYouTubeQueueStore.getState().running) return;
+  useYouTubeQueueStore.setState({ running: true, cancelRequested: false });
+
+  const unlisten = await listen<YouTubeUploadProgress>(
+    "youtube-upload-progress",
+    (e) => {
+      useYouTubeQueueStore.setState({ progress: e.payload });
+    },
+  );
+
+  try {
+    while (true) {
+      const state = useYouTubeQueueStore.getState();
+      if (state.cancelRequested) break;
+      const next = state.items.find((it) => it.status === "queued");
+      if (!next) break;
+
+      useYouTubeQueueStore.setState((s) => ({
+        activeId: next.id,
+        startedAt: Date.now(),
+        progress: { pct: 0, label: "กำลังเชื่อมต่อ YouTube API…" },
+        items: s.items.map((it) =>
+          it.id === next.id ? { ...it, status: "uploading" } : it,
+        ),
+      }));
+
+      const appState = useAppStore.getState();
+      try {
+        const res = await youtubeUploadVideo(
+          appState.settings.alignment.pythonPath,
+          next.filePath,
+          next.title,
+          next.description,
+          next.tags,
+          next.privacyStatus,
+          {
+            categoryId: next.categoryId,
+            defaultLanguage: "th",
+            madeForKids: false,
+            autoThumbnail: next.autoThumbnail,
+            playlistId: next.playlistId,
+            publishAt: next.publishAt,
+          },
+        );
+
+        const prevHistory = loadUploadHistory();
+        const updatedHistory = upsertUploadHistory(prevHistory, {
+          filePath: next.filePath,
+          fileName: extractFileName(next.filePath),
+          title: next.title,
+          videoId: res.videoId,
+          url: res.url,
+          uploadedAt: new Date().toISOString(),
+        });
+        saveUploadHistory(updatedHistory);
+
+        useYouTubeQueueStore.setState((s) => ({
+          items: s.items.map((it) =>
+            it.id === next.id ? { ...it, status: "done", url: res.url } : it,
+          ),
+        }));
+        appState.appendLog(`อัปโหลด YouTube สำเร็จ: ${res.url}`, "ok");
+        if (res.thumbnailApplied) {
+          appState.appendLog("ตั้งภาพปก YouTube อัตโนมัติจากฉากแรกเรียบร้อย", "ok");
+        } else if (res.thumbnailWarning) {
+          appState.appendLog(`[YouTube Thumbnail] ${res.thumbnailWarning}`, "info");
+        }
+        if (res.playlistAdded) {
+          appState.appendLog("เพิ่มวิดีโอเข้า Playlist YouTube เรียบร้อย", "ok");
+        } else if (res.playlistWarning) {
+          appState.appendLog(`[YouTube Playlist] ${res.playlistWarning}`, "info");
+        }
+        toast.ok(`อัปโหลด YouTube สำเร็จ: ${next.title}`);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        const isCancelled = useYouTubeQueueStore.getState().cancelRequested;
+        useYouTubeQueueStore.setState((s) => ({
+          items: s.items.map((it) =>
+            it.id === next.id
+              ? {
+                  ...it,
+                  status: isCancelled ? "cancelled" : "error",
+                  error: msg,
+                }
+              : it,
+          ),
+        }));
+        appState.appendLog(
+          isCancelled
+            ? `ยกเลิกการอัปโหลด YouTube: ${next.title}`
+            : `อัปโหลด YouTube ไม่สำเร็จ (${next.title}): ${msg}`,
+          isCancelled ? "info" : "err",
+        );
+        if (!isCancelled) {
+          toast.err(msg);
+        }
+      }
+    }
+  } finally {
+    unlisten();
+    useYouTubeQueueStore.setState({
+      running: false,
+      activeId: null,
+      startedAt: null,
+      progress: null,
+    });
+  }
+}

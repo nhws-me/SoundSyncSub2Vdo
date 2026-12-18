@@ -368,6 +368,7 @@ pub async fn youtube_upload_video(
     made_for_kids: Option<bool>,
     auto_thumbnail: Option<bool>,
     playlist_id: Option<String>,
+    publish_at: Option<String>,
 ) -> Result<YouTubeUploadResult, String> {
     let token_path = token_file_path(&app)?;
     if !token_path.exists() {
@@ -400,13 +401,14 @@ pub async fn youtube_upload_video(
     let auto_thumb = if auto_thumbnail.unwrap_or(true) { "1" } else { "0" }.to_string();
     let ffmpeg_bin = crate::audio::resolve_bin("ffmpeg");
     let pl_id = playlist_id.unwrap_or_default().trim().to_string();
+    let pub_at = publish_at.unwrap_or_default().trim().to_string();
 
     tokio::task::spawn_blocking(move || {
         YOUTUBE_UPLOAD_CANCELLED.store(false, Ordering::SeqCst);
         let script = r#"
 import json, os, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
-token_path, video_path, title, description, tags_json, privacy, cat_id, lang, for_kids, auto_thumb, ffmpeg_bin, pl_id = sys.argv[1:13]
+token_path, video_path, title, description, tags_json, privacy, cat_id, lang, for_kids, auto_thumb, ffmpeg_bin, pl_id, pub_at = sys.argv[1:14]
 with open(token_path, "r", encoding="utf-8") as f:
     tok = json.load(f)
 
@@ -445,8 +447,9 @@ meta = {
         "defaultAudioLanguage": lang or "th",
     },
     "status": {
-        "privacyStatus": privacy,
+        "privacyStatus": "private" if pub_at else privacy,
         "selfDeclaredMadeForKids": for_kids == "1",
+        **({"publishAt": pub_at} if pub_at else {}),
     },
 }
 meta_bytes = json.dumps(meta, ensure_ascii=False).encode("utf-8")
@@ -630,6 +633,7 @@ print(json.dumps({
                 &auto_thumb,
                 &ffmpeg_bin,
                 &pl_id,
+                &pub_at,
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
