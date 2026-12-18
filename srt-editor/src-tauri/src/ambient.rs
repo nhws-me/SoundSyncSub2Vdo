@@ -1,3 +1,4 @@
+use base64::Engine;
 use crate::audio;
 use serde::Serialize;
 use std::io::{BufRead, BufReader};
@@ -34,6 +35,22 @@ pub fn cleanup_temp_files(paths: Vec<String>) -> usize {
         }
     }
     removed
+}
+
+/// Remove any leftover `ambient-*` or `preview-*` temp directories from previous
+/// runs (e.g. if the app was force-closed mid-render). Safe to call on startup.
+pub fn purge_old_ambient_temp_dirs() {
+    let root = std::env::temp_dir().join("srt-editor");
+    let Ok(entries) = std::fs::read_dir(&root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if name_str.starts_with("ambient-") || name_str.starts_with("preview-") {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
 }
 
 #[tauri::command]
@@ -320,4 +337,79 @@ pub async fn render_ambient_video(
     })
     .await
     .map_err(|e| format!("ambient render task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn preview_ambient_frame(
+    app: AppHandle,
+    python_path: String,
+    photo_path: String,
+    job: AmbientJobSpec,
+    font_family: String,
+    title: String,
+    speaker: String,
+    cycle_secs: u32,
+    intro_card: Option<bool>,
+) -> Result<String, String> {
+    let script_path = resolve_make_video_script(&app)?;
+    let py = if python_path.trim().is_empty() {
+        "python".to_string()
+    } else {
+        python_path.trim().to_string()
+    };
+
+    tokio::task::spawn_blocking(move || {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let temp_dir = std::env::temp_dir()
+            .join("srt-editor")
+            .join(format!("preview-{stamp}"));
+        std::fs::create_dir_all(&temp_dir)
+            .map_err(|e| format!("cannot create temp dir: {e}"))?;
+        let _temp_guard = TempDirGuard(temp_dir.clone());
+        let out_png = temp_dir.join("preview.png");
+
+        let mut cmd = Command::new(&py);
+        cmd.arg(&script_path)
+            .args(["--photo", &photo_path])
+            .args(["--mode", &job.mode])
+            .args(["--layout", &job.layout])
+            .args(["--theme", &job.theme])
+            .args(["--font-family", &font_family])
+            .args(["--portrait-opacity", &format!("{:.2}", job.portrait_opacity)])
+            .args(["--cycle-secs", &cycle_secs.max(5).to_string()])
+            .args(["--preview-frame", &out_png.to_string_lossy()]);
+
+        if !title.trim().is_empty() {
+            cmd.args(["--title", title.trim()]);
+        }
+        if !speaker.trim().is_empty() {
+            cmd.args(["--speaker", speaker.trim()]);
+        }
+        if intro_card.unwrap_or(false) {
+            cmd.arg("--intro-card");
+        }
+
+        cmd.env("PYTHONUNBUFFERED", "1")
+            .env("PYTHONUTF8", "1")
+            .env("PYTHONIOENCODING", "utf-8");
+
+        let out = cmd
+            .output()
+            .map_err(|e| format!("cannot launch {py}: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "สร้างภาพตัวอย่างไม่สำเร็จ: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+        let bytes = std::fs::read(&out_png)
+            .map_err(|e| format!("cannot read preview image: {e}"))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+        Ok(format!("data:image/png;base64,{b64}"))
+    })
+    .await
+    .map_err(|e| format!("preview task failed: {e}"))?
 }

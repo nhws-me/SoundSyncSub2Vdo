@@ -23,6 +23,7 @@ pub fn run() {
             let handle = app.handle().clone();
             app.manage(db::init(&handle)?);
             audio::purge_old_temp_chunks();
+            ambient::purge_old_ambient_temp_dirs();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -57,11 +58,13 @@ pub fn run() {
             ambient::render_ambient_video,
             ambient::cancel_ambient_video,
             ambient::cleanup_temp_files,
+            ambient::preview_ambient_frame,
             translate::translate_chat,
             translate::list_models,
             files::save_text_file,
             files::read_text_file,
             files::path_exists,
+            files::delete_file_if_exists,
             info::app_info,
             db::db_version,
             db::project_save,

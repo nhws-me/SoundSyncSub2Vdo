@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  Eye,
   Film,
   FolderOpen,
   Image as ImageIcon,
@@ -640,6 +641,11 @@ export function VideoTab() {
   const [presetNameInput, setPresetNameInput] = useState("");
   const [completedFiles, setCompletedFiles] = useState<string[]>([]);
   const [selectedOnly, setSelectedOnly] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
+  const [previewRatio, setPreviewRatio] = useState<"16:9" | "1:1" | "9:16">("16:9");
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkMsg, setCheckMsg] = useState<{ ok: boolean; text: string } | null>(
     null,
@@ -1144,6 +1150,55 @@ export function VideoTab() {
         videoStopRequested: false,
         videoProgress: null,
       });
+    }
+  };
+
+  const runPreviewFrame = async (ratio: "16:9" | "1:1" | "9:16") => {
+    if (effectivePhotos.length === 0) {
+      toast.err("กรุณาเลือกรูปภาพก่อนดูตัวอย่างการ์ดแรก");
+      return;
+    }
+    setPreviewOpen(true);
+    setPreviewRatio(ratio);
+    setPreviewLoading(true);
+    setPreviewError(null);
+    const job =
+      ratio === "16:9"
+        ? {
+            mode: "long",
+            layout: layouts16x9.join(",") || "blend",
+            theme: themes16x9.join(",") || "auto",
+            ...style16x9,
+          }
+        : ratio === "1:1"
+          ? {
+              mode: "short",
+              layout: layouts1x1.join(",") || "blend",
+              theme: themes1x1.join(",") || "auto",
+              ...style1x1,
+            }
+          : {
+              mode: "vertical",
+              layout: layouts9x16.join(",") || "blend",
+              theme: themes9x16.join(",") || "auto",
+              ...style9x16,
+            };
+    try {
+      const dataUrl = await invoke<string>("preview_ambient_frame", {
+        pythonPath,
+        photoPath: effectivePhotos[0],
+        job,
+        fontFamily: font,
+        title: renderedTitle || title || "ตัวอย่างชื่อตอน",
+        speaker,
+        cycleSecs,
+        introCard,
+      });
+      setPreviewDataUrl(dataUrl);
+    } catch (e) {
+      setPreviewError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPreviewLoading(false);
     }
   };
 
@@ -1808,20 +1863,39 @@ export function VideoTab() {
                   {stopping ? t("toolbar.stopping") : t("toolbar.stop")}
                 </button>
               ) : (
-                <button
-                  className="primary"
-                  onClick={renderVideo}
-                  disabled={
-                    !outDir ||
-                    (!use16x9 && !use1x1 && !use9x16) ||
-                    (!isBatchMode && (!effectiveAudio || !hasSubtitles || effectivePhotos.length === 0))
-                  }
-                >
-                  <Film size={14} />{" "}
-                  {isBatchMode
-                    ? t("batchVideo.run", { count: selectedBatch.length })
-                    : t("ambient.renderBtn")}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void runPreviewFrame(
+                        use16x9 ? "16:9" : use9x16 ? "9:16" : "1:1",
+                      )
+                    }
+                    disabled={effectivePhotos.length === 0 || previewLoading}
+                    title="สร้างภาพตัวอย่างเฟรมแรก (รูปโปรไฟล์ + ชื่อตอน + ฟอนต์ + สี) ภายใน ~1 วินาที"
+                  >
+                    {previewLoading ? (
+                      <Loader2 size={14} className="spin" />
+                    ) : (
+                      <Eye size={14} />
+                    )}{" "}
+                    ดูตัวอย่างการ์ดแรก
+                  </button>
+                  <button
+                    className="primary"
+                    onClick={renderVideo}
+                    disabled={
+                      !outDir ||
+                      (!use16x9 && !use1x1 && !use9x16) ||
+                      (!isBatchMode && (!effectiveAudio || !hasSubtitles || effectivePhotos.length === 0))
+                    }
+                  >
+                    <Film size={14} />{" "}
+                    {isBatchMode
+                      ? t("batchVideo.run", { count: selectedBatch.length })
+                      : t("ambient.renderBtn")}
+                  </button>
+                </>
               )}
             </div>
 
@@ -1905,6 +1979,84 @@ export function VideoTab() {
           </div>
         </div>
       </div>
+
+      {previewOpen && (
+        <div
+          className="modal-backdrop"
+          style={{ zIndex: 1250 }}
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="modal"
+            style={{ maxWidth: 760, width: "92vw" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Eye size={16} /> ตัวอย่างการ์ดแรก ({previewRatio})
+              </span>
+              <span style={{ display: "inline-flex", gap: 4 }}>
+                {(["16:9", "1:1", "9:16"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={previewRatio === r ? "primary" : ""}
+                    disabled={previewLoading}
+                    onClick={() => void runPreviewFrame(r)}
+                    style={{ fontSize: 12, padding: "3px 8px" }}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </span>
+            </h2>
+            <div
+              style={{
+                marginTop: 10,
+                minHeight: 280,
+                maxHeight: "68vh",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "var(--bg-sunken, #111)",
+                borderRadius: 8,
+                overflow: "hidden",
+                padding: 8,
+              }}
+            >
+              {previewLoading ? (
+                <div className="muted" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Loader2 size={18} className="spin" /> กำลังสร้างภาพตัวอย่างเฟรมแรก…
+                </div>
+              ) : previewError ? (
+                <div className="form-error" style={{ padding: 12 }}>
+                  {previewError}
+                </div>
+              ) : previewDataUrl ? (
+                <img
+                  src={previewDataUrl}
+                  alt="Preview First Frame"
+                  style={{
+                    maxWidth: "100%",
+                    maxHeight: "64vh",
+                    objectFit: "contain",
+                    borderRadius: 6,
+                  }}
+                />
+              ) : null}
+            </div>
+            <div className="modal-actions" style={{ marginTop: 12 }}>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {introCard ? "โหมดการ์ดชื่อเรื่อง (Intro Card)" : "โหมดหน้าเนื้อหา (เฟรมแรก)"}
+              </span>
+              <span className="spacer" />
+              <button type="button" onClick={() => setPreviewOpen(false)}>
+                ปิด
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {completedFiles.length > 0 && !ytUploadFile && (
         <div className="modal-backdrop">
