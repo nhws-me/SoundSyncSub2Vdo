@@ -15,9 +15,12 @@ import {
   RotateCcw,
   Save,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
+import { readTextFile, saveTextFile } from "../lib/audio/tauri";
 import {
   checkCtcEnv,
   downloadCtcModel,
@@ -30,7 +33,12 @@ import {
   type YouTubeAuthStatus,
 } from "../lib/youtube/client";
 import { GPU_PROFILES, matchGpuProfile } from "../lib/align/types";
-import { useAppStore, type Settings } from "../state/store";
+import {
+  DEFAULT_SETTINGS,
+  mergeSettings,
+  useAppStore,
+  type Settings,
+} from "../state/store";
 import { ProviderLogo } from "./ProviderLogo";
 import { toast } from "../state/toasts";
 import { useT } from "../state/useT";
@@ -210,6 +218,50 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       setGeminiTestMsg(e instanceof Error ? e.message : String(e));
     } finally {
       setGeminiTestBusy(false);
+    }
+  };
+
+  const handleExportSettings = async () => {
+    try {
+      const path = await save({
+        defaultPath: "soundsync-settings-backup.json",
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (!path) return;
+      const payload = {
+        app: "SoundSyncSub2Vdo",
+        version: APP_VERSION,
+        exportedAt: new Date().toISOString(),
+        settings: draft,
+      };
+      await saveTextFile(path, JSON.stringify(payload, null, 2));
+      toast.ok("สำรองการตั้งค่าและคลังศัพท์เป็นไฟล์ .json เรียบร้อยแล้ว");
+    } catch (e) {
+      toast.err(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleImportSettings = async () => {
+    try {
+      const path = await open({
+        multiple: false,
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (typeof path !== "string") return;
+      const raw = await readTextFile(path);
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const incoming =
+        parsed && typeof parsed === "object" && parsed.settings && typeof parsed.settings === "object"
+          ? (parsed.settings as Partial<Settings>)
+          : (parsed as Partial<Settings>);
+      if (!incoming || typeof incoming !== "object") {
+        throw new Error("รูปแบบไฟล์ .json ไม่ถูกต้อง");
+      }
+      const merged = mergeSettings(DEFAULT_SETTINGS, incoming);
+      setDraft(merged);
+      toast.ok("กู้คืนการตั้งค่าและคลังศัพท์แล้ว — กด Save เพื่อบันทึกใช้งาน");
+    } catch (e) {
+      toast.err(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -1019,6 +1071,20 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 )}
                 <small className="muted">{t("settings.overlayHint")}</small>
               </fieldset>
+              <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 8, marginTop: 6 }}>
+                <strong>สำรอง / กู้คืนการตั้งค่าและคลังศัพท์ (.json)</strong>
+                <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                  ส่งออกค่าตั้งค่าทั้งหมดรวมถึงคลังคำศัพท์เฉพาะทางเป็นไฟล์ .json สำหรับย้ายเครื่องหรือกู้คืนภายหลัง
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" onClick={() => void handleExportSettings()}>
+                    <Download size={14} /> ส่งออกการตั้งค่า (.json)
+                  </button>
+                  <button type="button" onClick={() => void handleImportSettings()}>
+                    <Upload size={14} /> นำเข้าการตั้งค่า (.json)
+                  </button>
+                </div>
+              </div>
             </>
           )}
 
