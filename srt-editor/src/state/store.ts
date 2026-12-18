@@ -127,6 +127,11 @@ export interface Settings {
     defaultTags: string;
     defaultDescription: string;
   };
+  /** Default caption & hashtags for TikTok uploads (separate from YouTube). */
+  tiktok?: {
+    defaultCaption: string;
+    defaultHashtags: string;
+  };
 }
 
 const SETTINGS_KEY = "srt-editor.settings";
@@ -158,6 +163,10 @@ export const DEFAULT_SETTINGS: Settings = {
     defaultPrivacy: "private",
     defaultTags: "ธรรมะ, เคสสตั๊ดดี้",
     defaultDescription: "",
+  },
+  tiktok: {
+    defaultCaption: "",
+    defaultHashtags: "#ธรรมะ #เคสสตั๊ดดี้",
   },
 };
 
@@ -213,6 +222,12 @@ export function mergeSettings(
     },
     batchOptions: { ...base.batchOptions, ...(current.batchOptions ?? {}) },
     alignment: { ...base.alignment, ...(current.alignment ?? {}) },
+    youtube: base.youtube
+      ? { ...base.youtube, ...(current.youtube ?? {}) }
+      : current.youtube,
+    tiktok: base.tiktok
+      ? { ...base.tiktok, ...(current.tiktok ?? {}) }
+      : current.tiktok,
   };
   // A stored snapshot could carry anything; the attribute ends up on <html>.
   if (!isThemeMode(merged.theme)) merged.theme = base.theme;

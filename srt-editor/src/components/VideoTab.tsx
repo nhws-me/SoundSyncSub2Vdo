@@ -779,13 +779,15 @@ export function VideoTab() {
 
   const openTikTokHelper = async (filePath: string) => {
     const stem = renderedTitle || fileStem(filePath);
-    const tagText = (settings.youtube?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้")
-      .split(/[\n,;]+/)
+    const defaultCaption = (settings.tiktok?.defaultCaption ?? "").trim();
+    const rawHashtags = settings.tiktok?.defaultHashtags ?? "#ธรรมะ #เคสสตั๊ดดี้";
+    const tagText = rawHashtags
+      .split(/[\n,;\s]+/)
       .map((s) => s.trim())
       .filter(Boolean)
-      .map((s) => `#${s.replace(/\s+/g, "")}`)
+      .map((s) => (s.startsWith("#") ? s : `#${s}`))
       .join(" ");
-    const captionText = tagText ? `${stem} ${tagText}` : stem;
+    const captionText = [stem, defaultCaption, tagText].filter(Boolean).join(" ");
     try {
       await navigator.clipboard.writeText(captionText);
       toast.ok("คัดลอกชื่อคลิป + แฮชแท็ก และเปิดโฟลเดอร์ไฟล์ให้แล้ว (ลากไฟล์วางใน TikTok Studio ได้เลย)");

@@ -134,6 +134,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     defaultTags: "ธรรมะ, เคสสตั๊ดดี้",
     defaultDescription: "",
   };
+  const tiktokCfg = draft.tiktok ?? {
+    defaultCaption: "",
+    defaultHashtags: "#ธรรมะ #เคสสตั๊ดดี้",
+  };
 
   const refreshCtcEnv = useCallback(async (pyPath: string) => {
     setCtcChecking(true);
@@ -899,6 +903,35 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                     </button>
                   )}
                 </div>
+              </div>
+
+              <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+                <strong>2. ตั้งค่าเริ่มต้นสำหรับ TikTok</strong>
+                <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                  กำหนดแคปชันและแฮชแท็กเริ่มต้นสำหรับคัดลอกอัตโนมัติเมื่อกดปุ่ม TikTok (แยกจากแท็กของ YouTube)
+                </div>
+                <label>
+                  <span>แคปชันเริ่มต้น (ต่อท้ายชื่อตอน)</span>
+                  <textarea
+                    rows={2}
+                    value={tiktokCfg.defaultCaption}
+                    onChange={(e) =>
+                      patch({ tiktok: { ...tiktokCfg, defaultCaption: e.target.value } })
+                    }
+                    placeholder="เช่น ฟังธรรมะสบายๆ ก่อนนอน"
+                  />
+                </label>
+                <label>
+                  <span>แฮชแท็กเริ่มต้น (คั่นด้วยเว้นวรรค หรือลูกน้ำ ,)</span>
+                  <input
+                    type="text"
+                    value={tiktokCfg.defaultHashtags}
+                    onChange={(e) =>
+                      patch({ tiktok: { ...tiktokCfg, defaultHashtags: e.target.value } })
+                    }
+                    placeholder="#ธรรมะ #เคสสตั๊ดดี้ #ข้อคิดดีๆ"
+                  />
+                </label>
               </div>
             </div>
           )}
