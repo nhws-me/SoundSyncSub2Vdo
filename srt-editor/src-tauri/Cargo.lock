@@ -3503,7 +3503,7 @@ dependencies = [
 
 [[package]]
 name = "srt-editor"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "base64 0.22.1",
  "reqwest 0.12.28",
