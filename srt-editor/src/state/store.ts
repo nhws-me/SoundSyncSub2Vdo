@@ -46,6 +46,11 @@ import {
   type AmbientFontId,
   type AmbientStyleConfig,
 } from "../lib/ambient/types";
+import { DEFAULT_LAYOUTS_BY_ASPECT } from "../lib/ambient/layouts";
+import {
+  defaultSubtitleConfigForAspect,
+  type SubtitleDisplayConfig,
+} from "../lib/ambient/subtitleMode";
 import type { BatchVideoItem } from "../lib/ambient/batch";
 import type { ModelProfile } from "../lib/profiles";
 import {
@@ -309,6 +314,9 @@ interface AppState {
   videoStyle16x9: AmbientStyleConfig;
   videoStyle1x1: AmbientStyleConfig;
   videoStyle9x16: AmbientStyleConfig;
+  videoSubtitle16x9: SubtitleDisplayConfig;
+  videoSubtitle1x1: SubtitleDisplayConfig;
+  videoSubtitle9x16: SubtitleDisplayConfig;
   videoIntroCard: boolean;
   videoIntroCue: 1 | 2 | 3;
   videoFont: AmbientFontId;
@@ -396,6 +404,9 @@ interface AppState {
         | "videoStyle16x9"
         | "videoStyle1x1"
         | "videoStyle9x16"
+        | "videoSubtitle16x9"
+        | "videoSubtitle1x1"
+        | "videoSubtitle9x16"
         | "videoIntroCard"
         | "videoIntroCue"
         | "videoFont"
@@ -519,15 +530,18 @@ export const useAppStore = create<AppState>((set) => ({
   videoUse16x9: true,
   videoUse1x1: true,
   videoUse9x16: true,
-  videoLayouts16x9: ["blend", "card-left", "card-right", "card-top", "mini-top"],
-  videoLayouts1x1: ["blend", "card-top", "mini-top"],
-  videoLayouts9x16: ["blend", "card-top", "mini-top"],
+  videoLayouts16x9: [...DEFAULT_LAYOUTS_BY_ASPECT["16:9"]],
+  videoLayouts1x1: [...DEFAULT_LAYOUTS_BY_ASPECT["1:1"]],
+  videoLayouts9x16: [...DEFAULT_LAYOUTS_BY_ASPECT["9:16"]],
   videoThemes16x9: ["procedural"],
   videoThemes1x1: ["procedural"],
   videoThemes9x16: ["procedural"],
   videoStyle16x9: DEFAULT_LONG_STYLE,
   videoStyle1x1: DEFAULT_SHORT_STYLE,
   videoStyle9x16: DEFAULT_SHORT_STYLE,
+  videoSubtitle16x9: defaultSubtitleConfigForAspect("16:9"),
+  videoSubtitle1x1: defaultSubtitleConfigForAspect("1:1"),
+  videoSubtitle9x16: defaultSubtitleConfigForAspect("9:16"),
   videoIntroCard: true,
   videoIntroCue: 1,
   videoFont: "sarabun",

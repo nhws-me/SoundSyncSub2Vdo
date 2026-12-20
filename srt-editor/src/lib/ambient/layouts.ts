@@ -20,9 +20,17 @@ export const FULL_BG_LAYOUTS: readonly FullBgLayoutId[] = [
 ];
 
 export const DEFAULT_LAYOUTS_BY_ASPECT: Record<AspectRatioKey, readonly AmbientLayoutId[]> = {
-  "16:9": ["blend", "card-left", "card-right", "card-top", "mini-top"],
-  "1:1": ["blend", "card-top", "mini-top"],
-  "9:16": ["blend", "card-top", "mini-top"],
+  "16:9": [
+    "blend",
+    "card-left",
+    "card-right",
+    "card-top",
+    "mini-top",
+    "full-bg",
+    "full-bg-blur",
+  ],
+  "1:1": ["blend", "card-top", "mini-top", "full-bg", "full-bg-blur"],
+  "9:16": ["blend", "card-top", "mini-top", "full-bg", "full-bg-blur"],
 };
 
 export function isCardLayout(id: string): id is CardLayoutId {
@@ -158,7 +166,7 @@ export function toggleMainCategory(
     }
     const restore = (remembered?.fullBgSubtypes ?? []).filter(isFullBgLayout);
     const toAdd: FullBgLayoutId[] =
-      restore.length > 0 ? restore : ["full-bg"];
+      restore.length > 0 ? restore : [...FULL_BG_LAYOUTS];
     return normalizeLayoutsForAspect([...current, ...toAdd], aspect);
   }
 

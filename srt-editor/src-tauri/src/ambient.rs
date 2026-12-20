@@ -167,6 +167,12 @@ pub struct AmbientJobSpec {
     pub mode: String,
     pub layout: String,
     pub theme: String,
+    #[serde(default)]
+    pub subtitle_mode: Option<String>,
+    #[serde(default)]
+    pub text_align: Option<String>,
+    #[serde(default)]
+    pub font_size: Option<u32>,
     pub active_color: String,
     pub active_opacity: f64,
     pub inactive_color: String,
@@ -244,6 +250,16 @@ pub async fn render_ambient_video(
                 .args(["--fps", &fps.max(15).to_string()])
                 .args(["--cycle-secs", &cycle_secs.max(5).to_string()])
                 .args(["--encoder", &encoder]);
+
+            if let Some(sub_mode) = job.subtitle_mode.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                cmd.args(["--subtitle-mode", sub_mode]);
+            }
+            if let Some(align) = job.text_align.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                cmd.args(["--text-align", align]);
+            }
+            if let Some(fs) = job.font_size.filter(|&v| v > 0) {
+                cmd.args(["--font-size", &fs.clamp(32, 96).to_string()]);
+            }
 
             if !out_name.trim().is_empty() {
                 cmd.args(["--out-name", out_name.trim()]);
@@ -385,9 +401,23 @@ pub async fn preview_ambient_frame(
             .args(["--layout", &job.layout])
             .args(["--theme", &job.theme])
             .args(["--font-family", &font_family])
+            .args(["--active-color", &job.active_color])
+            .args(["--active-opacity", &format!("{:.2}", job.active_opacity)])
+            .args(["--inactive-color", &job.inactive_color])
+            .args(["--inactive-opacity", &format!("{:.2}", job.inactive_opacity)])
             .args(["--portrait-opacity", &format!("{:.2}", job.portrait_opacity)])
             .args(["--cycle-secs", &cycle_secs.max(5).to_string()])
             .args(["--preview-frame", &out_png.to_string_lossy()]);
+
+        if let Some(sub_mode) = job.subtitle_mode.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            cmd.args(["--subtitle-mode", sub_mode]);
+        }
+        if let Some(align) = job.text_align.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            cmd.args(["--text-align", align]);
+        }
+        if let Some(fs) = job.font_size.filter(|&v| v > 0) {
+            cmd.args(["--font-size", &fs.clamp(32, 96).to_string()]);
+        }
 
         if !title.trim().is_empty() {
             cmd.args(["--title", title.trim()]);

@@ -10,6 +10,15 @@ import {
   toggleMainCategory,
 } from "./layouts";
 
+describe("DEFAULT_LAYOUTS_BY_ASPECT", () => {
+  it("includes both full-bg and full-bg-blur by default for all aspect ratios", () => {
+    for (const aspect of ["16:9", "1:1", "9:16"] as const) {
+      expect(DEFAULT_LAYOUTS_BY_ASPECT[aspect]).toContain("full-bg");
+      expect(DEFAULT_LAYOUTS_BY_ASPECT[aspect]).toContain("full-bg-blur");
+    }
+  });
+});
+
 describe("normalizeLayoutsForAspect", () => {
   it("preserves valid layouts including full-bg and full-bg-blur", () => {
     expect(
@@ -109,6 +118,7 @@ describe("toggleMainCategory", () => {
     expect(toggleMainCategory(["blend"], "full-bg", "1:1")).toEqual([
       "blend",
       "full-bg",
+      "full-bg-blur",
     ]);
   });
 });

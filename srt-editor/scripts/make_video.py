@@ -98,8 +98,20 @@ def draw_lines_rgba(
     pixel_size: int,
     rgba: Tuple[int, int, int, int],
     center_x: Optional[int] = None,
+    align: str = "left",
+    right_x: Optional[int] = None,
 ) -> Image.Image:
     """Render lines with native Windows DirectWrite/HarfBuzz shaping via PyQt6 when available."""
+    def _line_x(line_w: float) -> int:
+        if center_x is not None:
+            return int(round(center_x - line_w / 2.0))
+        if align == "center":
+            return int(round((width - line_w) / 2.0))
+        if align == "right":
+            rx = right_x if right_x is not None else (width - x)
+            return int(round(rx - line_w))
+        return x
+
     qf = make_qt_font(font_path, pixel_size)
     if qf is not None:
         qimg = QImage(width, height, QImage.Format.Format_RGBA8888)
@@ -113,7 +125,7 @@ def draw_lines_rgba(
         ascent = fm.ascent()
         ty = y_start
         for ln in lines:
-            lx = int(round(center_x - fm.horizontalAdvance(ln) / 2.0)) if center_x is not None else x
+            lx = _line_x(float(fm.horizontalAdvance(ln)))
             painter.drawText(lx, ty + ascent, ln)
             ty += line_step
         painter.end()
@@ -126,7 +138,7 @@ def draw_lines_rgba(
     draw = ImageDraw.Draw(img)
     ty = y_start
     for ln in lines:
-        lx = int(round(center_x - pil_font.getlength(ln) / 2.0)) if center_x is not None else x
+        lx = _line_x(float(pil_font.getlength(ln)))
         draw.text((lx, ty), ln, font=pil_font, fill=rgba)
         ty += line_step
     return img
@@ -870,6 +882,7 @@ class AnimatedBackdrop:
                 Image.open(photo_path).convert("RGB"),
                 (width, height),
                 method=Image.Resampling.LANCZOS,
+                centering=(0.5, 0.0),
             )
             if layout == "full-bg-blur":
                 blur_radius = max(4.0, min(width, height) * 0.007)
@@ -1288,6 +1301,7 @@ class RenderedCueLayout:
     active_color: Tuple[int, int, int] = (255, 255, 255)
     inactive_color: Tuple[int, int, int] = (96, 94, 96)
     lazy_cpu: bool = False
+    text_align: str = "left"
 
 
 _CPU_LAYOUT_ASSET_CACHE = OrderedDict()
@@ -1350,6 +1364,7 @@ def build_cue_layouts(
     inactive_rgb: Tuple[int, int, int] = (96, 94, 96),
     use_gpu: bool = True,
     lazy_cpu: bool = False,
+    text_align: str = "left",
 ) -> List[RenderedCueLayout]:
     font = ImageFont.truetype(font_path, font_size)
     qfont = make_qt_font(font_path, font_size)
@@ -1381,6 +1396,8 @@ def build_cue_layouts(
             font_path,
             font_size,
             (inactive_rgb[0], inactive_rgb[1], inactive_rgb[2], 225),
+            align=text_align,
+            right_x=pane_width - pad,
         )
 
         # Active sprite (scaled 1.045x, dreamy translucent glow + 1.3px blur)
@@ -1396,6 +1413,8 @@ def build_cue_layouts(
             font_path,
             active_px,
             (active_rgb[0], active_rgb[1], active_rgb[2], 255),
+            align=text_align,
+            right_x=pane_width - pad,
         )
 
         sprite_np = {}
@@ -1534,6 +1553,7 @@ def build_cue_layouts(
                 active_color=active_rgb,
                 inactive_color=inactive_rgb,
                 lazy_cpu=lazy_cpu,
+                text_align=text_align,
             )
         )
         cur_y += block_h + cue_gap
@@ -1570,6 +1590,8 @@ def _get_cpu_layout_assets(layout: RenderedCueLayout):
         layout.font_path,
         layout.font_size,
         (*layout.inactive_color, 225),
+        align=layout.text_align,
+        right_x=layout.pane_width - pad,
     )
     raw_active = draw_lines_rgba(
         layout.pane_width,
@@ -1581,6 +1603,8 @@ def _get_cpu_layout_assets(layout: RenderedCueLayout):
         layout.font_path,
         active_px,
         (*layout.active_color, 255),
+        align=layout.text_align,
+        right_x=layout.pane_width - pad,
     )
 
     glow = raw_active.filter(ImageFilter.GaussianBlur(radius=10.0))
@@ -1637,6 +1661,8 @@ def _get_gpu_layout_assets(layout: RenderedCueLayout):
         layout.font_path,
         layout.font_size,
         (*layout.inactive_color, 225),
+        align=layout.text_align,
+        right_x=layout.pane_width - pad,
     )
     raw_active = draw_lines_rgba(
         layout.pane_width,
@@ -1648,6 +1674,8 @@ def _get_gpu_layout_assets(layout: RenderedCueLayout):
         layout.font_path,
         active_px,
         (*layout.active_color, 255),
+        align=layout.text_align,
+        right_x=layout.pane_width - pad,
     )
     dev = torch.device("cuda")
     base_nchw = (
@@ -2051,6 +2079,401 @@ def composite_lyrics(
     return Image.fromarray(arr, mode="RGB")
 
 
+def resolve_subtitle_mode(raw: str) -> str:
+    parts = [p.strip().lower() for p in (raw or "").split(",") if p.strip()]
+    valid: List[str] = []
+    for p in parts:
+        if p == "subtitle":
+            valid.append("subtitle-static")
+        elif p in ("lyrics", "subtitle-static", "subtitle-wave"):
+            valid.append(p)
+    if not valid:
+        return "lyrics"
+    if len(valid) == 1:
+        return valid[0]
+    return random.choice(valid)
+
+
+def resolve_text_align(raw: str, mode: str) -> str:
+    val = (raw or "").strip().lower()
+    if val in ("left", "center", "right"):
+        return val
+    return "left" if mode == "long" else "center"
+
+
+class CinemaSubtitleRenderer:
+    """
+    YouTube / Netflix cinema-style subtitle renderer:
+    - Subtle dark cinema gradient band along the bottom edge of the frame
+    - Centered 1-2 line auto-wrapped text using --active-color (and --active-opacity in wave mode)
+    - Static mode: crisp text with drop shadow
+    - Wave mode: dreamy glow + karaoke horizontal sweep + vertical wave lift (CPU & CUDA GPU)
+    - Fast LRU sprite caching for both PyTorch CUDA and NumPy CPU pipelines
+    """
+
+    def __init__(
+        self,
+        width: int,
+        height: int,
+        mode: str,
+        cues: List[Cue],
+        font_path: str,
+        font_size: Optional[int] = None,
+        active_rgb: Tuple[int, int, int] = (255, 255, 255),
+        active_opacity: float = 0.72,
+        wave: bool = False,
+    ):
+        self.width = width
+        self.height = height
+        self.mode = mode
+        self.cues = cues
+        self.font_path = font_path
+        self.active_rgb = active_rgb
+        self.active_opacity = max(0.1, min(1.0, active_opacity))
+        self.wave = wave
+        self._last_cue_idx = 0
+
+        if font_size is not None and font_size > 0:
+            self.base_px = max(32, min(96, int(font_size)))
+        elif mode == "long":
+            self.base_px = 56
+        elif mode == "vertical":
+            self.base_px = 50
+        else:  # short 1:1
+            self.base_px = 56
+
+        self.min_px = max(28, int(round(self.base_px * 0.78)))
+        self.max_text_w = int(width * (0.84 if mode == "long" else 0.88))
+        self.bottom_margin = int(height * (0.095 if mode == "vertical" else 0.062))
+        self.grad_h = int(height * (0.24 if mode == "vertical" else 0.28))
+        self.grad_y0 = max(0, height - self.grad_h)
+
+        # Pre-compute smooth bottom cinema gradient multiplier (transparent -> 68% black)
+        ys = np.linspace(0.0, 1.0, self.grad_h, dtype=np.float32)
+        grad_alpha = (ys ** 1.45) * 0.68
+        self._grad_mul_cpu = (1.0 - grad_alpha)[:, None, None].astype(np.float32)
+        self._grad_mul_gpu = None
+
+        self._cpu_cache: OrderedDict[
+            int, Tuple[np.ndarray, np.ndarray, int, int, List[Tuple[int, int, int, int, float, float]]]
+        ] = OrderedDict()
+        self._gpu_cache: OrderedDict[
+            int, Tuple[object, object, int, int, List[Tuple[int, int, int, int, float, float]]]
+        ] = OrderedDict()
+        self._cache_limit = 64
+
+        batch_tokenize_thai([p for c in cues for p in c.text.split("\n") if p])
+
+    def _find_active_cue(self, t: float) -> Tuple[int, float, float]:
+        if not self.cues:
+            return -1, 0.0, 0.0
+        n = len(self.cues)
+        start_i = self._last_cue_idx
+        if 0 <= start_i < n:
+            c = self.cues[start_i]
+            if c.start <= t <= c.end:
+                return start_i, self._cue_fade(t, c), self._cue_sweep(t, c)
+            if start_i + 1 < n:
+                c_next = self.cues[start_i + 1]
+                if c_next.start <= t <= c_next.end:
+                    self._last_cue_idx = start_i + 1
+                    return start_i + 1, self._cue_fade(t, c_next), self._cue_sweep(t, c_next)
+        for i, c in enumerate(self.cues):
+            if c.start <= t <= c.end:
+                self._last_cue_idx = i
+                return i, self._cue_fade(t, c), self._cue_sweep(t, c)
+        return -1, 0.0, 0.0
+
+    @staticmethod
+    def _cue_fade(t: float, cue: Cue) -> float:
+        dur = max(0.05, cue.end - cue.start)
+        fade_in = min(0.08, dur * 0.25)
+        fade_out = min(0.06, dur * 0.25)
+        alpha = 1.0
+        if fade_in > 0.0 and (t - cue.start) < fade_in:
+            alpha = min(alpha, max(0.0, (t - cue.start) / fade_in))
+        if fade_out > 0.0 and (cue.end - t) < fade_out:
+            alpha = min(alpha, max(0.0, (cue.end - t) / fade_out))
+        return alpha
+
+    @staticmethod
+    def _cue_sweep(t: float, cue: Cue) -> float:
+        dur = max(0.25, cue.end - cue.start)
+        return max(0.0, min(1.0, (t - cue.start) / dur))
+
+    def _render_cue_rgba(
+        self, cue: Cue
+    ) -> Tuple[Image.Image, int, List[Tuple[int, int, int, int, float, float]]]:
+        chosen_px = self.base_px
+        chosen_lines = [cue.text]
+        while chosen_px >= self.min_px:
+            pil_font = ImageFont.truetype(self.font_path, chosen_px)
+            qfont = make_qt_font(self.font_path, chosen_px)
+            lines = wrap_text(cue.text, pil_font, self.max_text_w, qfont=qfont)
+            chosen_lines = lines
+            if len(lines) <= 2:
+                break
+            chosen_px -= 4
+
+        line_step = int(round(chosen_px * 1.36))
+        block_h = len(chosen_lines) * line_step
+        pad_y = 28 if self.wave else 18
+        spr_h = block_h + pad_y * 2
+        center_x = self.width // 2
+
+        if self.wave:
+            raw_active = draw_lines_rgba(
+                self.width,
+                spr_h,
+                chosen_lines,
+                0,
+                pad_y,
+                line_step,
+                self.font_path,
+                chosen_px,
+                (*self.active_rgb, 255),
+                center_x=center_x,
+            )
+            glow_layer = raw_active.filter(ImageFilter.GaussianBlur(radius=10.0))
+            glow_layer.putalpha(
+                glow_layer.getchannel("A").point(lambda v: int(v * 0.38))
+            )
+            soft_text = raw_active.filter(ImageFilter.GaussianBlur(radius=1.3))
+            soft_text.putalpha(
+                soft_text.getchannel("A").point(lambda v: int(v * self.active_opacity))
+            )
+            combined = Image.alpha_composite(glow_layer, soft_text)
+
+            raw_arr = np.asarray(raw_active, dtype=np.uint8)
+            col_has_text = np.where(raw_arr[..., 3].max(axis=0) > 10)[0]
+            x_min = int(col_has_text[0]) if len(col_has_text) > 0 else 0
+            x_max = int(col_has_text[-1]) if len(col_has_text) > 0 else 0
+
+            line_weights = [max(1, len(ln.strip())) for ln in chosen_lines]
+            total_w = float(sum(line_weights)) or 1.0
+            line_bands: List[Tuple[int, int, int, int, float, float]] = []
+            acc_w = 0.0
+            for li, lw_val in enumerate(line_weights):
+                ry0 = 0 if li == 0 else max(0, pad_y + li * line_step - 4)
+                ry1 = (
+                    spr_h
+                    if li == len(chosen_lines) - 1
+                    else min(spr_h, pad_y + (li + 1) * line_step - 4)
+                )
+                band_cols = np.where(raw_arr[ry0:ry1, :, 3].max(axis=0) > 10)[0]
+                bx0 = int(band_cols[0]) if len(band_cols) > 0 else x_min
+                bx1 = int(band_cols[-1]) if len(band_cols) > 0 else x_max
+                ws = acc_w / total_w
+                acc_w += lw_val
+                we = acc_w / total_w
+                line_bands.append((ry0, ry1, bx0, bx1, ws, we))
+        else:
+            shadow_img = draw_lines_rgba(
+                self.width,
+                spr_h,
+                chosen_lines,
+                0,
+                pad_y + 2,
+                line_step,
+                self.font_path,
+                chosen_px,
+                (0, 0, 0, 200),
+                center_x=center_x,
+            ).filter(ImageFilter.GaussianBlur(radius=2.5))
+
+            text_img = draw_lines_rgba(
+                self.width,
+                spr_h,
+                chosen_lines,
+                0,
+                pad_y,
+                line_step,
+                self.font_path,
+                chosen_px,
+                (*self.active_rgb, 255),
+                center_x=center_x,
+            )
+            combined = Image.alpha_composite(shadow_img, text_img)
+            line_bands = []
+
+        y_top = max(0, self.height - self.bottom_margin - block_h - pad_y)
+        return combined, y_top, line_bands
+
+    def _get_cpu_sprite(
+        self, cue_idx: int
+    ) -> Tuple[np.ndarray, np.ndarray, int, int, List[Tuple[int, int, int, int, float, float]]]:
+        cached = self._cpu_cache.get(cue_idx)
+        if cached is not None:
+            self._cpu_cache.move_to_end(cue_idx)
+            return cached
+        img, y_top, line_bands = self._render_cue_rgba(self.cues[cue_idx])
+        arr = np.asarray(img, dtype=np.float32)
+        rgb = arr[..., :3].copy()
+        alp = (arr[..., 3:4] / 255.0).copy()
+        entry = (rgb, alp, y_top, img.height, line_bands)
+        self._cpu_cache[cue_idx] = entry
+        while len(self._cpu_cache) > self._cache_limit:
+            self._cpu_cache.popitem(last=False)
+        return entry
+
+    def _get_gpu_sprite(self, cue_idx: int, dev):
+        cached = self._gpu_cache.get(cue_idx)
+        if cached is not None:
+            self._gpu_cache.move_to_end(cue_idx)
+            return cached
+        img, y_top, line_bands = self._render_cue_rgba(self.cues[cue_idx])
+        arr = np.asarray(img, dtype=np.float32)
+        rgb_t = torch.from_numpy(arr[..., :3].copy()).to(dev)
+        alp_t = torch.from_numpy((arr[..., 3:4] / 255.0).copy()).to(dev)
+        entry = (rgb_t, alp_t, y_top, img.height, line_bands)
+        self._gpu_cache[cue_idx] = entry
+        while len(self._gpu_cache) > self._cache_limit:
+            self._gpu_cache.popitem(last=False)
+        return entry
+
+    def composite_arr(self, bg_arr: np.ndarray, t: float) -> np.ndarray:
+        # 1. Subtle cinema dark gradient at bottom edge
+        if self.grad_h > 0:
+            bot = bg_arr[self.grad_y0 : self.height].astype(np.float32)
+            bg_arr[self.grad_y0 : self.height] = np.clip(
+                bot * self._grad_mul_cpu, 0, 255
+            ).astype(np.uint8)
+
+        # 2. Active subtitle cue centered at bottom
+        cue_idx, cue_alpha, sweep_pct = self._find_active_cue(t)
+        if cue_idx < 0 or cue_alpha <= 0.01:
+            return bg_arr
+
+        rgb, alp, y_top, spr_h, bands = self._get_cpu_sprite(cue_idx)
+        if self.wave and bands:
+            rgb = rgb.copy()
+            alp = alp.copy()
+            xs = np.arange(rgb.shape[1], dtype=np.float32)
+            cue_taper = 1.0 if sweep_pct <= 0.62 else max(0.0, (1.0 - sweep_pct) / 0.38)
+            cue_taper = (cue_taper * cue_taper * (3.0 - 2.0 * cue_taper)) ** 1.4
+            for ry0, ry1, bx0, bx1, ws, we in bands:
+                if bx1 <= bx0 or ry1 <= ry0:
+                    continue
+                lsweep = max(0.0, min(1.0, (sweep_pct - ws) / max(1e-4, we - ws)))
+                if lsweep <= 0.0:
+                    alp[ry0:ry1, :, :] *= 0.42
+                    continue
+                span = max(1, bx1 - bx0)
+                pos = (xs - bx0) / span
+                s0 = lsweep
+                s1 = lsweep + 0.12
+                mul = np.where(
+                    pos <= s0,
+                    1.0,
+                    np.where(pos >= s1, 0.42, 1.0 - 0.58 * (pos - s0) / 0.12),
+                )
+                if lsweep >= 1.0:
+                    alp[ry0:ry1, :, :] = np.clip(alp[ry0:ry1, :, :] * mul[None, :, None], 0.0, 1.0)
+                    continue
+                taper = 1.0 if lsweep <= 0.72 else max(0.0, (1.0 - lsweep) / 0.28)
+                taper = taper * taper * (3.0 - 2.0 * taper) * cue_taper
+                wave_env = np.exp(-((pos - lsweep) / 0.11) ** 2) * taper
+                mul = mul * (1.0 + 0.24 * wave_env)
+                alp[ry0:ry1, :, :] = np.clip(alp[ry0:ry1, :, :] * mul[None, :, None], 0.0, 1.0)
+                shift_f = wave_env * 4.5
+                if float(shift_f.max()) > 0.05:
+                    band_h = ry1 - ry0
+                    s_lo = np.floor(shift_f).astype(np.int32)
+                    frac = (shift_f - s_lo)[None, :, None]
+                    ys = np.arange(band_h, dtype=np.int32)[:, None]
+                    y_lo = np.clip(ys + s_lo[None, :], 0, band_h - 1)
+                    y_hi = np.clip(y_lo + 1, 0, band_h - 1)
+                    col_idx = np.arange(rgb.shape[1], dtype=np.int32)[None, :]
+                    r_band = rgb[ry0:ry1]
+                    a_band = alp[ry0:ry1]
+                    rgb[ry0:ry1] = r_band[y_lo, col_idx] * (1.0 - frac) + r_band[y_hi, col_idx] * frac
+                    alp[ry0:ry1] = a_band[y_lo, col_idx] * (1.0 - frac) + a_band[y_hi, col_idx] * frac
+
+        y1 = max(0, y_top)
+        y2 = min(self.height, y_top + spr_h)
+        if y2 <= y1:
+            return bg_arr
+        sy1 = y1 - y_top
+        sy2 = sy1 + (y2 - y1)
+        a_slice = alp[sy1:sy2] * cue_alpha
+        r_slice = rgb[sy1:sy2]
+        dst = bg_arr[y1:y2].astype(np.float32)
+        bg_arr[y1:y2] = np.clip(dst * (1.0 - a_slice) + r_slice * a_slice, 0, 255).astype(np.uint8)
+        return bg_arr
+
+    def composite_gpu(self, bg_t, t: float):
+        dev = bg_t.device
+        # 1. Subtle cinema dark gradient at bottom edge
+        if self.grad_h > 0:
+            if self._grad_mul_gpu is None:
+                self._grad_mul_gpu = torch.from_numpy(self._grad_mul_cpu).to(dev)
+            bg_t[self.grad_y0 : self.height] = (
+                bg_t[self.grad_y0 : self.height] * self._grad_mul_gpu
+            ).clamp(0.0, 255.0)
+
+        # 2. Active subtitle cue centered at bottom
+        cue_idx, cue_alpha, sweep_pct = self._find_active_cue(t)
+        if cue_idx < 0 or cue_alpha <= 0.01:
+            return bg_t
+
+        rgb_t, alp_t, y_top, spr_h, bands = self._get_gpu_sprite(cue_idx, dev)
+        if self.wave and bands:
+            rgb_t = rgb_t.clone()
+            alp_t = alp_t.clone()
+            xs = torch.arange(rgb_t.shape[1], device=dev, dtype=torch.float32)
+            cue_taper = 1.0 if sweep_pct <= 0.62 else max(0.0, (1.0 - sweep_pct) / 0.38)
+            cue_taper = (cue_taper * cue_taper * (3.0 - 2.0 * cue_taper)) ** 1.4
+            for ry0, ry1, bx0, bx1, ws, we in bands:
+                if bx1 <= bx0 or ry1 <= ry0:
+                    continue
+                lsweep = max(0.0, min(1.0, (sweep_pct - ws) / max(1e-4, we - ws)))
+                if lsweep <= 0.0:
+                    alp_t[ry0:ry1, :, :] *= 0.42
+                    continue
+                span = max(1, bx1 - bx0)
+                pos = (xs - bx0) / span
+                s0 = lsweep
+                s1 = lsweep + 0.12
+                mul = torch.where(
+                    pos <= s0,
+                    1.0,
+                    torch.where(pos >= s1, 0.42, 1.0 - 0.58 * (pos - s0) / 0.12),
+                )
+                if lsweep >= 1.0:
+                    alp_t[ry0:ry1, :, :] = (alp_t[ry0:ry1, :, :] * mul.view(1, -1, 1)).clamp(0.0, 1.0)
+                    continue
+                taper = 1.0 if lsweep <= 0.72 else max(0.0, (1.0 - lsweep) / 0.28)
+                taper = taper * taper * (3.0 - 2.0 * taper) * cue_taper
+                wave_env = torch.exp(-((pos - lsweep) / 0.11) ** 2) * taper
+                mul = mul * (1.0 + 0.24 * wave_env)
+                alp_t[ry0:ry1, :, :] = (alp_t[ry0:ry1, :, :] * mul.view(1, -1, 1)).clamp(0.0, 1.0)
+                shift_f = wave_env * 4.5
+                if float(shift_f.max().item()) > 0.05:
+                    band_h = ry1 - ry0
+                    s_lo = torch.floor(shift_f).to(torch.long)
+                    frac = (shift_f - s_lo.float()).view(1, -1, 1)
+                    ys = torch.arange(band_h, device=dev, dtype=torch.long).view(-1, 1)
+                    y_lo = (ys + s_lo.view(1, -1)).clamp(0, band_h - 1)
+                    y_hi = (y_lo + 1).clamp(0, band_h - 1)
+                    col_idx = torch.arange(rgb_t.shape[1], device=dev, dtype=torch.long).view(1, -1)
+                    r_band = rgb_t[ry0:ry1]
+                    a_band = alp_t[ry0:ry1]
+                    rgb_t[ry0:ry1] = r_band[y_lo, col_idx] * (1.0 - frac) + r_band[y_hi, col_idx] * frac
+                    alp_t[ry0:ry1] = a_band[y_lo, col_idx] * (1.0 - frac) + a_band[y_hi, col_idx] * frac
+
+        y1 = max(0, y_top)
+        y2 = min(self.height, y_top + spr_h)
+        if y2 <= y1:
+            return bg_t
+        sy1 = y1 - y_top
+        sy2 = sy1 + (y2 - y1)
+        a_slice = alp_t[sy1:sy2] * cue_alpha
+        r_slice = rgb_t[sy1:sy2]
+        dst = bg_t[y1:y2]
+        bg_t[y1:y2] = (dst * (1.0 - a_slice) + r_slice * a_slice).clamp(0.0, 255.0)
+        return bg_t
+
+
 # ---------------------------------------------------------------------------
 # Video generation pipeline
 # ---------------------------------------------------------------------------
@@ -2419,6 +2842,8 @@ def generate_video(
     intro_card: bool = False,
     intro_cue: int = 1,
     photo_paths: Optional[List[Path]] = None,
+    subtitle_mode: str = "lyrics",
+    text_align: str = "",
 ):
     global _GPU_LAYOUT_ASSET_CACHE_LIMIT
     _clear_cpu_layout_asset_cache()
@@ -2440,7 +2865,7 @@ def generate_video(
 
     width, height, _, _, _, _, _ = layout_geometry(mode, layout_pool[0])
     base_pane_w = min(layout_geometry(mode, lay)[4] for lay in layout_pool)
-    f_size = font_size or 72
+    f_size = max(32, min(96, int(font_size))) if (font_size is not None and font_size > 0) else 72
     line_spacing = 12
     cue_gap = 52 if mode == "long" else 50
 
@@ -2450,7 +2875,9 @@ def generate_video(
     final_title = title if title is not None else meta_title
     final_speaker = (speaker or "").strip()
     total_frames = int(math.ceil(duration * fps))
-    print(f"[{mode}] Duration: {duration:.2f}s ({total_frames} frames @ {fps}fps), Cues: {len(cues)}, Layouts: {layout_pool}")
+    eff_subtitle_mode = resolve_subtitle_mode(subtitle_mode)
+    eff_text_align = resolve_text_align(text_align, mode)
+    print(f"[{mode}] Duration: {duration:.2f}s ({total_frames} frames @ {fps}fps), Cues: {len(cues)}, Layouts: {layout_pool}, SubtitleMode: {eff_subtitle_mode}, Align: {eff_text_align}")
 
     theme = resolve_theme(theme_name, first_photo)
     if RANDOMIZE_THEME_TIMING:
@@ -2502,24 +2929,45 @@ def generate_video(
         )
         print(f"[{mode}] Intro card enabled (cue #{cue_idx + 1}): 0.00s -> {intro_end:.2f}s (morph starts at {intro_trans_start:.2f}s)")
 
-    print(f"[{mode}] Preparing layout metadata for {len(cues)} subtitle cues...")
-    distinct_widths = sorted({s[4] for s in slots})
+    cinema_sub: Optional[CinemaSubtitleRenderer] = None
     layouts_by_w: Dict[int, List[RenderedCueLayout]] = {}
-    for pw in distinct_widths:
-        layouts_by_w[pw] = build_cue_layouts(
-            cues,
-            font_path,
-            f_size,
-            pw,
-            line_spacing,
-            cue_gap,
+    layouts: List[RenderedCueLayout] = []
+    if eff_subtitle_mode in ("subtitle-static", "subtitle-wave"):
+        is_wave = eff_subtitle_mode == "subtitle-wave"
+        print(
+            f"[{mode}] Preparing cinema YouTube/Netflix subtitle renderer "
+            f"({'wave' if is_wave else 'static'}) for {len(cues)} cues..."
+        )
+        cinema_sub = CinemaSubtitleRenderer(
+            width=width,
+            height=height,
+            mode=mode,
+            cues=cues,
+            font_path=font_path,
+            font_size=font_size,
             active_rgb=parse_hex_rgb(active_color, (255, 255, 255)),
             active_opacity=max(0.1, min(1.0, active_opacity)),
-            inactive_rgb=parse_hex_rgb(inactive_color, (96, 94, 96)),
-            use_gpu=False,
-            lazy_cpu=True,
+            wave=is_wave,
         )
-    layouts = layouts_by_w[distinct_widths[0]]
+    else:
+        print(f"[{mode}] Preparing layout metadata for {len(cues)} subtitle cues (align={eff_text_align})...")
+        distinct_widths = sorted({s[4] for s in slots})
+        for pw in distinct_widths:
+            layouts_by_w[pw] = build_cue_layouts(
+                cues,
+                font_path,
+                f_size,
+                pw,
+                line_spacing,
+                cue_gap,
+                active_rgb=parse_hex_rgb(active_color, (255, 255, 255)),
+                active_opacity=max(0.1, min(1.0, active_opacity)),
+                inactive_rgb=parse_hex_rgb(inactive_color, (96, 94, 96)),
+                use_gpu=False,
+                lazy_cpu=True,
+                text_align=eff_text_align,
+            )
+        layouts = layouts_by_w[distinct_widths[0]]
 
     low_cuda_memory = False
     use_gpu_render = (
@@ -2624,6 +3072,22 @@ def generate_video(
     cycle_start = intro_end if intro_bd is not None else 0.0
     first_slot_idx = intro_slot_idx if intro_bd is not None else 0
 
+    def _composite_sub_gpu(bg_t, cue_layouts, t_val, px_v, py_v, pw_v, ph_v, fy_v):
+        if cinema_sub is not None:
+            return cinema_sub.composite_gpu(bg_t, t_val)
+        return composite_lyrics_gpu(
+            bg_t, cue_layouts, t_val, px_v, py_v, pw_v, ph_v, fy_v,
+            inactive_base_alpha=inactive_opacity,
+        )
+
+    def _composite_sub_arr(bg_arr, cue_layouts, t_val, px_v, py_v, pw_v, ph_v, fy_v):
+        if cinema_sub is not None:
+            return cinema_sub.composite_arr(bg_arr, t_val)
+        return composite_lyrics_arr(
+            bg_arr, cue_layouts, t_val, px_v, py_v, pw_v, ph_v, fy_v,
+            inactive_base_alpha=inactive_opacity,
+        )
+
     last_gpu_slot_idx: Optional[int] = None
     intro_released = False
     try:
@@ -2631,6 +3095,7 @@ def generate_video(
             t = f_idx / fps
             if intro_bd is not None and t < intro_end:
                 _, bd_target, px_t, py_t, pw_t, ph_t, fy_t = slots[intro_slot_idx]
+                target_layouts = layouts_by_w.get(pw_t, [])
                 if t < intro_trans_start:
                     if use_gpu_render and intro_bd.gpu_ready:
                         frame_t = intro_bd.render_bg_gpu(t, cycle_secs)
@@ -2646,10 +3111,9 @@ def generate_video(
                         if is_full_bg_layout(bd_target.layout):
                             intro_t = intro_bd.render_bg_gpu(t, cycle_secs)
                             target_bg_t = bd_target.render_bg_gpu(t, cycle_secs)
-                            sub_t = composite_lyrics_gpu(
+                            sub_t = _composite_sub_gpu(
                                 target_bg_t.clone(),
-                                layouts_by_w[pw_t], t, px_t, py_t, pw_t, ph_t, fy_t,
-                                inactive_base_alpha=inactive_opacity,
+                                target_layouts, t, px_t, py_t, pw_t, ph_t, fy_t,
                             )
                             frame_bytes = (intro_t * (1.0 - alpha) + sub_t * alpha).clamp(0.0, 255.0)
                         else:
@@ -2657,10 +3121,9 @@ def generate_video(
                             morphed_t = _render_layout_transition_gpu(
                                 bg_t, intro_bd, bd_target, alpha, intro_motion,
                             )
-                            sub_t = composite_lyrics_gpu(
+                            sub_t = _composite_sub_gpu(
                                 morphed_t.clone(),
-                                layouts_by_w[pw_t], t, px_t, py_t, pw_t, ph_t, fy_t,
-                                inactive_base_alpha=inactive_opacity,
+                                target_layouts, t, px_t, py_t, pw_t, ph_t, fy_t,
                             )
                             blended_t = (morphed_t * (1.0 - alpha) + sub_t * alpha).clamp(0.0, 255.0)
                             frame_bytes = blended_t
@@ -2668,10 +3131,9 @@ def generate_video(
                         if is_full_bg_layout(bd_target.layout):
                             intro_arr = intro_bd.render_bg_arr(t, cycle_secs).astype(np.float32)
                             target_bg_arr = bd_target.render_bg_arr(t, cycle_secs)
-                            sub_arr = composite_lyrics_arr(
+                            sub_arr = _composite_sub_arr(
                                 target_bg_arr.copy(),
-                                layouts_by_w[pw_t], t, px_t, py_t, pw_t, ph_t, fy_t,
-                                inactive_base_alpha=inactive_opacity,
+                                target_layouts, t, px_t, py_t, pw_t, ph_t, fy_t,
                             ).astype(np.float32)
                             blended = intro_arr * (1.0 - alpha) + sub_arr * alpha
                             frame_bytes = np.clip(blended, 0, 255).astype(np.uint8).tobytes()
@@ -2680,10 +3142,9 @@ def generate_video(
                             morphed_bg = _render_layout_transition(
                                 bg_only_arr, intro_bd, bd_target, alpha, intro_motion,
                             )
-                            sub_arr = composite_lyrics_arr(
+                            sub_arr = _composite_sub_arr(
                                 morphed_bg.copy(),
-                                layouts_by_w[pw_t], t, px_t, py_t, pw_t, ph_t, fy_t,
-                                inactive_base_alpha=inactive_opacity,
+                                target_layouts, t, px_t, py_t, pw_t, ph_t, fy_t,
                             )
                             blended = morphed_bg.astype(np.float32) * (1.0 - alpha) + sub_arr.astype(np.float32) * alpha
                             frame_bytes = np.clip(blended, 0, 255).astype(np.uint8).tobytes()
@@ -2709,7 +3170,7 @@ def generate_video(
                     cur_pw = int(round(pw_a + (pw_b - pw_a) * alpha))
                     cur_ph = int(round(ph_a + (ph_b - ph_a) * alpha))
                     cur_fy = fy_a + (fy_b - fy_a) * alpha
-                    cur_layouts = layouts_by_w[pw_a if alpha < 0.5 else pw_b]
+                    cur_layouts = layouts_by_w.get(pw_a if alpha < 0.5 else pw_b, [])
                     if use_gpu_render:
                         if is_full_bg_layout(bd_a.layout) or is_full_bg_layout(bd_b.layout):
                             bg_a_t = bd_a.render_bg_gpu(t, cycle_secs)
@@ -2720,10 +3181,9 @@ def generate_video(
                             morphed_t = _render_layout_transition_gpu(
                                 bg_t, bd_a, bd_b, alpha, transition_motions[slot_idx],
                             )
-                        frame_t = composite_lyrics_gpu(
+                        frame_t = _composite_sub_gpu(
                             morphed_t,
                             cur_layouts, t, cur_px, cur_py, cur_pw, cur_ph, cur_fy,
-                            inactive_base_alpha=inactive_opacity,
                         )
                         frame_bytes = frame_t
                     else:
@@ -2740,42 +3200,37 @@ def generate_video(
                             morphed_bg = _render_layout_transition(
                                 bg_only_arr, bd_a, bd_b, alpha, transition_motions[slot_idx],
                             )
-                        frame_arr = composite_lyrics_arr(
+                        frame_arr = _composite_sub_arr(
                             morphed_bg,
                             cur_layouts, t, cur_px, cur_py, cur_pw, cur_ph, cur_fy,
-                            inactive_base_alpha=inactive_opacity,
                         )
                         frame_bytes = frame_arr.tobytes()
                 else:
-                    slot_layouts = layouts_by_w[pw_a]
+                    slot_layouts = layouts_by_w.get(pw_a, [])
                     if use_gpu_render:
-                        frame_t = composite_lyrics_gpu(
+                        frame_t = _composite_sub_gpu(
                             bd_a.render_bg_gpu(t, cycle_secs),
                             slot_layouts, t, px_a, py_a, pw_a, ph_a, fy_a,
-                            inactive_base_alpha=inactive_opacity,
                         )
                         frame_bytes = frame_t
                     else:
-                        frame_arr = composite_lyrics_arr(
+                        frame_arr = _composite_sub_arr(
                             bd_a.render_bg_arr(t, cycle_secs),
                             slot_layouts, t, px_a, py_a, pw_a, ph_a, fy_a,
-                            inactive_base_alpha=inactive_opacity,
                         )
                         frame_bytes = frame_arr.tobytes()
             else:
                 _, bd, px, py, pw, ph, fy = slots[0]
                 if use_gpu_render:
-                    frame_t = composite_lyrics_gpu(
+                    frame_t = _composite_sub_gpu(
                         bd.render_bg_gpu(t, cycle_secs),
                         layouts, t, px, py, pw, ph, fy,
-                        inactive_base_alpha=inactive_opacity,
                     )
                     frame_bytes = frame_t
                 else:
-                    frame_arr = composite_lyrics_arr(
+                    frame_arr = _composite_sub_arr(
                         bd.render_bg_arr(t, cycle_secs),
                         layouts, t, px, py, pw, ph, fy,
-                        inactive_base_alpha=inactive_opacity,
                     )
                     frame_bytes = frame_arr.tobytes()
 
@@ -2838,6 +3293,17 @@ def main():
         "--layout",
         default="blend",
         help="Visual layout or comma-separated list of layouts",
+    )
+    parser.add_argument(
+        "--subtitle-mode",
+        default="lyrics",
+        help="Subtitle display mode: lyrics, subtitle-static, or subtitle-wave",
+    )
+    parser.add_argument(
+        "--text-align",
+        default="",
+        choices=["", "left", "center", "right"],
+        help="Text alignment for lyrics mode: left, center, or right (default: left for 16:9, center for 1:1/9:16)",
     )
     parser.add_argument("--active-color", default="#ffffff")
     parser.add_argument("--active-opacity", type=float, default=0.72)
@@ -2947,6 +3413,8 @@ def main():
             intro_card=args.intro_card,
             intro_cue=args.intro_cue,
             photo_paths=photo_paths,
+            subtitle_mode=args.subtitle_mode,
+            text_align=args.text_align,
         )
 
 

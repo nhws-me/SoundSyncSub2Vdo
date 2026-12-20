@@ -87,6 +87,21 @@ import {
   type CardLayoutId,
   type FullBgLayoutId,
 } from "../lib/ambient/layouts";
+import {
+  FONT_SIZE_STEP,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  defaultFontSizeFor,
+  defaultSubtitleConfigForAspect,
+  normalizeSubtitleConfig,
+  resolveEffectiveFontSize,
+  resolveEngineSubtitleArgs,
+  stepFontSize,
+  type LyricsAlign,
+  type SubtitleDisplayConfig,
+  type SubtitleDisplayMode,
+  type SubtitleStyle,
+} from "../lib/ambient/subtitleMode";
 import { BatchVideoDialog } from "./BatchVideoDialog";
 
 const PHOTO_EXT = ["jpg", "jpeg", "png", "webp"];
@@ -104,6 +119,10 @@ type VideoStylePreset = {
   style16x9: AmbientStyleConfig;
   style1x1: AmbientStyleConfig;
   style9x16: AmbientStyleConfig;
+  subtitle16x9?: SubtitleDisplayConfig;
+  subtitle1x1?: SubtitleDisplayConfig;
+  subtitle9x16?: SubtitleDisplayConfig;
+  subtitleModes?: SubtitleDisplayMode[];
 };
 
 function loadVideoPresets(): VideoStylePreset[] {
@@ -117,6 +136,9 @@ function loadVideoPresets(): VideoStylePreset[] {
       layouts16x9: normalizeLayoutsForAspect(p?.layouts16x9, "16:9"),
       layouts1x1: normalizeLayoutsForAspect(p?.layouts1x1, "1:1"),
       layouts9x16: normalizeLayoutsForAspect(p?.layouts9x16, "9:16"),
+      subtitle16x9: normalizeSubtitleConfig(p?.subtitle16x9, "16:9", p?.subtitleModes),
+      subtitle1x1: normalizeSubtitleConfig(p?.subtitle1x1, "1:1", p?.subtitleModes),
+      subtitle9x16: normalizeSubtitleConfig(p?.subtitle9x16, "9:16", p?.subtitleModes),
     }));
   } catch {
     return [];
@@ -439,6 +461,13 @@ function AspectConfigCard({
   style,
   defaultStyle,
   onChangeStyle,
+  subtitleConfig,
+  onChangeSubtitleConfig,
+  font,
+  onChangeFont,
+  needsCycle,
+  cycleSecs,
+  onChangeCycleSecs,
   onCopyStyleToOthers,
   disabled,
 }: {
@@ -451,6 +480,13 @@ function AspectConfigCard({
   style: AmbientStyleConfig;
   defaultStyle: AmbientStyleConfig;
   onChangeStyle: (next: AmbientStyleConfig) => void;
+  subtitleConfig: SubtitleDisplayConfig;
+  onChangeSubtitleConfig: (next: SubtitleDisplayConfig) => void;
+  font: AmbientFontId;
+  onChangeFont: (next: AmbientFontId) => void;
+  needsCycle: boolean;
+  cycleSecs: number;
+  onChangeCycleSecs: (next: number) => void;
   onCopyStyleToOthers?: () => void;
   disabled: boolean;
 }) {
@@ -516,7 +552,10 @@ function AspectConfigCard({
           )}
           <button
             type="button"
-            onClick={() => onChangeStyle(defaultStyle)}
+            onClick={() => {
+              onChangeStyle(defaultStyle);
+              onChangeSubtitleConfig(defaultSubtitleConfigForAspect(aspect));
+            }}
             disabled={disabled}
             title={t("ambient.resetStyle")}
           >
@@ -525,9 +564,10 @@ function AspectConfigCard({
         </div>
       </div>
 
-      <div className="ambient-group">
+      {/* Section A: Canvas & Background */}
+      <div className="ambient-section">
         <div className="ambient-group-head">
-          <span className="muted">{t("ambient.pickLayouts")}</span>
+          <span className="ambient-section-title">{t("video.sectionCanvas")}</span>
           <button
             type="button"
             disabled={disabled}
@@ -678,10 +718,8 @@ function AspectConfigCard({
             </div>
           </div>
         )}
-      </div>
 
-      <div className="ambient-group">
-        <div className="ambient-checks-row">
+        <div className="ambient-checks-row" style={{ alignItems: "center" }}>
           <button
             type="button"
             disabled={disabled}
@@ -690,14 +728,22 @@ function AspectConfigCard({
           >
             {t("video.pickColors", { label: isProceduralTheme ? t("video.randomDistinct") : t("video.colorCount", { count: selectedThemes.length }) })}
           </button>
-          <button
-            type="button"
-            disabled={disabled}
-            className={openPanel === "text" ? "primary" : ""}
-            onClick={() => togglePanel("text")}
-          >
-            {t("video.textColor")}
-          </button>
+          {needsCycle && (
+            <label className="ambient-check-item" style={{ marginLeft: "auto" }}>
+              <span className="muted">{t("ambient.cycleSecs")}</span>
+              <select
+                value={cycleSecs}
+                onChange={(e) => onChangeCycleSecs(Number(e.target.value))}
+                disabled={disabled}
+              >
+                <option value={20}>{t("video.sec20")}</option>
+                <option value={30}>{t("video.sec30")}</option>
+                <option value={45}>{t("video.sec45")}</option>
+                <option value={60}>{t("video.sec60")}</option>
+                <option value={90}>{t("video.sec90")}</option>
+              </select>
+            </label>
+          )}
         </div>
 
         {openPanel === "colors" && (
@@ -751,6 +797,196 @@ function AspectConfigCard({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Section B: Subtitle Style (Single-select per aspect) */}
+      <div className="ambient-section">
+        <span className="ambient-section-title">{t("video.sectionSubtitle")}</span>
+        <div className="ambient-segmented" role="radiogroup" aria-label={t("video.subtitleDisplayLabel")}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={subtitleConfig.mode === "lyrics"}
+            className={subtitleConfig.mode === "lyrics" ? "is-active" : ""}
+            disabled={disabled}
+            onClick={() =>
+              onChangeSubtitleConfig({ ...subtitleConfig, mode: "lyrics" })
+            }
+          >
+            {t("video.subtitleDisplayLyrics")}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={subtitleConfig.mode === "subtitle"}
+            className={subtitleConfig.mode === "subtitle" ? "is-active" : ""}
+            disabled={disabled}
+            onClick={() =>
+              onChangeSubtitleConfig({ ...subtitleConfig, mode: "subtitle" })
+            }
+          >
+            {t("video.subtitleDisplayCinema")}
+          </button>
+        </div>
+
+        {subtitleConfig.mode === "lyrics" ? (
+          <div className="ambient-suboption-row">
+            <span className="muted" style={{ fontSize: 12 }}>
+              {t("video.lyricsAlignLabel")}
+            </span>
+            <div className="ambient-segmented is-compact" role="radiogroup" aria-label={t("video.lyricsAlignLabel")}>
+              {(
+                [
+                  ["left", "video.alignLeft"],
+                  ["center", "video.alignCenter"],
+                  ["right", "video.alignRight"],
+                ] as const
+              ).map(([alignId, labelKey]) => (
+                <button
+                  key={alignId}
+                  type="button"
+                  role="radio"
+                  aria-checked={subtitleConfig.lyricsAlign === alignId}
+                  className={subtitleConfig.lyricsAlign === alignId ? "is-active" : ""}
+                  disabled={disabled}
+                  onClick={() =>
+                    onChangeSubtitleConfig({
+                      ...subtitleConfig,
+                      lyricsAlign: alignId as LyricsAlign,
+                    })
+                  }
+                >
+                  {t(labelKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="ambient-suboption-row">
+            <span className="muted" style={{ fontSize: 12 }}>
+              {t("video.subtitleStyleLabel")}
+            </span>
+            <div className="ambient-segmented is-compact" role="radiogroup" aria-label={t("video.subtitleStyleLabel")}>
+              {(
+                [
+                  ["static", "video.subtitleStyleStatic"],
+                  ["wave", "video.subtitleStyleWave"],
+                ] as const
+              ).map(([styleId, labelKey]) => (
+                <button
+                  key={styleId}
+                  type="button"
+                  role="radio"
+                  aria-checked={subtitleConfig.subtitleStyle === styleId}
+                  className={subtitleConfig.subtitleStyle === styleId ? "is-active" : ""}
+                  disabled={disabled}
+                  onClick={() =>
+                    onChangeSubtitleConfig({
+                      ...subtitleConfig,
+                      subtitleStyle: styleId as SubtitleStyle,
+                    })
+                  }
+                >
+                  {t(labelKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Section C: Typography & Color */}
+      {(() => {
+        const effectiveFontSize = resolveEffectiveFontSize(subtitleConfig, aspect);
+        const recommendedFontSize = defaultFontSizeFor(aspect, subtitleConfig.mode);
+        const isCustomFontSize = subtitleConfig.fontSize !== null;
+        return (
+          <div className="ambient-section">
+            <span className="ambient-section-title">{t("video.sectionTypography")}</span>
+            <div className="ambient-typography-row">
+              <select
+                className="ambient-font-select"
+                aria-label={t("ambient.fontLabel")}
+                title={t("ambient.fontLabel")}
+                value={font}
+                onChange={(e) => onChangeFont(e.target.value as AmbientFontId)}
+                disabled={disabled}
+              >
+                <option value="sarabun">{t("video.fontSarabun")}</option>
+                <option value="ibm-plex">{t("video.fontIbm")}</option>
+              </select>
+
+              <div
+                className={`ambient-size-stepper ${isCustomFontSize ? "is-custom" : ""}`}
+                role="group"
+                aria-label={t("video.fontSizeLabel")}
+              >
+                <button
+                  type="button"
+                  className="ambient-size-btn"
+                  disabled={disabled || effectiveFontSize <= MIN_FONT_SIZE}
+                  title={t("video.fontSizeDecrease")}
+                  aria-label={t("video.fontSizeDecrease")}
+                  onClick={() =>
+                    onChangeSubtitleConfig({
+                      ...subtitleConfig,
+                      fontSize: stepFontSize(subtitleConfig, aspect, -FONT_SIZE_STEP),
+                    })
+                  }
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="ambient-size-value"
+                  disabled={disabled || !isCustomFontSize}
+                  title={
+                    isCustomFontSize
+                      ? t("video.fontSizeResetHint", { px: recommendedFontSize })
+                      : t("video.fontSizeAutoHint", { px: recommendedFontSize })
+                  }
+                  onClick={() => {
+                    if (isCustomFontSize) {
+                      onChangeSubtitleConfig({ ...subtitleConfig, fontSize: null });
+                    }
+                  }}
+                >
+                  {effectiveFontSize} px
+                </button>
+                <button
+                  type="button"
+                  className="ambient-size-btn"
+                  disabled={disabled || effectiveFontSize >= MAX_FONT_SIZE}
+                  title={t("video.fontSizeIncrease")}
+                  aria-label={t("video.fontSizeIncrease")}
+                  onClick={() =>
+                    onChangeSubtitleConfig({
+                      ...subtitleConfig,
+                      fontSize: stepFontSize(subtitleConfig, aspect, FONT_SIZE_STEP),
+                    })
+                  }
+                >
+                  +
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={disabled}
+                className={`ambient-color-trigger ${openPanel === "text" ? "primary" : ""}`}
+                onClick={() => togglePanel("text")}
+              >
+                <span
+                  className="ambient-color-dot"
+                  style={{
+                    backgroundColor: style.activeColor,
+                    opacity: Math.max(0.35, style.activeOpacity),
+                  }}
+                  aria-hidden="true"
+                />
+                <span>{t("video.textColor")}</span>
+              </button>
+            </div>
 
         {openPanel === "text" && (
           <div className="ambient-popover-panel">
@@ -842,7 +1078,9 @@ function AspectConfigCard({
             </div>
           </div>
         )}
-      </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -902,6 +1140,9 @@ export function VideoTab() {
   const style16x9 = useAppStore((s) => s.videoStyle16x9);
   const style1x1 = useAppStore((s) => s.videoStyle1x1);
   const style9x16 = useAppStore((s) => s.videoStyle9x16);
+  const subtitle16x9 = useAppStore((s) => s.videoSubtitle16x9);
+  const subtitle1x1 = useAppStore((s) => s.videoSubtitle1x1);
+  const subtitle9x16 = useAppStore((s) => s.videoSubtitle9x16);
   const introCard = useAppStore((s) => s.videoIntroCard);
   const introCue = useAppStore((s) => s.videoIntroCue);
   const font = useAppStore((s) => s.videoFont);
@@ -1299,26 +1540,38 @@ export function VideoTab() {
       const buildJobs = () => {
         const jobs = [];
         if (use16x9) {
+          const subArgs = resolveEngineSubtitleArgs(subtitle16x9);
           jobs.push({
             mode: "long",
             layout: layouts16x9.join(","),
             theme: themes16x9.join(","),
+            subtitleMode: subArgs.subtitleMode,
+            textAlign: subArgs.textAlign,
+            ...(subArgs.fontSize !== null ? { fontSize: subArgs.fontSize } : {}),
             ...style16x9,
           });
         }
         if (use1x1) {
+          const subArgs = resolveEngineSubtitleArgs(subtitle1x1);
           jobs.push({
             mode: "short",
             layout: layouts1x1.join(","),
             theme: themes1x1.join(","),
+            subtitleMode: subArgs.subtitleMode,
+            textAlign: subArgs.textAlign,
+            ...(subArgs.fontSize !== null ? { fontSize: subArgs.fontSize } : {}),
             ...style1x1,
           });
         }
         if (use9x16) {
+          const subArgs = resolveEngineSubtitleArgs(subtitle9x16);
           jobs.push({
             mode: "vertical",
             layout: layouts9x16.join(","),
             theme: themes9x16.join(","),
+            subtitleMode: subArgs.subtitleMode,
+            textAlign: subArgs.textAlign,
+            ...(subArgs.fontSize !== null ? { fontSize: subArgs.fontSize } : {}),
             ...style9x16,
           });
         }
@@ -1328,12 +1581,12 @@ export function VideoTab() {
       if (isBatchMode) {
         let doneCount = 0;
         let errCount = 0;
-        const jobs = buildJobs();
 
         const batchCreated: string[] = [];
         const batchTranscripts: Record<string, string[]> = {};
         for (let i = 0; i < selectedBatch.length; i++) {
           if (useAppStore.getState().videoStopRequested) break;
+          const jobs = buildJobs();
           const cur = selectedBatch[i];
           const stem = fileStem(cur.path);
           const chosenPhoto = effectivePhotos.join("|");
@@ -1507,12 +1760,18 @@ export function VideoTab() {
     setPreviewRatio(ratio);
     setPreviewLoading(true);
     setPreviewError(null);
+    const subArgs = resolveEngineSubtitleArgs(
+      ratio === "16:9" ? subtitle16x9 : ratio === "1:1" ? subtitle1x1 : subtitle9x16,
+    );
     const job =
       ratio === "16:9"
         ? {
             mode: "long",
             layout: layouts16x9.join(",") || "blend",
             theme: themes16x9.join(",") || "auto",
+            subtitleMode: subArgs.subtitleMode,
+            textAlign: subArgs.textAlign,
+            ...(subArgs.fontSize !== null ? { fontSize: subArgs.fontSize } : {}),
             ...style16x9,
           }
         : ratio === "1:1"
@@ -1520,12 +1779,18 @@ export function VideoTab() {
               mode: "short",
               layout: layouts1x1.join(",") || "blend",
               theme: themes1x1.join(",") || "auto",
+              subtitleMode: subArgs.subtitleMode,
+              textAlign: subArgs.textAlign,
+              ...(subArgs.fontSize !== null ? { fontSize: subArgs.fontSize } : {}),
               ...style1x1,
             }
           : {
               mode: "vertical",
               layout: layouts9x16.join(",") || "blend",
               theme: themes9x16.join(",") || "auto",
+              subtitleMode: subArgs.subtitleMode,
+              textAlign: subArgs.textAlign,
+              ...(subArgs.fontSize !== null ? { fontSize: subArgs.fontSize } : {}),
               ...style9x16,
             };
     try {
@@ -1709,9 +1974,10 @@ export function VideoTab() {
               : enabledAspects[0];
             return (
               <div className="ambient-step">
-                <div className="ambient-subcard-head" style={{ marginBottom: 8 }}>
-                  <label className="step-title">{t("video.step2")}</label>
-                  {enabledAspects.length > 1 && (
+                <label className="step-title">{t("video.step2")}</label>
+
+                <div className="video-step2-toolbar">
+                  {enabledAspects.length > 0 && (
                     <div className="video-aspect-tabs" role="tablist">
                       {enabledAspects.map((ratio) => (
                         <button
@@ -1727,121 +1993,135 @@ export function VideoTab() {
                       ))}
                     </div>
                   )}
-                </div>
 
-                <div
-                  className="ambient-checks-row"
-                  style={{ marginBottom: 8, alignItems: "center", gap: 6 }}
-                >
-                  <select
-                    value={selectedPreset}
-                    disabled={running}
-                    onChange={(e) => {
-                      const name = e.target.value;
-                      setSelectedPreset(name);
-                      const found = presets.find((p) => p.name === name);
-                      if (found) {
-                        setVideoField({
-                          videoFont: found.font,
-                          videoLayouts16x9: normalizeLayoutsForAspect(found.layouts16x9, "16:9"),
-                          videoLayouts1x1: normalizeLayoutsForAspect(found.layouts1x1, "1:1"),
-                          videoLayouts9x16: normalizeLayoutsForAspect(found.layouts9x16, "9:16"),
-                          videoThemes16x9: found.themes16x9,
-                          videoThemes1x1: found.themes1x1,
-                          videoThemes9x16: found.themes9x16,
-                          videoStyle16x9: found.style16x9,
-                          videoStyle1x1: found.style1x1,
-                          videoStyle9x16: found.style9x16,
-                        });
-                      }
-                    }}
-                    style={{ maxWidth: 200 }}
-                  >
-                    <option value="">{t("video.presetSelect", { count: presets.length })}</option>
-                    {presets.map((p) => (
-                      <option key={p.name} value={p.name}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                  {selectedPreset && (
-                    <button
-                      type="button"
+                  <div className="video-preset-bar">
+                    <select
+                      value={selectedPreset}
                       disabled={running}
-                      onClick={() => {
-                        const next = presets.filter((p) => p.name !== selectedPreset);
-                        setPresets(next);
-                        saveVideoPresets(next);
-                        setSelectedPreset("");
+                      onChange={(e) => {
+                        const name = e.target.value;
+                        setSelectedPreset(name);
+                        const found = presets.find((p) => p.name === name);
+                        if (found) {
+                          setVideoField({
+                            videoFont: found.font,
+                            videoLayouts16x9: normalizeLayoutsForAspect(found.layouts16x9, "16:9"),
+                            videoLayouts1x1: normalizeLayoutsForAspect(found.layouts1x1, "1:1"),
+                            videoLayouts9x16: normalizeLayoutsForAspect(found.layouts9x16, "9:16"),
+                            videoThemes16x9: found.themes16x9,
+                            videoThemes1x1: found.themes1x1,
+                            videoThemes9x16: found.themes9x16,
+                            videoStyle16x9: found.style16x9,
+                            videoStyle1x1: found.style1x1,
+                            videoStyle9x16: found.style9x16,
+                            videoSubtitle16x9: normalizeSubtitleConfig(
+                              found.subtitle16x9,
+                              "16:9",
+                              found.subtitleModes,
+                            ),
+                            videoSubtitle1x1: normalizeSubtitleConfig(
+                              found.subtitle1x1,
+                              "1:1",
+                              found.subtitleModes,
+                            ),
+                            videoSubtitle9x16: normalizeSubtitleConfig(
+                              found.subtitle9x16,
+                              "9:16",
+                              found.subtitleModes,
+                            ),
+                          });
+                        }
                       }}
-                      title={t("video.deletePresetHint")}
                     >
-                      {t("video.deletePreset")}
-                    </button>
-                  )}
-                  {savingPreset ? (
-                    <>
-                      <input
-                        type="text"
-                        value={presetNameInput}
-                        onChange={(e) => setPresetNameInput(e.target.value)}
-                        placeholder={t("video.presetNamePh")}
-                        style={{ maxWidth: 160 }}
-                        disabled={running}
-                      />
+                      <option value="">{t("video.presetSelect", { count: presets.length })}</option>
+                      {presets.map((p) => (
+                        <option key={p.name} value={p.name}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    {selectedPreset && (
                       <button
                         type="button"
-                        className="primary"
-                        disabled={running || !presetNameInput.trim()}
+                        disabled={running}
                         onClick={() => {
-                          const name = presetNameInput.trim();
-                          if (!name) return;
-                          const nextPreset: VideoStylePreset = {
-                            name,
-                            font,
-                            layouts16x9,
-                            layouts1x1,
-                            layouts9x16,
-                            themes16x9,
-                            themes1x1,
-                            themes9x16,
-                            style16x9,
-                            style1x1,
-                            style9x16,
-                          };
-                          const next = [
-                            ...presets.filter((p) => p.name !== name),
-                            nextPreset,
-                          ];
+                          const next = presets.filter((p) => p.name !== selectedPreset);
                           setPresets(next);
                           saveVideoPresets(next);
-                          setSelectedPreset(name);
-                          setPresetNameInput("");
-                          setSavingPreset(false);
+                          setSelectedPreset("");
                         }}
+                        title={t("video.deletePresetHint")}
                       >
-                        {t("video.save")}
+                        {t("video.deletePreset")}
                       </button>
+                    )}
+                    {savingPreset ? (
+                      <>
+                        <input
+                          type="text"
+                          value={presetNameInput}
+                          onChange={(e) => setPresetNameInput(e.target.value)}
+                          placeholder={t("video.presetNamePh")}
+                          style={{ width: 135 }}
+                          disabled={running}
+                        />
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={running || !presetNameInput.trim()}
+                          onClick={() => {
+                            const name = presetNameInput.trim();
+                            if (!name) return;
+                            const nextPreset: VideoStylePreset = {
+                              name,
+                              font,
+                              layouts16x9,
+                              layouts1x1,
+                              layouts9x16,
+                              themes16x9,
+                              themes1x1,
+                              themes9x16,
+                              style16x9,
+                              style1x1,
+                              style9x16,
+                              subtitle16x9,
+                              subtitle1x1,
+                              subtitle9x16,
+                            };
+                            const next = [
+                              ...presets.filter((p) => p.name !== name),
+                              nextPreset,
+                            ];
+                            setPresets(next);
+                            saveVideoPresets(next);
+                            setSelectedPreset(name);
+                            setPresetNameInput("");
+                            setSavingPreset(false);
+                          }}
+                        >
+                          {t("video.save")}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={running}
+                          onClick={() => {
+                            setSavingPreset(false);
+                            setPresetNameInput("");
+                          }}
+                        >
+                          {t("video.cancel")}
+                        </button>
+                      </>
+                    ) : (
                       <button
                         type="button"
                         disabled={running}
-                        onClick={() => {
-                          setSavingPreset(false);
-                          setPresetNameInput("");
-                        }}
+                        onClick={() => setSavingPreset(true)}
                       >
-                        {t("video.cancel")}
+                        {t("video.savePreset")}
                       </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={running}
-                      onClick={() => setSavingPreset(true)}
-                    >
-                      {t("video.savePreset")}
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 {currentAspect === "16:9" && (
@@ -1861,12 +2141,37 @@ export function VideoTab() {
                     onChangeStyle={(next) =>
                       setVideoField({ videoStyle16x9: next })
                     }
+                    subtitleConfig={subtitle16x9}
+                    onChangeSubtitleConfig={(next) =>
+                      setVideoField({ videoSubtitle16x9: next })
+                    }
+                    font={font}
+                    onChangeFont={(next) => setVideoField({ videoFont: next })}
+                    needsCycle={needsCycle}
+                    cycleSecs={cycleSecs}
+                    onChangeCycleSecs={(next) =>
+                      setVideoField({ videoCycleSecs: next })
+                    }
                     onCopyStyleToOthers={
                       enabledAspects.length > 1
                         ? () => {
-                            const patch: Record<string, AmbientStyleConfig> = {};
-                            if (use1x1) patch.videoStyle1x1 = { ...style16x9 };
-                            if (use9x16) patch.videoStyle9x16 = { ...style16x9 };
+                            const patch: Partial<
+                              Pick<
+                                ReturnType<typeof useAppStore.getState>,
+                                | "videoStyle1x1"
+                                | "videoStyle9x16"
+                                | "videoSubtitle1x1"
+                                | "videoSubtitle9x16"
+                              >
+                            > = {};
+                            if (use1x1) {
+                              patch.videoStyle1x1 = { ...style16x9 };
+                              patch.videoSubtitle1x1 = { ...subtitle16x9 };
+                            }
+                            if (use9x16) {
+                              patch.videoStyle9x16 = { ...style16x9 };
+                              patch.videoSubtitle9x16 = { ...subtitle16x9 };
+                            }
                             setVideoField(patch);
                           }
                         : undefined
@@ -1892,12 +2197,37 @@ export function VideoTab() {
                     onChangeStyle={(next) =>
                       setVideoField({ videoStyle1x1: next })
                     }
+                    subtitleConfig={subtitle1x1}
+                    onChangeSubtitleConfig={(next) =>
+                      setVideoField({ videoSubtitle1x1: next })
+                    }
+                    font={font}
+                    onChangeFont={(next) => setVideoField({ videoFont: next })}
+                    needsCycle={needsCycle}
+                    cycleSecs={cycleSecs}
+                    onChangeCycleSecs={(next) =>
+                      setVideoField({ videoCycleSecs: next })
+                    }
                     onCopyStyleToOthers={
                       enabledAspects.length > 1
                         ? () => {
-                            const patch: Record<string, AmbientStyleConfig> = {};
-                            if (use16x9) patch.videoStyle16x9 = { ...style1x1 };
-                            if (use9x16) patch.videoStyle9x16 = { ...style1x1 };
+                            const patch: Partial<
+                              Pick<
+                                ReturnType<typeof useAppStore.getState>,
+                                | "videoStyle16x9"
+                                | "videoStyle9x16"
+                                | "videoSubtitle16x9"
+                                | "videoSubtitle9x16"
+                              >
+                            > = {};
+                            if (use16x9) {
+                              patch.videoStyle16x9 = { ...style1x1 };
+                              patch.videoSubtitle16x9 = { ...subtitle1x1 };
+                            }
+                            if (use9x16) {
+                              patch.videoStyle9x16 = { ...style1x1 };
+                              patch.videoSubtitle9x16 = { ...subtitle1x1 };
+                            }
                             setVideoField(patch);
                           }
                         : undefined
@@ -1923,12 +2253,37 @@ export function VideoTab() {
                     onChangeStyle={(next) =>
                       setVideoField({ videoStyle9x16: next })
                     }
+                    subtitleConfig={subtitle9x16}
+                    onChangeSubtitleConfig={(next) =>
+                      setVideoField({ videoSubtitle9x16: next })
+                    }
+                    font={font}
+                    onChangeFont={(next) => setVideoField({ videoFont: next })}
+                    needsCycle={needsCycle}
+                    cycleSecs={cycleSecs}
+                    onChangeCycleSecs={(next) =>
+                      setVideoField({ videoCycleSecs: next })
+                    }
                     onCopyStyleToOthers={
                       enabledAspects.length > 1
                         ? () => {
-                            const patch: Record<string, AmbientStyleConfig> = {};
-                            if (use16x9) patch.videoStyle16x9 = { ...style9x16 };
-                            if (use1x1) patch.videoStyle1x1 = { ...style9x16 };
+                            const patch: Partial<
+                              Pick<
+                                ReturnType<typeof useAppStore.getState>,
+                                | "videoStyle16x9"
+                                | "videoStyle1x1"
+                                | "videoSubtitle16x9"
+                                | "videoSubtitle1x1"
+                              >
+                            > = {};
+                            if (use16x9) {
+                              patch.videoStyle16x9 = { ...style9x16 };
+                              patch.videoSubtitle16x9 = { ...subtitle9x16 };
+                            }
+                            if (use1x1) {
+                              patch.videoStyle1x1 = { ...style9x16 };
+                              patch.videoSubtitle1x1 = { ...subtitle9x16 };
+                            }
                             setVideoField(patch);
                           }
                         : undefined
@@ -1936,25 +2291,6 @@ export function VideoTab() {
                     disabled={running}
                   />
                 )}
-
-              {needsCycle && (
-                <label className="step-inline">
-                  <span>{t("ambient.cycleSecs")}</span>
-                  <select
-                    value={cycleSecs}
-                    onChange={(e) =>
-                      setVideoField({ videoCycleSecs: Number(e.target.value) })
-                    }
-                    disabled={running}
-                  >
-                    <option value={20}>{t("video.sec20")}</option>
-                    <option value={30}>{t("video.sec30")}</option>
-                    <option value={45}>{t("video.sec45")}</option>
-                    <option value={60}>{t("video.sec60")}</option>
-                    <option value={90}>{t("video.sec90")}</option>
-                  </select>
-                </label>
-              )}
             </div>
             );
           })()}
@@ -1969,36 +2305,19 @@ export function VideoTab() {
                 disabled={running}
                 onClick={() =>
                   setVideoField({
-                    videoFont: "sarabun",
-                    videoEncoder: "auto",
-                    videoFps: 30,
                     videoTitle: effectiveAudio ? fileStem(effectiveAudio) : "",
                     videoOutName: effectiveAudio ? fileStem(effectiveAudio) : "",
+                    videoTitleMode: "full",
+                    videoTitleDelimiter: "",
                     videoSpeaker: "",
+                    videoIntroCard: true,
+                    videoIntroCue: 1,
                   })
                 }
               >
                 <RotateCcw size={12} /> {t("ambient.resetStyle")}
               </button>
             </div>
-
-            <label className="step-inline">
-              <span>{t("ambient.fontLabel")}</span>
-              <select
-                value={font}
-                onChange={(e) =>
-                  setVideoField({ videoFont: e.target.value as AmbientFontId })
-                }
-                disabled={running}
-              >
-                <option value="sarabun">
-                  {t("video.fontSarabun")}
-                </option>
-                <option value="ibm-plex">
-                  {t("video.fontIbm")}
-                </option>
-              </select>
-            </label>
 
             <label
               className="step-inline"
