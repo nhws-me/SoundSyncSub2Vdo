@@ -54,3 +54,24 @@ export function formatEpisodeTitle(
 
   return trimmed;
 }
+
+export function sanitizeOutputBaseName(name: string): string {
+  return name.trim().replace(/[\\/:*?"<>|]/g, "_");
+}
+
+/**
+ * Resolve the output base filename for both single-file and batch renders.
+ * Matches the single-mode convention: `<formattedTitle> (<origBase>)` when the
+ * formatted title differs from the original base name.
+ */
+export function buildVideoOutputName(
+  origBase: string,
+  formattedTitle: string,
+  fallbackTitle = "",
+): string {
+  const base = origBase.trim();
+  const customTitle = sanitizeOutputBaseName(formattedTitle || fallbackTitle);
+  return customTitle && customTitle !== base
+    ? `${customTitle} (${base})`
+    : base;
+}

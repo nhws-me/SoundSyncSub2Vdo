@@ -49,6 +49,7 @@ import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import { toast } from "../state/toasts";
 import { blocksToSrt } from "../lib/srt/generate";
+import { parseSrt } from "../lib/srt/parse";
 import { readTextFile } from "../lib/audio/tauri";
 import {
   buildClipRanges,
@@ -67,7 +68,11 @@ import {
   type AmbientFontId,
   type AmbientStyleConfig,
 } from "../lib/ambient/types";
-import { formatEpisodeTitle, type TitleRuleMode } from "../lib/ambient/title";
+import {
+  buildVideoOutputName,
+  formatEpisodeTitle,
+  type TitleRuleMode,
+} from "../lib/ambient/title";
 import { BatchVideoDialog } from "./BatchVideoDialog";
 
 const PHOTO_EXT = ["jpg", "jpeg", "png", "webp"];
@@ -681,6 +686,9 @@ export function VideoTab() {
   const [savingPreset, setSavingPreset] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState("");
   const [completedFiles, setCompletedFiles] = useState<string[]>([]);
+  const [completedTranscripts, setCompletedTranscripts] = useState<
+    Record<string, string[]>
+  >({});
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -790,11 +798,12 @@ export function VideoTab() {
           ? title
           : stemWithoutOrig || stem;
     const ytCfg = settings.youtube;
+    const batchLines = completedTranscripts[filePath];
     const baseDesc =
       ytCfg?.defaultDescription?.trim() ||
       buildTranscriptDescription(
-        alignTranscript,
-        blocks.map((b) => b.text),
+        batchLines ? "" : alignTranscript,
+        batchLines ?? blocks.map((b) => b.text),
         "",
       );
     const tpl = buildYouTubeTemplate(
@@ -1152,6 +1161,7 @@ export function VideoTab() {
         const jobs = buildJobs();
 
         const batchCreated: string[] = [];
+        const batchTranscripts: Record<string, string[]> = {};
         for (let i = 0; i < selectedBatch.length; i++) {
           if (useAppStore.getState().videoStopRequested) break;
           const cur = selectedBatch[i];
@@ -1160,6 +1170,7 @@ export function VideoTab() {
           const batchTitle = cur.customTitle?.trim()
             ? cur.customTitle.trim()
             : formatEpisodeTitle(stem, titleMode, titleDelimiter);
+          const batchOutName = buildVideoOutputName(stem, batchTitle, stem);
           activeBatchLabel = `[${i + 1}/${selectedBatch.length}] ${cur.name}`;
           setVideoField({
             videoProgress: { pct: 0, label: activeBatchLabel },
@@ -1173,7 +1184,7 @@ export function VideoTab() {
               photoPath: chosenPhoto,
               srtContent,
               outDir,
-              outName: stem,
+              outName: batchOutName,
               jobs,
               fontFamily: font,
               title: batchTitle,
@@ -1186,6 +1197,10 @@ export function VideoTab() {
             });
             doneCount++;
             batchCreated.push(...res.files);
+            const cueLines = parseSrt(srtContent).map((b) => b.text);
+            for (const f of res.files) {
+              batchTranscripts[f] = cueLines;
+            }
             appendLog(t("video.batchItemOk", { name: cur.name }), "ok");
             if (notifySound && i < selectedBatch.length - 1) {
               playAlignNotificationSound(1);
@@ -1207,6 +1222,7 @@ export function VideoTab() {
           }
           if (batchCreated.length > 0) {
             setCompletedFiles(batchCreated);
+            setCompletedTranscripts(batchTranscripts);
           }
           toast.ok(t("batchVideo.finished", { done: doneCount, error: errCount }));
         } else {
@@ -1216,13 +1232,7 @@ export function VideoTab() {
         let targetAudio = effectiveAudio;
         let srtContent = blocksToSrt(blocks);
         const origBase = outName.trim() || fileStem(effectiveAudio);
-        const customTitle = (renderedTitle || title || "")
-          .trim()
-          .replace(/[\\/:*?"<>|]/g, "_");
-        let finalOutName =
-          customTitle && customTitle !== origBase
-            ? `${customTitle} (${origBase})`
-            : origBase;
+        let finalOutName = buildVideoOutputName(origBase, renderedTitle, title);
 
         const tempCleanupPaths: string[] = [];
         try {
@@ -1290,6 +1300,7 @@ export function VideoTab() {
           );
           if (res.files.length > 0) {
             setCompletedFiles(res.files);
+            setCompletedTranscripts({});
           }
           toast.ok(t("toast.ambientDone", { count: res.files.length }));
         } finally {
@@ -2430,16 +2441,22 @@ export function VideoTab() {
                   <button
                     type="button"
                     onClick={() => {
+                      const batchLines = ytUploadFile
+                        ? completedTranscripts[ytUploadFile]
+                        : undefined;
+                      const sourceTranscript = batchLines ? "" : alignTranscript;
+                      const sourceLines =
+                        batchLines ?? blocks.map((b) => b.text);
                       const rawLen = (
-                        alignTranscript.trim() ||
-                        blocks
-                          .map((b) => b.text.trim())
+                        sourceTranscript.trim() ||
+                        sourceLines
+                          .map((s) => s.trim())
                           .filter(Boolean)
                           .join("\n")
                       ).length;
                       const filled = buildTranscriptDescription(
-                        alignTranscript,
-                        blocks.map((b) => b.text),
+                        sourceTranscript,
+                        sourceLines,
                       );
                       setYtDesc(filled);
                       if (rawLen > YOUTUBE_MAX_DESCRIPTION_CHARS) {
@@ -2450,7 +2467,9 @@ export function VideoTab() {
                     }}
                     disabled={
                       ytUploading ||
-                      (!alignTranscript.trim() && blocks.length === 0)
+                      (!(ytUploadFile && completedTranscripts[ytUploadFile]?.length) &&
+                        !alignTranscript.trim() &&
+                        blocks.length === 0)
                     }
                     title={t("video.ytFillDescHint")}
                     style={{ fontSize: 12, padding: "2px 8px" }}

@@ -14,8 +14,10 @@ Rules for all agents:
 ## In Progress
 
 ## Pending
+- [ ] **T-114** — หน้าแท็บทำวิดีโอ (VideoTab): ปรับการเลือกเลย์เอาต์จากแบบการ์ด/พื้นหลังเต็มจอเดิม ให้เหลือ 3 แบบหลัก ได้แก่ (1) **การ์ด** (กดเลือกประเภทย่อยของการ์ดได้อีกว่ามีแบบไหนบ้าง) (2) **พื้นหลังเต็มจอ** (มีตัวเลือกย่อย: ภาพชัด / ภาพเบลอ) (3) **ขอบฟุ้งกลืนฉากหลัง**
 
 ## Done
+- [x] **T-113** — Unified single-file and batch video output-name resolution by extracting `sanitizeOutputBaseName` and `buildVideoOutputName` in `src/lib/ambient/title.ts` (with unit tests in `title.test.ts`), and updating `VideoTab.tsx` batch render mode to pass `buildVideoOutputName(stem, batchTitle, stem)` instead of raw `stem` as `outName` to `render_ambient_video` _(antigravity, 2026-12-19)_
 - [x] **T-112** — Polished `:root[data-theme="cozy-planner"]` in `App.css`: set `.sermon-table .time-field` color to `#463628` for readable `start`/`end` timecodes, styled `.folder-tabs .folder-tab` workspace tabs in warm cookie-brown (`#E8D4BC` / `#DFC6A8` with `#463628` text), styled `.align-segmented-control > button` with `#F5ECE0` idle and `#C3D3EA` active, and expanded sibling-button pastel cycling to 5 colors (`#C3D3EA`, `#C4DCDB`, `#F3CDC5`, `#DDD4EC`, `#F3E4B8`) with `#463628` text _(antigravity, 2026-12-18)_
 - [x] **T-110** — Refined `:root[data-theme="cozy-planner"]` in `App.css`: kept cream background (`#FBF7EF`), card (`#FFFDF9`), dark brown text (`#463628`), muted (`#7A6756`), and border (`#E5D7C6`); added 3-color pastel cycling (`#C3D3EA`, `#C4DCDB`, `#F3CDC5`) for sibling buttons in top-bar/QC/action rows, warm light-brown idle buttons (`#F5ECE0`, border `#E3D3BF`), and pastel peach Primary CTA (`#ECC4BC`), all with `#463628` text and clear hover/active states _(antigravity, 2026-12-18)_
 - [x] **T-111** — Removed `PanelRightClose`/`PanelRightOpen` toggle button in `SoundSubTab.tsx`, added visible vertical grip handle (`.sermon-resizer-grip`) inside `.sermon-resizer`, enabled dragging past the 180px threshold to collapse `.sermon-right`, and kept `.sermon-resizer` visible at the right edge when collapsed to drag or click back open _(antigravity, 2026-12-18)_
