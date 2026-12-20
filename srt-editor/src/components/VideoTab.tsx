@@ -73,6 +73,20 @@ import {
   formatEpisodeTitle,
   type TitleRuleMode,
 } from "../lib/ambient/title";
+import {
+  CARD_LAYOUTS_BY_ASPECT,
+  FULL_BG_LAYOUTS,
+  inspectLayoutSelection,
+  normalizeLayoutsForAspect,
+  selectAllCardSubtypes,
+  selectAllLayoutsForAspect,
+  toggleCardSubtype,
+  toggleFullBgSubtype,
+  toggleMainCategory,
+  type AspectRatioKey,
+  type CardLayoutId,
+  type FullBgLayoutId,
+} from "../lib/ambient/layouts";
 import { BatchVideoDialog } from "./BatchVideoDialog";
 
 const PHOTO_EXT = ["jpg", "jpeg", "png", "webp"];
@@ -97,7 +111,13 @@ function loadVideoPresets(): VideoStylePreset[] {
     const raw = localStorage.getItem(VIDEO_PRESETS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((p: VideoStylePreset) => ({
+      ...p,
+      layouts16x9: normalizeLayoutsForAspect(p?.layouts16x9, "16:9"),
+      layouts1x1: normalizeLayoutsForAspect(p?.layouts1x1, "1:1"),
+      layouts9x16: normalizeLayoutsForAspect(p?.layouts9x16, "9:16"),
+    }));
   } catch {
     return [];
   }
@@ -310,38 +330,23 @@ const THEME_LABELS_EN: Record<string, string> = {
   "roasted-espresso": "Roasted Espresso",
 };
 
-type LayoutOption = { id: string; labelKey: "video.layoutBlend" | "video.layoutCardLeft" | "video.layoutCardRight" | "video.layoutCardTop" | "video.layoutMiniTop" | "video.layoutFullBg" };
+const CARD_SUBTYPE_LABEL_KEYS: Record<
+  CardLayoutId,
+  "video.layoutCardLeft" | "video.layoutCardRight" | "video.layoutCardTop" | "video.layoutMiniTop"
+> = {
+  "card-left": "video.layoutCardLeft",
+  "card-right": "video.layoutCardRight",
+  "card-top": "video.layoutCardTop",
+  "mini-top": "video.layoutMiniTop",
+};
 
-const LAYOUTS_16X9: LayoutOption[] = [
-  { id: "blend", labelKey: "video.layoutBlend" },
-  { id: "card-left", labelKey: "video.layoutCardLeft" },
-  { id: "card-right", labelKey: "video.layoutCardRight" },
-  { id: "card-top", labelKey: "video.layoutCardTop" },
-  { id: "mini-top", labelKey: "video.layoutMiniTop" },
-  { id: "full-bg", labelKey: "video.layoutFullBg" },
-];
-
-const LAYOUTS_1X1: LayoutOption[] = [
-  { id: "blend", labelKey: "video.layoutBlend" },
-  { id: "card-top", labelKey: "video.layoutCardTop" },
-  { id: "mini-top", labelKey: "video.layoutMiniTop" },
-  { id: "full-bg", labelKey: "video.layoutFullBg" },
-];
-
-const LAYOUTS_9X16: LayoutOption[] = [
-  { id: "blend", labelKey: "video.layoutBlend" },
-  { id: "card-top", labelKey: "video.layoutCardTop" },
-  { id: "mini-top", labelKey: "video.layoutMiniTop" },
-  { id: "full-bg", labelKey: "video.layoutFullBg" },
-];
-
-function toggleListItem(list: string[], id: string): string[] {
-  if (list.includes(id)) {
-    const next = list.filter((x) => x !== id);
-    return next.length > 0 ? next : list;
-  }
-  return [...list, id];
-}
+const FULL_BG_LABEL_KEYS: Record<
+  FullBgLayoutId,
+  "video.layoutFullBgClear" | "video.layoutFullBgBlur"
+> = {
+  "full-bg": "video.layoutFullBgClear",
+  "full-bg-blur": "video.layoutFullBgBlur",
+};
 
 function LayoutWireframe({ id }: { id: string }) {
   return (
@@ -362,7 +367,7 @@ function LayoutWireframe({ id }: { id: string }) {
         stroke="currentColor"
         strokeWidth="1"
       />
-      {id === "card-left" && (
+      {(id === "card" || id === "card-left") && (
         <>
           <rect x="2" y="2" width="6.5" height="10" rx="1" fill="currentColor" opacity="0.55" />
           <line x1="10.5" y1="5" x2="17.5" y2="5" stroke="currentColor" strokeWidth="1.2" />
@@ -397,12 +402,23 @@ function LayoutWireframe({ id }: { id: string }) {
           <line x1="6" y1="11" x2="14" y2="11" stroke="currentColor" strokeWidth="1.2" />
         </>
       )}
+      {id === "full-bg-blur" && (
+        <>
+          <rect x="1.5" y="1.5" width="17" height="11" rx="1" fill="currentColor" opacity="0.16" />
+          <circle cx="6.5" cy="5.5" r="2.2" fill="currentColor" opacity="0.22" />
+          <circle cx="13.5" cy="5" r="2.6" fill="currentColor" opacity="0.18" />
+          <line x1="4" y1="8.5" x2="16" y2="8.5" stroke="currentColor" strokeWidth="1.4" />
+          <line x1="6" y1="11" x2="14" y2="11" stroke="currentColor" strokeWidth="1.2" />
+        </>
+      )}
       {(id === "blend" ||
-        (id !== "card-left" &&
+        (id !== "card" &&
+          id !== "card-left" &&
           id !== "card-right" &&
           id !== "card-top" &&
           id !== "mini-top" &&
-          id !== "full-bg")) && (
+          id !== "full-bg" &&
+          id !== "full-bg-blur")) && (
         <>
           <circle cx="10" cy="6" r="4" fill="currentColor" opacity="0.28" />
           <line x1="4" y1="6" x2="16" y2="6" stroke="currentColor" strokeWidth="1.3" />
@@ -414,8 +430,8 @@ function LayoutWireframe({ id }: { id: string }) {
 }
 
 function AspectConfigCard({
+  aspect,
   label,
-  layoutsList,
   selectedLayouts,
   onChangeLayouts,
   selectedThemes,
@@ -426,8 +442,8 @@ function AspectConfigCard({
   onCopyStyleToOthers,
   disabled,
 }: {
+  aspect: AspectRatioKey;
   label: string;
-  layoutsList: LayoutOption[];
   selectedLayouts: string[];
   onChangeLayouts: (next: string[]) => void;
   selectedThemes: string[];
@@ -441,13 +457,47 @@ function AspectConfigCard({
   const uiLanguage = useAppStore((s) => s.settings.uiLanguage);
   const t = useT();
   const themeLabels = uiLanguage === "th" ? THEME_LABELS_TH : THEME_LABELS_EN;
-  const [showColors, setShowColors] = useState(false);
-  const [showTextStyle, setShowTextStyle] = useState(false);
+  const [openPanel, setOpenPanel] = useState<
+    "none" | "card" | "full-bg" | "colors" | "text"
+  >("none");
+  const [lastCardSubtypes, setLastCardSubtypes] = useState<CardLayoutId[]>(() =>
+    inspectLayoutSelection(selectedLayouts, aspect).cardSubtypes,
+  );
+  const [lastFullBgSubtypes, setLastFullBgSubtypes] = useState<FullBgLayoutId[]>(() =>
+    inspectLayoutSelection(selectedLayouts, aspect).fullBgSubtypes,
+  );
+
+  const availableCardSubtypes = CARD_LAYOUTS_BY_ASPECT[aspect];
+  const layoutInfo = inspectLayoutSelection(selectedLayouts, aspect);
+
+  useEffect(() => {
+    if (layoutInfo.cardSubtypes.length > 0) {
+      setLastCardSubtypes(layoutInfo.cardSubtypes);
+    }
+  }, [layoutInfo.cardSubtypes.join(",")]);
+
+  useEffect(() => {
+    if (layoutInfo.fullBgSubtypes.length > 0) {
+      setLastFullBgSubtypes(layoutInfo.fullBgSubtypes);
+    }
+  }, [layoutInfo.fullBgSubtypes.join(",")]);
+
+  const fullBgSummary =
+    layoutInfo.fullBgSubtypes.length === 2
+      ? t("video.layoutFullBgBothShort")
+      : layoutInfo.fullBgSubtypes[0] === "full-bg-blur"
+        ? t("video.layoutFullBgBlur")
+        : t("video.layoutFullBgClear");
+
   const isProceduralTheme =
     selectedThemes.includes("procedural") ||
     (selectedThemes.length === 1 && selectedThemes[0] === "auto");
   const allThemesSelected =
     !isProceduralTheme && ALL_THEME_IDS.every((id) => selectedThemes.includes(id));
+
+  const togglePanel = (panel: "card" | "full-bg" | "colors" | "text") => {
+    setOpenPanel((cur) => (cur === panel ? "none" : panel));
+  };
 
   return (
     <div className="ambient-subcard">
@@ -481,27 +531,153 @@ function AspectConfigCard({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => onChangeLayouts(layoutsList.map((l) => l.id))}
+            onClick={() => onChangeLayouts(selectAllLayoutsForAspect(aspect))}
           >
             {t("clips.selectAll")}
           </button>
         </div>
         <div className="ambient-checks-row">
-          {layoutsList.map((l) => (
-            <label key={l.id} className="ambient-check-item">
+          <div className={`ambient-layout-chip ${layoutInfo.hasCard ? "is-active" : ""}`}>
+            <label className="ambient-check-item">
               <input
                 type="checkbox"
-                checked={selectedLayouts.includes(l.id)}
+                checked={layoutInfo.hasCard}
                 disabled={disabled}
                 onChange={() =>
-                  onChangeLayouts(toggleListItem(selectedLayouts, l.id))
+                  onChangeLayouts(
+                    toggleMainCategory(selectedLayouts, "card", aspect, {
+                      cardSubtypes: lastCardSubtypes,
+                    }),
+                  )
                 }
               />
-              <LayoutWireframe id={l.id} />
-              <span>{t(l.labelKey)}</span>
+              <LayoutWireframe id="card" />
+              <span>{t("video.layoutGroupCard")}</span>
             </label>
-          ))}
+            <button
+              type="button"
+              className={`ambient-layout-subbtn ${openPanel === "card" ? "primary" : ""}`}
+              disabled={disabled}
+              title={t("video.layoutCardSubtypes")}
+              onClick={() => togglePanel("card")}
+            >
+              {layoutInfo.hasCard
+                ? `${layoutInfo.cardSubtypes.length}/${availableCardSubtypes.length}`
+                : ""}
+              <ChevronDown size={12} />
+            </button>
+          </div>
+
+          <div className={`ambient-layout-chip ${layoutInfo.hasFullBg ? "is-active" : ""}`}>
+            <label className="ambient-check-item">
+              <input
+                type="checkbox"
+                checked={layoutInfo.hasFullBg}
+                disabled={disabled}
+                onChange={() =>
+                  onChangeLayouts(
+                    toggleMainCategory(selectedLayouts, "full-bg", aspect, {
+                      fullBgSubtypes: lastFullBgSubtypes,
+                    }),
+                  )
+                }
+              />
+              <LayoutWireframe
+                id={
+                  layoutInfo.fullBgSubtypes.length === 1 &&
+                  layoutInfo.fullBgSubtypes[0] === "full-bg-blur"
+                    ? "full-bg-blur"
+                    : "full-bg"
+                }
+              />
+              <span>{t("video.layoutGroupFullBg")}</span>
+            </label>
+            <button
+              type="button"
+              className={`ambient-layout-subbtn ${openPanel === "full-bg" ? "primary" : ""}`}
+              disabled={disabled}
+              title={t("video.layoutFullBgStyle")}
+              onClick={() => togglePanel("full-bg")}
+            >
+              {layoutInfo.hasFullBg ? fullBgSummary : ""}
+              <ChevronDown size={12} />
+            </button>
+          </div>
+
+          <div className={`ambient-layout-chip ${layoutInfo.hasBlend ? "is-active" : ""}`}>
+            <label className="ambient-check-item">
+              <input
+                type="checkbox"
+                checked={layoutInfo.hasBlend}
+                disabled={disabled}
+                onChange={() =>
+                  onChangeLayouts(
+                    toggleMainCategory(selectedLayouts, "blend", aspect),
+                  )
+                }
+              />
+              <LayoutWireframe id="blend" />
+              <span>{t("video.layoutGroupBlend")}</span>
+            </label>
+          </div>
         </div>
+
+        {openPanel === "card" && (
+          <div className="ambient-popover-panel">
+            <div className="ambient-group-head">
+              <span className="muted">{t("video.layoutCardSubtypes")}</span>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() =>
+                  onChangeLayouts(selectAllCardSubtypes(selectedLayouts, aspect))
+                }
+              >
+                {t("clips.selectAll")}
+              </button>
+            </div>
+            <div className="ambient-checks-row">
+              {availableCardSubtypes.map((id) => (
+                <label key={id} className="ambient-check-item">
+                  <input
+                    type="checkbox"
+                    checked={layoutInfo.cardSubtypes.includes(id)}
+                    disabled={disabled}
+                    onChange={() =>
+                      onChangeLayouts(toggleCardSubtype(selectedLayouts, id, aspect))
+                    }
+                  />
+                  <LayoutWireframe id={id} />
+                  <span>{t(CARD_SUBTYPE_LABEL_KEYS[id])}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {openPanel === "full-bg" && (
+          <div className="ambient-popover-panel">
+            <div className="ambient-group-head">
+              <span className="muted">{t("video.layoutFullBgStyle")}</span>
+            </div>
+            <div className="ambient-checks-row">
+              {FULL_BG_LAYOUTS.map((id) => (
+                <label key={id} className="ambient-check-item">
+                  <input
+                    type="checkbox"
+                    checked={layoutInfo.fullBgSubtypes.includes(id)}
+                    disabled={disabled}
+                    onChange={() =>
+                      onChangeLayouts(toggleFullBgSubtype(selectedLayouts, id, aspect))
+                    }
+                  />
+                  <LayoutWireframe id={id} />
+                  <span>{t(FULL_BG_LABEL_KEYS[id])}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="ambient-group">
@@ -509,28 +685,22 @@ function AspectConfigCard({
           <button
             type="button"
             disabled={disabled}
-            className={showColors ? "primary" : ""}
-            onClick={() => {
-              setShowColors((v) => !v);
-              setShowTextStyle(false);
-            }}
+            className={openPanel === "colors" ? "primary" : ""}
+            onClick={() => togglePanel("colors")}
           >
             {t("video.pickColors", { label: isProceduralTheme ? t("video.randomDistinct") : t("video.colorCount", { count: selectedThemes.length }) })}
           </button>
           <button
             type="button"
             disabled={disabled}
-            className={showTextStyle ? "primary" : ""}
-            onClick={() => {
-              setShowTextStyle((v) => !v);
-              setShowColors(false);
-            }}
+            className={openPanel === "text" ? "primary" : ""}
+            onClick={() => togglePanel("text")}
           >
             {t("video.textColor")}
           </button>
         </div>
 
-        {showColors && (
+        {openPanel === "colors" && (
           <div className="ambient-popover-panel">
             <div className="ambient-group-head">
               <span className="muted">{t("ambient.pickThemes")}</span>
@@ -582,7 +752,7 @@ function AspectConfigCard({
           </div>
         )}
 
-        {showTextStyle && (
+        {openPanel === "text" && (
           <div className="ambient-popover-panel">
             <div className="ambient-style-grid" style={{ borderTop: "none", paddingTop: 0 }}>
               <label className="style-ctrl">
@@ -1573,9 +1743,9 @@ export function VideoTab() {
                       if (found) {
                         setVideoField({
                           videoFont: found.font,
-                          videoLayouts16x9: found.layouts16x9,
-                          videoLayouts1x1: found.layouts1x1,
-                          videoLayouts9x16: found.layouts9x16,
+                          videoLayouts16x9: normalizeLayoutsForAspect(found.layouts16x9, "16:9"),
+                          videoLayouts1x1: normalizeLayoutsForAspect(found.layouts1x1, "1:1"),
+                          videoLayouts9x16: normalizeLayoutsForAspect(found.layouts9x16, "9:16"),
                           videoThemes16x9: found.themes16x9,
                           videoThemes1x1: found.themes1x1,
                           videoThemes9x16: found.themes9x16,
@@ -1676,8 +1846,8 @@ export function VideoTab() {
 
                 {currentAspect === "16:9" && (
                   <AspectConfigCard
+                    aspect="16:9"
                     label={t("video.ratio16x9Label")}
-                    layoutsList={LAYOUTS_16X9}
                     selectedLayouts={layouts16x9}
                     onChangeLayouts={(next) =>
                       setVideoField({ videoLayouts16x9: next })
@@ -1707,8 +1877,8 @@ export function VideoTab() {
 
                 {currentAspect === "1:1" && (
                   <AspectConfigCard
+                    aspect="1:1"
                     label={t("video.ratio1x1Label")}
-                    layoutsList={LAYOUTS_1X1}
                     selectedLayouts={layouts1x1}
                     onChangeLayouts={(next) =>
                       setVideoField({ videoLayouts1x1: next })
@@ -1738,8 +1908,8 @@ export function VideoTab() {
 
                 {currentAspect === "9:16" && (
                   <AspectConfigCard
+                    aspect="9:16"
                     label={t("video.ratio9x16Label")}
-                    layoutsList={LAYOUTS_9X16}
                     selectedLayouts={layouts9x16}
                     onChangeLayouts={(next) =>
                       setVideoField({ videoLayouts9x16: next })

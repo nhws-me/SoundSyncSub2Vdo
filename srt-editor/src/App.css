@@ -2877,6 +2877,30 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
+.ambient-layout-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+
+.ambient-layout-chip.is-active {
+  border-color: var(--accent);
+}
+
+.ambient-layout-subbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  font-size: 11px;
+  min-height: 20px;
+  line-height: 1.2;
+}
+
 .ambient-style-grid {
   display: flex;
   flex-direction: column;

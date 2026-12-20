@@ -818,6 +818,10 @@ def _gpu_gaussian_blur_nchw(nchw, radius: float):
     return F.conv2d(x, kv, padding=(k_rad, 0), groups=4)
 
 
+def is_full_bg_layout(layout: str) -> bool:
+    return layout in ("full-bg", "full-bg-blur")
+
+
 class AnimatedBackdrop:
     """
     Renders dhamma-player's moving 6-orb fluid canvas + ambient diffusion + film grain
@@ -861,12 +865,16 @@ class AnimatedBackdrop:
         self.full_bg_arr: Optional[np.ndarray] = None
         self.full_bg_t = None
 
-        if layout == "full-bg":
+        if is_full_bg_layout(layout):
             bg_img = ImageOps.fit(
                 Image.open(photo_path).convert("RGB"),
                 (width, height),
                 method=Image.Resampling.LANCZOS,
             )
+            if layout == "full-bg-blur":
+                blur_radius = max(4.0, min(width, height) * 0.007)
+                bg_img = bg_img.filter(ImageFilter.GaussianBlur(radius=blur_radius))
+                bg_img = ImageEnhance.Brightness(bg_img).enhance(0.85)
             self.full_bg_arr = np.asarray(bg_img, dtype=np.float32)
             self.card_bbox = None
             self.card_rgb = None
@@ -1122,7 +1130,7 @@ class AnimatedBackdrop:
         if self._gpu_overlay_loaded or not HAS_CUDA_TORCH or torch is None:
             return
         dev = torch.device("cuda")
-        if self.layout == "full-bg" and self.full_bg_arr is not None:
+        if is_full_bg_layout(self.layout) and self.full_bg_arr is not None:
             self.full_bg_t = torch.from_numpy(self.full_bg_arr).to(dev)
         elif self.layout == "blend":
             self.p_luma_t = torch.from_numpy(self.p_luma).to(dev)
@@ -1145,7 +1153,7 @@ class AnimatedBackdrop:
         self._gpu_overlay_loaded = False
 
     def render_bg_gpu(self, t: float, cycle_secs: float = 45.0, apply_overlay: bool = True):
-        if self.layout == "full-bg" and self.full_bg_arr is not None:
+        if is_full_bg_layout(self.layout) and self.full_bg_arr is not None:
             self.ensure_gpu_overlay()
             return self.full_bg_t.clone()
         dev = torch.device("cuda")
@@ -1195,8 +1203,8 @@ class AnimatedBackdrop:
         return out
 
     def render_bg_arr(self, t: float, cycle_secs: float = 45.0, apply_overlay: bool = True) -> np.ndarray:
-        if self.layout == "full-bg" and self.full_bg_arr is not None:
-            return self.full_bg_arr.copy()
+        if is_full_bg_layout(self.layout) and self.full_bg_arr is not None:
+            return np.clip(self.full_bg_arr, 0, 255).astype(np.uint8)
         # Boost speed slightly like dhamma-player (playBoost = 1.2)
         ft = t * 1.2
         base, orb_colors = theme_at_time(self.theme, t, cycle_secs)
@@ -2080,7 +2088,7 @@ def layout_geometry(mode: str, eff_layout: str) -> Tuple[int, int, int, int, int
             pane_x, pane_y = int(width * 0.06), int(height * 0.42)
             pane_w, pane_h = int(width * 0.88), int(height * 0.54)
             focus_y = 0.30
-        elif eff_layout == "full-bg":
+        elif is_full_bg_layout(eff_layout):
             pane_x, pane_y = int(width * 0.08), int(height * 0.12)
             pane_w, pane_h = int(width * 0.84), int(height * 0.76)
             focus_y = 0.45
@@ -2099,7 +2107,7 @@ def layout_geometry(mode: str, eff_layout: str) -> Tuple[int, int, int, int, int
             pane_x, pane_y = int(width * 0.05), int(height * 0.36)
             pane_w, pane_h = int(width * 0.90), int(height * 0.58)
             focus_y = 0.26
-        elif eff_layout == "full-bg":
+        elif is_full_bg_layout(eff_layout):
             pane_x, pane_y = int(width * 0.07), int(height * 0.14)
             pane_w, pane_h = int(width * 0.86), int(height * 0.64)
             focus_y = 0.36
@@ -2118,7 +2126,7 @@ def layout_geometry(mode: str, eff_layout: str) -> Tuple[int, int, int, int, int
             pane_x, pane_y = int(width * 0.04), int(height * 0.46)
             pane_w, pane_h = int(width * 0.92), int(height * 0.52)
             focus_y = 0.28
-        elif eff_layout == "full-bg":
+        elif is_full_bg_layout(eff_layout):
             pane_x, pane_y = int(width * 0.06), int(height * 0.12)
             pane_w, pane_h = int(width * 0.88), int(height * 0.76)
             focus_y = 0.45
@@ -2448,12 +2456,13 @@ def generate_video(
     if RANDOMIZE_THEME_TIMING:
         theme["cycle_starts"] = build_theme_cycle_starts(theme, duration)
     print(f"[{mode}] Initializing animated fluid backdrop (theme={theme['label']}, font={Path(font_path).name}, photos={len(photos_list)})...")
-    bg_photos = photos_list[1:] if (intro_card and len(photos_list) > 1 and "full-bg" in layout_pool) else photos_list
+    has_full_bg = any(is_full_bg_layout(lay) for lay in layout_pool)
+    bg_photos = photos_list[1:] if (intro_card and len(photos_list) > 1 and has_full_bg) else photos_list
     slot_count = max(len(layout_pool), len(bg_photos))
     slots = []
     for idx in range(slot_count):
         lay_name = layout_pool[idx % len(layout_pool)]
-        pool = bg_photos if lay_name == "full-bg" else photos_list
+        pool = bg_photos if is_full_bg_layout(lay_name) else photos_list
         cur_photo = pool[idx % len(pool)]
         _, _, px, py, pw, ph, fy = layout_geometry(mode, lay_name)
         bd = AnimatedBackdrop(
@@ -2468,7 +2477,7 @@ def generate_video(
     intro_motion = random_transition_motion(width, height)
 
     # The first photo is the cover; move to the next photo when the intro reaches its cue.
-    if intro_card and len(photos_list) > 1 and "full-bg" in layout_pool:
+    if intro_card and len(photos_list) > 1 and has_full_bg:
         intro_slot_idx = 0
     else:
         intro_slot_idx = 1 if len(slots) > 1 else 0
@@ -2634,7 +2643,7 @@ def generate_video(
                     alpha = (t - intro_trans_start) / trans_span
                     alpha = alpha * alpha * (3.0 - 2.0 * alpha)
                     if use_gpu_render and intro_bd.gpu_ready:
-                        if bd_target.layout == "full-bg":
+                        if is_full_bg_layout(bd_target.layout):
                             intro_t = intro_bd.render_bg_gpu(t, cycle_secs)
                             target_bg_t = bd_target.render_bg_gpu(t, cycle_secs)
                             sub_t = composite_lyrics_gpu(
@@ -2656,7 +2665,7 @@ def generate_video(
                             blended_t = (morphed_t * (1.0 - alpha) + sub_t * alpha).clamp(0.0, 255.0)
                             frame_bytes = blended_t
                     else:
-                        if bd_target.layout == "full-bg":
+                        if is_full_bg_layout(bd_target.layout):
                             intro_arr = intro_bd.render_bg_arr(t, cycle_secs).astype(np.float32)
                             target_bg_arr = bd_target.render_bg_arr(t, cycle_secs)
                             sub_arr = composite_lyrics_arr(
@@ -2702,10 +2711,15 @@ def generate_video(
                     cur_fy = fy_a + (fy_b - fy_a) * alpha
                     cur_layouts = layouts_by_w[pw_a if alpha < 0.5 else pw_b]
                     if use_gpu_render:
-                        bg_t = bd_a.render_bg_gpu(t, cycle_secs, apply_overlay=False)
-                        morphed_t = _render_layout_transition_gpu(
-                            bg_t, bd_a, bd_b, alpha, transition_motions[slot_idx],
-                        )
+                        if is_full_bg_layout(bd_a.layout) or is_full_bg_layout(bd_b.layout):
+                            bg_a_t = bd_a.render_bg_gpu(t, cycle_secs)
+                            bg_b_t = bd_b.render_bg_gpu(t, cycle_secs)
+                            morphed_t = (bg_a_t * (1.0 - alpha) + bg_b_t * alpha).clamp(0.0, 255.0)
+                        else:
+                            bg_t = bd_a.render_bg_gpu(t, cycle_secs, apply_overlay=False)
+                            morphed_t = _render_layout_transition_gpu(
+                                bg_t, bd_a, bd_b, alpha, transition_motions[slot_idx],
+                            )
                         frame_t = composite_lyrics_gpu(
                             morphed_t,
                             cur_layouts, t, cur_px, cur_py, cur_pw, cur_ph, cur_fy,
@@ -2713,10 +2727,19 @@ def generate_video(
                         )
                         frame_bytes = frame_t
                     else:
-                        bg_only_arr = bd_a.render_bg_arr(t, cycle_secs, apply_overlay=False)
-                        morphed_bg = _render_layout_transition(
-                            bg_only_arr, bd_a, bd_b, alpha, transition_motions[slot_idx],
-                        )
+                        if is_full_bg_layout(bd_a.layout) or is_full_bg_layout(bd_b.layout):
+                            bg_a_arr = bd_a.render_bg_arr(t, cycle_secs).astype(np.float32)
+                            bg_b_arr = bd_b.render_bg_arr(t, cycle_secs).astype(np.float32)
+                            morphed_bg = np.clip(
+                                bg_a_arr * (1.0 - alpha) + bg_b_arr * alpha,
+                                0,
+                                255,
+                            ).astype(np.uint8)
+                        else:
+                            bg_only_arr = bd_a.render_bg_arr(t, cycle_secs, apply_overlay=False)
+                            morphed_bg = _render_layout_transition(
+                                bg_only_arr, bd_a, bd_b, alpha, transition_motions[slot_idx],
+                            )
                         frame_arr = composite_lyrics_arr(
                             morphed_bg,
                             cur_layouts, t, cur_px, cur_py, cur_pw, cur_ph, cur_fy,
