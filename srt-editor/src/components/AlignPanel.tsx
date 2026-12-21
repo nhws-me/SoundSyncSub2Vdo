@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
+  Bell,
+  BellOff,
+  BookOpen,
   CheckCircle2,
   FileText,
   FolderOpen,
@@ -506,103 +509,110 @@ export function AlignPanel() {
     }
   };
 
+  const notifyEnabled = alignSettings.notifySound ?? true;
+
   return (
-    <section className="align-panel">
-      <div className="align-sidebar-card">
-        <div className="align-row-top">
-          <div className="align-title-group">
-            <button
-              className="align-collapse-btn"
-              onClick={() => setShowTranscriptModal(true)}
-              type="button"
-              title={t("alignPanel.openTranscript")}
-            >
-              <FileText size={14} />
-              <strong>{t("align.panelTitle")}</strong>
-              <span className="muted" style={{ fontWeight: 400 }}>
-                ({t("align.linesCount", { count: linesCount })})
-              </span>
-            </button>
+    <section className="align-panel dock-panel">
+      <div className="dock-panel-head">
+        <div className="dock-panel-title-wrap">
+          <button
+            className="dock-title-btn"
+            onClick={() => setShowTranscriptModal(true)}
+            type="button"
+            title={t("alignPanel.openTranscript")}
+          >
+            <FileText size={14} className="dock-panel-icon" />
+            <span className="dock-panel-title">{t("align.panelTitle")}</span>
+            <span className="dock-badge">
+              {t("align.linesCount", { count: linesCount })}
+            </span>
+          </button>
+        </div>
 
-            <button
-              type="button"
-              className="align-status-icon-btn"
-              onClick={() => openSettingsAt("advanced")}
-              aria-label={
+        <div className="dock-panel-actions">
+          <button
+            type="button"
+            className="dock-icon-btn"
+            onClick={() => openSettingsAt("advanced")}
+            aria-label={
+              ctcReady === true
+                ? t("alignPanel.ctcReady")
+                : ctcReady === false
+                  ? t("alignPanel.ctcNotReady")
+                  : t("alignPanel.ctcChecking")
+            }
+            title={
+              ctcReady === true
+                ? t("alignPanel.ctcReadyHint")
+                : ctcReady === false
+                  ? t("alignPanel.ctcNotReadyHint")
+                  : t("alignPanel.ctcCheckingHint")
+            }
+          >
+            <span
+              className={
                 ctcReady === true
-                  ? t("alignPanel.ctcReady")
+                  ? "status-dot ready"
                   : ctcReady === false
-                    ? t("alignPanel.ctcNotReady")
-                    : t("alignPanel.ctcChecking")
+                    ? "status-dot warn"
+                    : "status-dot pending"
               }
-              title={
-                ctcReady === true
-                  ? t("alignPanel.ctcReadyHint")
-                  : ctcReady === false
-                    ? t("alignPanel.ctcNotReadyHint")
-                    : t("alignPanel.ctcCheckingHint")
-              }
-            >
-              <span
-                className={
-                  ctcReady === true
-                    ? "status-dot ready"
-                    : ctcReady === false
-                      ? "status-dot warn"
-                      : "status-dot pending"
-                }
-              />
-            </button>
-
-            <button
-              type="button"
-              className="align-status-icon-btn"
-              onClick={() => openSettingsAt("advanced")}
-              aria-label={
-                geminiReady
-                  ? t("alignPanel.keyReady")
-                  : t("alignPanel.keyMissing")
-              }
-              title={
-                geminiReady
-                  ? t("alignPanel.keyReadyHint")
-                  : t("alignPanel.keyMissingHint")
-              }
-            >
-              <KeyRound size={13} />
-              <span
-                className={geminiReady ? "status-dot ready" : "status-dot warn"}
-              />
-            </button>
-          </div>
-
-          <label className="align-notify-check">
-            <input
-              type="checkbox"
-              checked={alignSettings.notifySound ?? true}
-              onChange={(e) => {
-                const next = { ...alignSettings, notifySound: e.target.checked };
-                setAlignSettings(next);
-                void saveSettings({ ...settings, alignment: next });
-              }}
-              disabled={running}
             />
-            {t("align.notifySound")}
-          </label>
+          </button>
 
           <button
             type="button"
-            className="align-vocab-btn"
+            className="dock-icon-btn"
+            onClick={() => openSettingsAt("advanced")}
+            aria-label={
+              geminiReady
+                ? t("alignPanel.keyReady")
+                : t("alignPanel.keyMissing")
+            }
+            title={
+              geminiReady
+                ? t("alignPanel.keyReadyHint")
+                : t("alignPanel.keyMissingHint")
+            }
+          >
+            <KeyRound size={12} />
+            <span
+              className={geminiReady ? "status-dot ready" : "status-dot warn"}
+            />
+          </button>
+
+          <button
+            type="button"
+            className={`dock-icon-btn${notifyEnabled ? " is-active" : ""}`}
+            aria-pressed={notifyEnabled}
+            disabled={running}
+            onClick={() => {
+              const next = { ...alignSettings, notifySound: !notifyEnabled };
+              setAlignSettings(next);
+              void saveSettings({ ...settings, alignment: next });
+            }}
+            title={t("align.notifySound")}
+            aria-label={t("align.notifySound")}
+          >
+            {notifyEnabled ? <Bell size={12} /> : <BellOff size={12} />}
+          </button>
+
+          <button
+            type="button"
+            className="dock-chip-btn"
             onClick={() => setShowVocabModal(true)}
             disabled={running}
             title={t("alignPanel.vocabManageHint")}
           >
-            <Plus size={14} /> {t("alignPanel.vocabBtn", { count: vocabList.length })}
+            <BookOpen size={12} />
+            <span>{t("alignPanel.vocabShort", { count: vocabList.length })}</span>
           </button>
         </div>
+      </div>
 
+      <div className="dock-panel-body">
         <div
-          className="align-grid-2"
+          className="align-segmented-control"
           role="group"
           aria-label={t("alignPanel.speakerModeLabel")}
         >
@@ -611,8 +621,8 @@ export function AlignPanel() {
             disabled={running}
             className={
               (settings.transcription.diarizationMode ?? "narrator") === "narrator"
-                ? "qc-pill active"
-                : "qc-pill"
+                ? "align-seg-btn active"
+                : "align-seg-btn"
             }
             onClick={() => {
               void saveSettings({
@@ -626,15 +636,15 @@ export function AlignPanel() {
             title={t("alignPanel.speakerMainHint")}
           >
             <User size={12} />
-            {t("alignPanel.speakerMain")}
+            <span>{t("alignPanel.speakerMain")}</span>
           </button>
           <button
             type="button"
             disabled={running}
             className={
               settings.transcription.diarizationMode === "all"
-                ? "qc-pill active"
-                : "qc-pill"
+                ? "align-seg-btn active"
+                : "align-seg-btn"
             }
             onClick={() => {
               void saveSettings({
@@ -648,7 +658,7 @@ export function AlignPanel() {
             title={t("alignPanel.speakerAllHint")}
           >
             <Users size={12} />
-            {t("alignPanel.speakerAll")}
+            <span>{t("alignPanel.speakerAll")}</span>
           </button>
         </div>
 
@@ -693,10 +703,10 @@ export function AlignPanel() {
           </button>
         </div>
 
-        <div className="align-grid-2">
+        <div className="dock-cta-grid-2">
           <button
             type="button"
-            className={(activeRun === "align" || (activeRun === "batchAlign" && batchAlignMode === "txt2srt")) ? "danger" : "primary"}
+            className={(activeRun === "align" || (activeRun === "batchAlign" && batchAlignMode === "txt2srt")) ? "danger dock-cta-btn" : "primary dock-cta-btn"}
             onClick={
               activeRun === "batchAlign" && batchAlignMode === "txt2srt"
                 ? stopRun
@@ -725,16 +735,18 @@ export function AlignPanel() {
             ) : (
               <Play size={14} />
             )}
-            {activeRun === "align" || (activeRun === "batchAlign" && batchAlignMode === "txt2srt")
-              ? t("toolbar.stop")
-              : batchTxtCount > 0
-                ? `txt>srt (${batchTxtCount})`
-                : "txt>srt"}
+            <span>
+              {activeRun === "align" || (activeRun === "batchAlign" && batchAlignMode === "txt2srt")
+                ? t("toolbar.stop")
+                : batchTxtCount > 0
+                  ? `txt>srt (${batchTxtCount})`
+                  : "txt>srt"}
+            </span>
           </button>
 
           <button
             type="button"
-            className={(activeRun === "api" || (activeRun === "batchAlign" && batchAlignMode === "mediaApi")) ? "danger" : "primary"}
+            className={(activeRun === "api" || (activeRun === "batchAlign" && batchAlignMode === "mediaApi")) ? "danger dock-cta-btn" : "primary dock-cta-btn"}
             onClick={
               activeRun === "api" || (activeRun === "batchAlign" && batchAlignMode === "mediaApi")
                 ? stopRun
@@ -766,73 +778,75 @@ export function AlignPanel() {
             ) : (
               <KeyRound size={14} />
             )}
-            {activeRun === "api" || (activeRun === "batchAlign" && batchAlignMode === "mediaApi")
-              ? t("toolbar.stop")
-              : batchApiCount > 0
-                ? `Media>txt&srt (${batchApiCount})`
-                : "Media>txt&srt"}
+            <span>
+              {activeRun === "api" || (activeRun === "batchAlign" && batchAlignMode === "mediaApi")
+                ? t("toolbar.stop")
+                : batchApiCount > 0
+                  ? `Media>txt&srt (${batchApiCount})`
+                  : "Media>txt&srt"}
+            </span>
           </button>
         </div>
-      </div>
 
-      {(showApiKey || (running && progress)) && (
-        <div className="align-panel-body">
-          {showApiKey && (
-            <div className="align-api-key-row">
-              <label>
-                <span>{t("settings.apiKey")}</span>
-                <input
-                  type="password"
-                  value={settings.transcription.apiKey}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(e) => {
-                    void saveSettings({
-                      ...settings,
-                      transcription: {
-                        ...settings.transcription,
-                        apiKey: e.target.value,
-                      },
-                    });
+        {(showApiKey || (running && progress)) && (
+          <div className="dock-inline-status">
+            {showApiKey && (
+              <div className="align-api-key-row">
+                <label>
+                  <span>{t("settings.apiKey")}</span>
+                  <input
+                    type="password"
+                    value={settings.transcription.apiKey}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(e) => {
+                      void saveSettings({
+                        ...settings,
+                        transcription: {
+                          ...settings.transcription,
+                          apiKey: e.target.value,
+                        },
+                      });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && settings.transcription.apiKey.trim()) {
+                        setShowApiKey(false);
+                        void runApiTranscription();
+                      }
+                    }}
+                    disabled={running}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="primary dock-cta-btn"
+                  disabled={running || settings.transcription.apiKey.trim() === ""}
+                  onClick={() => {
+                    setShowApiKey(false);
+                    void runApiTranscription();
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && settings.transcription.apiKey.trim()) {
-                      setShowApiKey(false);
-                      void runApiTranscription();
-                    }
-                  }}
-                  disabled={running}
-                />
-              </label>
-              <button
-                type="button"
-                className="primary"
-                disabled={running || settings.transcription.apiKey.trim() === ""}
-                onClick={() => {
-                  setShowApiKey(false);
-                  void runApiTranscription();
-                }}
-              >
-                {t("align.transcribeApi")}
-              </button>
-            </div>
-          )}
-
-          {running && progress && (
-            <div className="pct-progress-wrap">
-              <div className="pct-progress-bar">
-                <div
-                  className="pct-progress-fill"
-                  style={{ width: `${progress.pct}%` }}
-                />
+                >
+                  {t("align.transcribeApi")}
+                </button>
               </div>
-              <span className="pct-progress-text">
-                {progress.pct}% · {progress.label}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
+            )}
+
+            {running && progress && (
+              <div className="pct-progress-wrap">
+                <div className="pct-progress-bar">
+                  <div
+                    className="pct-progress-fill"
+                    style={{ width: `${progress.pct}%` }}
+                  />
+                </div>
+                <span className="pct-progress-text">
+                  {progress.pct}% · {progress.label}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {showTranscriptModal && (
         <div
@@ -846,7 +860,7 @@ export function AlignPanel() {
           >
             <h2>
               <FileText size={16} /> {t("align.panelTitle")}{" "}
-              <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>
+              <span className="muted" style={{ fontWeight: 400, fontSize: "var(--fs-md)" }}>
                 ({t("align.linesCount", { count: linesCount })})
               </span>
               <span className="spacer" />
@@ -896,7 +910,7 @@ export function AlignPanel() {
               style={{
                 width: "100%",
                 minHeight: 220,
-                fontSize: 13,
+                fontSize: "var(--fs-md)",
                 lineHeight: 1.5,
                 resize: "vertical",
                 marginTop: 10,
@@ -930,11 +944,11 @@ export function AlignPanel() {
                 flexDirection: "column",
                 gap: 6,
                 margin: "8px 0 14px",
-                padding: "10px 12px",
-                borderRadius: 8,
+                padding: "var(--space-3) var(--space-4)",
+                borderRadius: "var(--radius-md)",
                 border: "1px solid var(--border)",
                 background: "var(--bg-raised)",
-                fontSize: 13,
+                fontSize: "var(--fs-md)",
               }}
             >
               <div>
@@ -1022,7 +1036,7 @@ export function AlignPanel() {
               }}
             >
               {vocabList.length === 0 ? (
-                <p className="muted" style={{ textAlign: "center", padding: "20px 0", fontSize: 13 }}>
+                <p className="muted" style={{ textAlign: "center", padding: "var(--space-6) 0", fontSize: "var(--fs-md)" }}>
                   {t("alignPanel.vocabEmpty")}
                 </p>
               ) : (
@@ -1037,7 +1051,7 @@ export function AlignPanel() {
                   >
                     <span
                       className="muted"
-                      style={{ width: 32, textAlign: "right", fontSize: 13, flexShrink: 0 }}
+                      style={{ width: 32, textAlign: "right", fontSize: "var(--fs-md)", flexShrink: 0 }}
                     >
                       {idx + 1}.
                     </span>

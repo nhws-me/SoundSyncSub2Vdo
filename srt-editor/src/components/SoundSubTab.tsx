@@ -6,6 +6,7 @@ import {
   Download,
   FileText,
   FolderOpen,
+  Headphones,
   Loader2,
   Pause,
   Play,
@@ -313,6 +314,11 @@ export function SoundSubTab() {
     const index = blocks.findIndex((block) => block.id === id);
     return index >= 0 && index < blocks.length - 1;
   });
+
+  const mediaFileName = useMemo(() => {
+    if (!mediaPath) return "";
+    return mediaPath.split(/[\\/]/).pop() || "";
+  }, [mediaPath]);
 
   const defaultBaseName = useMemo(() => {
     if (!mediaPath) return "clips";
@@ -953,174 +959,232 @@ export function SoundSubTab() {
           <span className="sermon-resizer-grip" aria-hidden="true" />
         </div>
 
-        {/* Right pane: Unified Sidebar (AlignPanel, Player + Listen, Export) */}
+        {/* Right pane: Unified Sidebar — 3 Compact Docked Panels */}
         <div className="sermon-right" style={rightOpen ? undefined : { display: "none" }}>
           <AlignPanel />
 
-          <section className="sermon-group">
-            <div className="sound-sub-sidebar-player">
-              <PlayerPane
-                followPlayhead={followPlayhead}
-                onToggleFollowPlayhead={() => setFollowPlayhead((v) => !v)}
-              />
-            </div>
-            <div className="sermon-btn-row">
-              <button
-                type="button"
-                className="primary"
-                onClick={startPreviewChecked}
-                disabled={!mediaPath || blocks.length === 0}
-              >
-                <Play size={14} /> {t("soundSub.listenChecked")}
-              </button>
-              <button
-                type="button"
-                onClick={startPreviewSelectedRow}
-                disabled={!mediaPath || !activeBlock}
-              >
-                <Play size={14} /> {t("soundSub.listenHighlighted")}
-              </button>
-            </div>
-            {previewing && (
-              <div className="sermon-transport-bar" aria-label={t("soundSub.transportLabel")}>
-                <div className="sermon-transport-btns">
-                  <button
-                    type="button"
-                    onClick={() => jumpPreviewStep(-1)}
-                    title={t("soundSub.prevCue")}
-                    aria-label={t("soundSub.prevCue")}
-                  >
-                    <SkipBack size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={togglePauseResume}
-                    title={paused ? t("soundSub.resumeHint") : t("soundSub.pauseHint")}
-                  >
-                    {paused ? <Play size={13} /> : <Pause size={13} />}{" "}
-                    {paused ? t("soundSub.resume") : t("soundSub.pause")}
-                  </button>
-                  <button type="button" onClick={stopPreview} title={t("soundSub.stopHint")}>
-                    <Square size={13} /> {t("soundSub.stop")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => jumpPreviewStep(1)}
-                    title={t("soundSub.nextCue")}
-                    aria-label={t("soundSub.nextCue")}
-                  >
-                    <SkipForward size={13} />
-                  </button>
-                </div>
-                {previewIdx >= 0 && (
-                  <span className="sermon-transport-status">
-                    {t("soundSub.previewProgress", { current: previewIdx + 1, total: previewRangesRef.current.length })}
+          <section className="dock-panel">
+            <div className="dock-panel-head">
+              <div className="dock-panel-title-wrap">
+                <Headphones size={14} className="dock-panel-icon" />
+                <span className="dock-panel-title">{t("soundSub.mediaPanelTitle")}</span>
+              </div>
+              <div className="dock-panel-actions">
+                {previewing && previewIdx >= 0 ? (
+                  <span className="dock-badge is-active">
+                    {t("soundSub.previewProgress", {
+                      current: previewIdx + 1,
+                      total: previewRangesRef.current.length,
+                    })}
                   </span>
+                ) : mediaFileName ? (
+                  <span className="dock-badge is-ready dock-badge-truncate" title={mediaFileName}>
+                    <span className="status-dot ready" />
+                    <span>{mediaFileName}</span>
+                  </span>
+                ) : (
+                  <span className="dock-badge">{t("soundSub.noMediaBadge")}</span>
                 )}
               </div>
-            )}
+            </div>
+
+            <div className="dock-panel-body">
+              <div className="sound-sub-sidebar-player">
+                <PlayerPane
+                  followPlayhead={followPlayhead}
+                  onToggleFollowPlayhead={() => setFollowPlayhead((v) => !v)}
+                />
+              </div>
+              <div className="dock-cta-grid-2">
+                <button
+                  type="button"
+                  className="primary dock-cta-btn"
+                  onClick={startPreviewChecked}
+                  disabled={!mediaPath || blocks.length === 0}
+                >
+                  <Play size={13} /> <span>{t("soundSub.listenChecked")}</span>
+                </button>
+                <button
+                  type="button"
+                  className="dock-secondary-btn"
+                  onClick={startPreviewSelectedRow}
+                  disabled={!mediaPath || !activeBlock}
+                >
+                  <Play size={13} /> <span>{t("soundSub.listenHighlighted")}</span>
+                </button>
+              </div>
+              {previewing && (
+                <div className="sermon-transport-bar" aria-label={t("soundSub.transportLabel")}>
+                  <div className="sermon-transport-btns">
+                    <button
+                      type="button"
+                      onClick={() => jumpPreviewStep(-1)}
+                      title={t("soundSub.prevCue")}
+                      aria-label={t("soundSub.prevCue")}
+                    >
+                      <SkipBack size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={togglePauseResume}
+                      title={paused ? t("soundSub.resumeHint") : t("soundSub.pauseHint")}
+                    >
+                      {paused ? <Play size={13} /> : <Pause size={13} />}{" "}
+                      {paused ? t("soundSub.resume") : t("soundSub.pause")}
+                    </button>
+                    <button type="button" onClick={stopPreview} title={t("soundSub.stopHint")}>
+                      <Square size={13} /> {t("soundSub.stop")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => jumpPreviewStep(1)}
+                      title={t("soundSub.nextCue")}
+                      aria-label={t("soundSub.nextCue")}
+                    >
+                      <SkipForward size={13} />
+                    </button>
+                  </div>
+                  {previewIdx >= 0 && (
+                    <span className="sermon-transport-status">
+                      {t("soundSub.previewProgress", { current: previewIdx + 1, total: previewRangesRef.current.length })}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
           </section>
 
-          <section className="sermon-group">
-            <div className="sermon-segmented" role="radiogroup" aria-label={t("soundSub.formatLabel")}>
-              {(["mp3", "m4a", "wav"] as ClipFormat[]).map((fmt) => (
-                <label key={fmt} className={`sermon-pill ${format === fmt ? "checked" : ""}`}>
-                  <input
-                    type="radio"
-                    name="clip-fmt"
-                    checked={format === fmt}
-                    onChange={() => setFormat(fmt)}
-                  />
-                  .{fmt}
-                </label>
-              ))}
+          <section className="dock-panel">
+            <div className="dock-panel-head">
+              <div className="dock-panel-title-wrap">
+                <Download size={14} className="dock-panel-icon" />
+                <span className="dock-panel-title">{t("soundSub.exportPanelTitle")}</span>
+              </div>
+              <div className="dock-panel-actions">
+                <span className={`dock-badge${exportCount > 0 ? " is-ready" : ""}`}>
+                  {t("soundSub.exportBadgeCount", { count: exportCount })}
+                  {exportTotalSec > 0 ? ` · ${formatClipDurationSummary(exportTotalSec)}m` : ""}
+                </span>
+              </div>
             </div>
 
-            <div className="sermon-segmented" role="radiogroup" aria-label={t("soundSub.exportModeLabel")}>
-              <label className={`sermon-pill ${mode === "merge" ? "checked" : ""}`}>
-                <input
-                  type="radio"
-                  name="clip-mode"
-                  checked={mode === "merge"}
-                  onChange={() => setMode("merge")}
-                />
-                {t("soundSub.modeMerged")}
-              </label>
-              <label className={`sermon-pill ${mode === "split" ? "checked" : ""}`}>
-                <input
-                  type="radio"
-                  name="clip-mode"
-                  checked={mode === "split"}
-                  onChange={() => setMode("split")}
-                />
-                {t("soundSub.modeSplit")}
-              </label>
-              <label className={`sermon-pill ${mode === "both" ? "checked" : ""}`}>
-                <input
-                  type="radio"
-                  name="clip-mode"
-                  checked={mode === "both"}
-                  onChange={() => setMode("both")}
-                />
-                {t("soundSub.modeBoth")}
-              </label>
-            </div>
+            <div className="dock-panel-body">
+              <div className="dock-export-pair">
+                <div className="dock-seg-group" role="radiogroup" aria-label={t("soundSub.formatLabel")}>
+                  {(["mp3", "m4a", "wav"] as ClipFormat[]).map((fmt) => (
+                    <label key={fmt} className={`dock-seg-pill ${format === fmt ? "checked" : ""}`}>
+                      <input
+                        type="radio"
+                        name="clip-fmt"
+                        checked={format === fmt}
+                        onChange={() => setFormat(fmt)}
+                      />
+                      .{fmt}
+                    </label>
+                  ))}
+                </div>
 
-            {(mode === "merge" || mode === "both") && (
-              <div className="sermon-options-col">
-                <label className="sermon-check">
+                <div className="dock-seg-group" role="radiogroup" aria-label={t("soundSub.exportModeLabel")}>
+                  <label
+                    className={`dock-seg-pill ${mode === "merge" ? "checked" : ""}`}
+                    title={t("soundSub.modeMerged")}
+                  >
+                    <input
+                      type="radio"
+                      name="clip-mode"
+                      checked={mode === "merge"}
+                      onChange={() => setMode("merge")}
+                    />
+                    {t("soundSub.modeMergedShort")}
+                  </label>
+                  <label
+                    className={`dock-seg-pill ${mode === "split" ? "checked" : ""}`}
+                    title={t("soundSub.modeSplit")}
+                  >
+                    <input
+                      type="radio"
+                      name="clip-mode"
+                      checked={mode === "split"}
+                      onChange={() => setMode("split")}
+                    />
+                    {t("soundSub.modeSplitShort")}
+                  </label>
+                  <label
+                    className={`dock-seg-pill ${mode === "both" ? "checked" : ""}`}
+                    title={t("soundSub.modeBoth")}
+                  >
+                    <input
+                      type="radio"
+                      name="clip-mode"
+                      checked={mode === "both"}
+                      onChange={() => setMode("both")}
+                    />
+                    {t("soundSub.modeBothShort")}
+                  </label>
+                </div>
+              </div>
+
+              {(mode === "merge" || mode === "both") && (
+                <label className="dock-check">
                   <input
                     type="checkbox"
                     checked={autoExportSrt}
                     onChange={(e) => setAutoExportSrt(e.target.checked)}
                   />
-                  {t("soundSub.alsoExportSrt")}
+                  <span>{t("soundSub.alsoExportSrt")}</span>
                 </label>
+              )}
+
+              <div className="dock-field-row">
+                <label className="dock-field-label" htmlFor="sermon-export-name">
+                  {t("soundSub.outputNameLabel")}
+                </label>
+                <input
+                  id="sermon-export-name"
+                  type="text"
+                  className="dock-text-input"
+                  value={exportBaseName}
+                  onChange={(e) => setExportBaseName(e.target.value)}
+                  placeholder={defaultBaseName}
+                />
               </div>
-            )}
 
-            <div className="sermon-name-row">
-              <label htmlFor="sermon-export-name">{t("soundSub.outputNameLabel")}</label>
-              <input
-                id="sermon-export-name"
-                type="text"
-                className="sermon-name-input"
-                value={exportBaseName}
-                onChange={(e) => setExportBaseName(e.target.value)}
-                placeholder={defaultBaseName}
-              />
-            </div>
+              <div className="dock-folder-row">
+                <button
+                  type="button"
+                  className="dock-secondary-btn dock-folder-btn"
+                  onClick={pickOutFolder}
+                  title={t("soundSub.pickFolder")}
+                >
+                  <FolderOpen size={13} /> <span>{t("soundSub.folderBtnShort")}</span>
+                </button>
+                <span className="muted sermon-path dock-path-text" title={outDir || t("soundSub.noFolder")}>
+                  {outDir || t("soundSub.noFolder")}
+                </span>
+              </div>
 
-            <div className="sermon-btn-row">
-              <button type="button" onClick={pickOutFolder}>
-                <FolderOpen size={14} /> {t("soundSub.pickFolder")}
-              </button>
-              <span className="muted sermon-path" style={{ flex: 1 }}>
-                {outDir || t("soundSub.noFolder")}
-              </span>
-            </div>
+              <div className="sermon-export-row">
+                <button
+                  type="button"
+                  className="primary dock-cta-btn sermon-export-btn"
+                  disabled={!mediaPath || blocks.length === 0 || running}
+                  onClick={runExport}
+                >
+                  {running ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
+                  <span>{t("soundSub.exportAudioBtn", { count: exportCount })}</span>
+                </button>
 
-            <div className="sermon-export-row">
-              <button
-                type="button"
-                className="primary sermon-export-btn"
-                disabled={!mediaPath || blocks.length === 0 || running}
-                onClick={runExport}
-              >
-                {running ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
-                {t("soundSub.exportAudioBtn", { count: exportCount })}
-              </button>
-
-              <button
-                type="button"
-                className="sermon-export-srt-btn"
-                onClick={exportTextSrt}
-                disabled={blocks.length === 0}
-                title={t("soundSub.exportSrtHint")}
-              >
-                <FileText size={14} style={{ color: "var(--accent)" }} />
-                Export .srt
-              </button>
+                <button
+                  type="button"
+                  className="dock-secondary-btn sermon-export-srt-btn"
+                  onClick={exportTextSrt}
+                  disabled={blocks.length === 0}
+                  title={t("soundSub.exportSrtHint")}
+                >
+                  <FileText size={13} />
+                  <span>Export .srt</span>
+                </button>
+              </div>
             </div>
           </section>
         </div>
