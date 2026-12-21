@@ -911,6 +911,7 @@ export const en = {
   "video.sectionCanvas": "Canvas & Background",
   "video.sectionSubtitle": "Subtitle Style",
   "video.sectionTypography": "Typography & Color",
+  "video.sectionSubtitleTypography": "Subtitle & Typography",
   "video.lyricsAlignLabel": "Alignment:",
   "video.alignLeft": "Left",
   "video.alignCenter": "Center",

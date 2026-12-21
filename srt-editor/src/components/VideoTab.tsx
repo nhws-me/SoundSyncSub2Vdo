@@ -5,6 +5,9 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -799,110 +802,117 @@ function AspectConfigCard({
         )}
       </div>
 
-      {/* Section B: Subtitle Style (Single-select per aspect) */}
-      <div className="ambient-section">
-        <span className="ambient-section-title">{t("video.sectionSubtitle")}</span>
-        <div className="ambient-segmented" role="radiogroup" aria-label={t("video.subtitleDisplayLabel")}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={subtitleConfig.mode === "lyrics"}
-            className={subtitleConfig.mode === "lyrics" ? "is-active" : ""}
-            disabled={disabled}
-            onClick={() =>
-              onChangeSubtitleConfig({ ...subtitleConfig, mode: "lyrics" })
-            }
-          >
-            {t("video.subtitleDisplayLyrics")}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={subtitleConfig.mode === "subtitle"}
-            className={subtitleConfig.mode === "subtitle" ? "is-active" : ""}
-            disabled={disabled}
-            onClick={() =>
-              onChangeSubtitleConfig({ ...subtitleConfig, mode: "subtitle" })
-            }
-          >
-            {t("video.subtitleDisplayCinema")}
-          </button>
-        </div>
-
-        {subtitleConfig.mode === "lyrics" ? (
-          <div className="ambient-suboption-row">
-            <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>
-              {t("video.lyricsAlignLabel")}
-            </span>
-            <div className="ambient-segmented is-compact" role="radiogroup" aria-label={t("video.lyricsAlignLabel")}>
-              {(
-                [
-                  ["left", "video.alignLeft"],
-                  ["center", "video.alignCenter"],
-                  ["right", "video.alignRight"],
-                ] as const
-              ).map(([alignId, labelKey]) => (
-                <button
-                  key={alignId}
-                  type="button"
-                  role="radio"
-                  aria-checked={subtitleConfig.lyricsAlign === alignId}
-                  className={subtitleConfig.lyricsAlign === alignId ? "is-active" : ""}
-                  disabled={disabled}
-                  onClick={() =>
-                    onChangeSubtitleConfig({
-                      ...subtitleConfig,
-                      lyricsAlign: alignId as LyricsAlign,
-                    })
-                  }
-                >
-                  {t(labelKey)}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="ambient-suboption-row">
-            <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>
-              {t("video.subtitleStyleLabel")}
-            </span>
-            <div className="ambient-segmented is-compact" role="radiogroup" aria-label={t("video.subtitleStyleLabel")}>
-              {(
-                [
-                  ["static", "video.subtitleStyleStatic"],
-                  ["wave", "video.subtitleStyleWave"],
-                ] as const
-              ).map(([styleId, labelKey]) => (
-                <button
-                  key={styleId}
-                  type="button"
-                  role="radio"
-                  aria-checked={subtitleConfig.subtitleStyle === styleId}
-                  className={subtitleConfig.subtitleStyle === styleId ? "is-active" : ""}
-                  disabled={disabled}
-                  onClick={() =>
-                    onChangeSubtitleConfig({
-                      ...subtitleConfig,
-                      subtitleStyle: styleId as SubtitleStyle,
-                    })
-                  }
-                >
-                  {t(labelKey)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Section C: Typography & Color */}
+      {/* Section B: Subtitle & Typography (Merged 2-row compact inspector) */}
       {(() => {
         const effectiveFontSize = resolveEffectiveFontSize(subtitleConfig, aspect);
         const recommendedFontSize = defaultFontSizeFor(aspect, subtitleConfig.mode);
         const isCustomFontSize = subtitleConfig.fontSize !== null;
         return (
           <div className="ambient-section">
-            <span className="ambient-section-title">{t("video.sectionTypography")}</span>
+            <span className="ambient-section-title">
+              {t("video.sectionSubtitleTypography")}
+            </span>
+
+            {/* Row 1: Subtitle Mode + Lyrics Alignment icons / Cinema Animation toggle */}
+            <div className="ambient-subtitle-row">
+              <div
+                className="ambient-segmented"
+                role="radiogroup"
+                aria-label={t("video.subtitleDisplayLabel")}
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={subtitleConfig.mode === "lyrics"}
+                  className={subtitleConfig.mode === "lyrics" ? "is-active" : ""}
+                  disabled={disabled}
+                  onClick={() =>
+                    onChangeSubtitleConfig({ ...subtitleConfig, mode: "lyrics" })
+                  }
+                >
+                  {t("video.subtitleDisplayLyrics")}
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={subtitleConfig.mode === "subtitle"}
+                  className={subtitleConfig.mode === "subtitle" ? "is-active" : ""}
+                  disabled={disabled}
+                  onClick={() =>
+                    onChangeSubtitleConfig({ ...subtitleConfig, mode: "subtitle" })
+                  }
+                >
+                  {t("video.subtitleDisplayCinema")}
+                </button>
+              </div>
+
+              {subtitleConfig.mode === "lyrics" ? (
+                <div
+                  className="ambient-segmented is-compact is-icon-only"
+                  role="radiogroup"
+                  aria-label={t("video.lyricsAlignLabel")}
+                >
+                  {(
+                    [
+                      ["left", "video.alignLeft", AlignLeft],
+                      ["center", "video.alignCenter", AlignCenter],
+                      ["right", "video.alignRight", AlignRight],
+                    ] as const
+                  ).map(([alignId, labelKey, Icon]) => (
+                    <button
+                      key={alignId}
+                      type="button"
+                      role="radio"
+                      aria-checked={subtitleConfig.lyricsAlign === alignId}
+                      aria-label={t(labelKey)}
+                      title={t(labelKey)}
+                      className={subtitleConfig.lyricsAlign === alignId ? "is-active" : ""}
+                      disabled={disabled}
+                      onClick={() =>
+                        onChangeSubtitleConfig({
+                          ...subtitleConfig,
+                          lyricsAlign: alignId as LyricsAlign,
+                        })
+                      }
+                    >
+                      <Icon size={14} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div
+                  className="ambient-segmented is-compact"
+                  role="radiogroup"
+                  aria-label={t("video.subtitleStyleLabel")}
+                >
+                  {(
+                    [
+                      ["static", "video.subtitleStyleStatic"],
+                      ["wave", "video.subtitleStyleWave"],
+                    ] as const
+                  ).map(([styleId, labelKey]) => (
+                    <button
+                      key={styleId}
+                      type="button"
+                      role="radio"
+                      aria-checked={subtitleConfig.subtitleStyle === styleId}
+                      className={subtitleConfig.subtitleStyle === styleId ? "is-active" : ""}
+                      disabled={disabled}
+                      onClick={() =>
+                        onChangeSubtitleConfig({
+                          ...subtitleConfig,
+                          subtitleStyle: styleId as SubtitleStyle,
+                        })
+                      }
+                    >
+                      {t(labelKey)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Row 2: Font Select + Font Size Stepper + Dual-Swatch Active/Inactive Color Trigger */}
             <div className="ambient-typography-row">
               <select
                 className="ambient-font-select"
@@ -976,108 +986,116 @@ function AspectConfigCard({
                 className={`ambient-color-trigger ${openPanel === "text" ? "primary" : ""}`}
                 onClick={() => togglePanel("text")}
               >
-                <span
-                  className="ambient-color-dot"
-                  style={{
-                    backgroundColor: style.activeColor,
-                    opacity: Math.max(0.35, style.activeOpacity),
-                  }}
-                  aria-hidden="true"
-                />
+                <span className="ambient-color-dots" aria-hidden="true">
+                  <span
+                    className="ambient-color-dot"
+                    style={{
+                      backgroundColor: style.activeColor,
+                      opacity: Math.max(0.35, style.activeOpacity),
+                    }}
+                  />
+                  <span
+                    className="ambient-color-dot"
+                    style={{
+                      backgroundColor: style.inactiveColor,
+                      opacity: Math.max(0.35, style.inactiveOpacity),
+                    }}
+                  />
+                </span>
                 <span>{t("video.textColor")}</span>
               </button>
             </div>
 
-        {openPanel === "text" && (
-          <div className="ambient-popover-panel">
-            <div className="ambient-style-grid" style={{ borderTop: "none", paddingTop: 0 }}>
-              <label className="style-ctrl">
-                <span>{t("ambient.activeColor")}</span>
-                <div className="style-row">
-                  <input
-                    type="color"
-                    value={style.activeColor}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      onChangeStyle({ ...style, activeColor: e.target.value })
-                    }
-                  />
-                  <input
-                    type="range"
-                    min={0.2}
-                    max={1}
-                    step={0.02}
-                    value={style.activeOpacity}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      onChangeStyle({
-                        ...style,
-                        activeOpacity: Number(e.target.value),
-                      })
-                    }
-                  />
-                  <span className="muted">
-                    {Math.round(style.activeOpacity * 100)}%
-                  </span>
-                </div>
-              </label>
+            {openPanel === "text" && (
+              <div className="ambient-popover-panel">
+                <div className="ambient-style-grid" style={{ borderTop: "none", paddingTop: 0 }}>
+                  <label className="style-ctrl">
+                    <span>{t("ambient.activeColor")}</span>
+                    <div className="style-row">
+                      <input
+                        type="color"
+                        value={style.activeColor}
+                        disabled={disabled}
+                        onChange={(e) =>
+                          onChangeStyle({ ...style, activeColor: e.target.value })
+                        }
+                      />
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={1}
+                        step={0.02}
+                        value={style.activeOpacity}
+                        disabled={disabled}
+                        onChange={(e) =>
+                          onChangeStyle({
+                            ...style,
+                            activeOpacity: Number(e.target.value),
+                          })
+                        }
+                      />
+                      <span className="muted">
+                        {Math.round(style.activeOpacity * 100)}%
+                      </span>
+                    </div>
+                  </label>
 
-              <label className="style-ctrl">
-                <span>{t("ambient.inactiveColor")}</span>
-                <div className="style-row">
-                  <input
-                    type="color"
-                    value={style.inactiveColor}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      onChangeStyle({ ...style, inactiveColor: e.target.value })
-                    }
-                  />
-                  <input
-                    type="range"
-                    min={0.15}
-                    max={1}
-                    step={0.02}
-                    value={style.inactiveOpacity}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      onChangeStyle({
-                        ...style,
-                        inactiveOpacity: Number(e.target.value),
-                      })
-                    }
-                  />
-                  <span className="muted">
-                    {Math.round(style.inactiveOpacity * 100)}%
-                  </span>
-                </div>
-              </label>
+                  <label className="style-ctrl">
+                    <span>{t("ambient.inactiveColor")}</span>
+                    <div className="style-row">
+                      <input
+                        type="color"
+                        value={style.inactiveColor}
+                        disabled={disabled}
+                        onChange={(e) =>
+                          onChangeStyle({ ...style, inactiveColor: e.target.value })
+                        }
+                      />
+                      <input
+                        type="range"
+                        min={0.15}
+                        max={1}
+                        step={0.02}
+                        value={style.inactiveOpacity}
+                        disabled={disabled}
+                        onChange={(e) =>
+                          onChangeStyle({
+                            ...style,
+                            inactiveOpacity: Number(e.target.value),
+                          })
+                        }
+                      />
+                      <span className="muted">
+                        {Math.round(style.inactiveOpacity * 100)}%
+                      </span>
+                    </div>
+                  </label>
 
-              <label className="style-ctrl">
-                <span>{t("ambient.portraitOpacity")}</span>
-                <div className="style-row">
-                  <input
-                    type="range"
-                    min={0.2}
-                    max={1}
-                    step={0.02}
-                    value={style.portraitOpacity}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      onChangeStyle({
-                        ...style,
-                        portraitOpacity: Number(e.target.value),
-                      })
-                    }
-                  />
-                  <span className="muted">
-                    {Math.round(style.portraitOpacity * 100)}%
-                  </span>
+                  <label className="style-ctrl">
+                    <span>{t("ambient.portraitOpacity")}</span>
+                    <div className="style-row">
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={1}
+                        step={0.02}
+                        value={style.portraitOpacity}
+                        disabled={disabled}
+                        onChange={(e) =>
+                          onChangeStyle({
+                            ...style,
+                            portraitOpacity: Number(e.target.value),
+                          })
+                        }
+                      />
+                      <span className="muted">
+                        {Math.round(style.portraitOpacity * 100)}%
+                      </span>
+                    </div>
+                  </label>
                 </div>
-              </label>
-            </div>
-          </div>
-        )}
+              </div>
+            )}
           </div>
         );
       })()}
@@ -2375,7 +2393,7 @@ export function VideoTab() {
               </label>
             )}
             {renderedTitle && (titleMode !== "full" || renderedTitle !== title.trim()) && (
-              <div className="muted" style={{ fontSize: "var(--fs-xs)" }}>
+              <div className="muted video-hint-xs">
                 {t("video.titlePreview")} <strong>{renderedTitle}</strong>
               </div>
             )}
@@ -2474,17 +2492,8 @@ export function VideoTab() {
                 </button>
               </div>
             ) : (
-              <div
-                className="muted"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "var(--space-3)",
-                  fontSize: "var(--fs-sm)",
-                }}
-              >
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <div className="muted video-outname-row">
+                <span className="video-outname-text">
                   {t("video.outFileLabel")} <strong>{(outName || title || "output").trim()}.mp4</strong>
                 </span>
                 <button
@@ -2670,10 +2679,9 @@ export function VideoTab() {
                   <button
                     key={r}
                     type="button"
-                    className={previewRatio === r ? "primary" : ""}
+                    className={`video-btn-compact ${previewRatio === r ? "primary" : ""}`}
                     disabled={previewLoading}
                     onClick={() => void runPreviewFrame(r)}
-                    style={{ fontSize: "var(--fs-sm)", padding: "var(--space-1) var(--space-3)" }}
                   >
                     {r}
                   </button>
@@ -2716,7 +2724,7 @@ export function VideoTab() {
               ) : null}
             </div>
             <div className="modal-actions" style={{ marginTop: 12 }}>
-              <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+              <span className="muted video-hint-sm">
                 {introCard ? t("video.previewModeIntro") : t("video.previewModeContent")}
               </span>
               <span className="spacer" />
@@ -2751,20 +2759,15 @@ export function VideoTab() {
                     background: "var(--bg-raised)",
                   }}
                 >
-                  <span style={{ flex: 1, fontSize: "var(--fs-sm)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={file}>
+                  <span className="video-completed-name" title={file}>
                     {file.split(/[\\/]/).pop()}
                   </span>
                   {uploaded && (
                     <button
                       type="button"
+                      className="video-uploaded-badge"
                       onClick={() => void openUrl(uploaded.url)}
                       title={t("video.uploadedTitle", { url: uploaded.url })}
-                      style={{
-                        fontSize: "var(--fs-xs)",
-                        padding: "var(--space-1) var(--space-2)",
-                        borderColor: "var(--ok)",
-                        color: "var(--ok)",
-                      }}
                     >
                       {t("video.uploadedBadge")}
                     </button>
@@ -2806,11 +2809,11 @@ export function VideoTab() {
                   gap: 6,
                 }}
               >
-                <div style={{ fontSize: "var(--fs-sm)", fontWeight: 600 }}>
+                <div className="video-batch-yt-title">
                   {t("video.batchYtTitle", { count: completedFiles.length })}
                 </div>
                 <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
-                  <label style={{ fontSize: "var(--fs-xs)", display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}>
+                  <label className="video-batch-yt-field">
                     <span>{t("video.scheduleStart")}</span>
                     <input
                       type="datetime-local"
@@ -2819,7 +2822,7 @@ export function VideoTab() {
                     />
                   </label>
                   {batchScheduleStart && (
-                    <label style={{ fontSize: "var(--fs-xs)", display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}>
+                    <label className="video-batch-yt-field">
                       <span>{t("video.intervalLabel")}</span>
                       <input
                         type="number"
@@ -2845,7 +2848,7 @@ export function VideoTab() {
             )}
             <div className="modal-actions" style={{ marginTop: 14 }}>
               {ytQueueItems.length > 0 && (
-                <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>
+                <span className="muted video-hint-xs">
                   {t("video.ytQueueCount", { done: ytQueueItems.filter((it) => it.status === "done").length, total: ytQueueItems.length })}
                 </span>
               )}
@@ -2873,12 +2876,12 @@ export function VideoTab() {
               </div>
             )}
             {ytConnectedChannel && (
-              <div className="muted" style={{ fontSize: "var(--fs-sm)", marginTop: "var(--space-1)" }}>
+              <div className="muted video-hint-sm" style={{ marginTop: "var(--space-1)" }}>
                 {t("video.ytChannelLabel")} <strong>{ytConnectedChannel}</strong>
               </div>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-3)" }}>
-              <div className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+              <div className="muted video-hint-sm">
                 {t("video.ytFileLabel")} <strong>{ytUploadFile.split(/[\\/]/).pop()}</strong>
               </div>
               {(() => {
@@ -2922,7 +2925,7 @@ export function VideoTab() {
                 >
                   <span>
                     {t("video.ytDescField")}{" "}
-                    <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>
+                    <span className="muted video-hint-xs">
                       ({ytDesc.length.toLocaleString()} /{" "}
                       {YOUTUBE_MAX_DESCRIPTION_CHARS.toLocaleString()})
                     </span>
@@ -2961,7 +2964,7 @@ export function VideoTab() {
                         blocks.length === 0)
                     }
                     title={t("video.ytFillDescHint")}
-                    style={{ fontSize: "var(--fs-sm)", padding: "var(--space-1) var(--space-3)" }}
+                    className="video-btn-compact"
                   >
                     <FileText size={12} /> {t("video.ytFillDescBtn")}
                   </button>
@@ -3017,7 +3020,7 @@ export function VideoTab() {
                     <option value="24">{t("video.ytCatEnt")}</option>
                   </select>
                 </label>
-                <div className="muted" style={{ fontSize: "var(--fs-xs)", alignSelf: "end", paddingBottom: "var(--space-2)" }}>
+                <div className="muted video-hint-xs" style={{ alignSelf: "end", paddingBottom: "var(--space-2)" }}>
                   {t("video.ytMetaLine")} <strong>{t("video.ytMetaLang")}</strong> · Made for Kids: <strong>{t("video.ytMetaNo")}</strong>
                 </div>
               </div>
@@ -3080,7 +3083,7 @@ export function VideoTab() {
               {ytUploadedUrl && (
                 <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--accent)", background: "color-mix(in srgb, var(--accent) 12%, var(--bg-raised))" }}>
                   <CheckCircle2 size={15} style={{ color: "var(--accent)" }} />
-                  <span style={{ flex: 1, fontSize: "var(--fs-sm)" }}>{ytUploadedUrl}</span>
+                  <span className="video-uploaded-url">{ytUploadedUrl}</span>
                   <button type="button" onClick={() => void openUrl(ytUploadedUrl)}>
                     <ExternalLink size={13} /> {t("ytFloat.openOnYt")}
                   </button>

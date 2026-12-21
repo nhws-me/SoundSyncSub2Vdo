@@ -901,6 +901,7 @@ export const th: Dict = {
   "video.sectionCanvas": "เลย์เอาต์ภาพและพื้นหลัง",
   "video.sectionSubtitle": "รูปแบบซับไตเติ้ล",
   "video.sectionTypography": "ตัวอักษรและสี",
+  "video.sectionSubtitleTypography": "ซับไตเติ้ลและตัวอักษร",
   "video.lyricsAlignLabel": "การจัดแนวข้อความ:",
   "video.alignLeft": "ชิดซ้าย",
   "video.alignCenter": "กึ่งกลาง",
