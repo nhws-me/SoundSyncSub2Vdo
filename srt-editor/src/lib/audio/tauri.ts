@@ -12,7 +12,31 @@ export interface Waveform {
   durationSec: number;
 }
 
+export interface FfmpegStatus {
+  available: boolean;
+  version: string | null;
+  ffmpegPath: string | null;
+  ffprobeAvailable: boolean;
+  source: "env" | "managed" | "bundled" | "system" | "missing" | string;
+  canAutoDownload: boolean;
+  managedDir: string | null;
+}
+
+export interface FfmpegDownloadProgress {
+  stage: "connecting" | "downloading" | "extracting" | "verifying" | "done" | "error" | string;
+  downloadedBytes: number;
+  totalBytes: number | null;
+  percent: number | null;
+  message: string;
+}
+
 export const checkFfmpeg = (): Promise<string> => invoke("check_ffmpeg");
+
+export const checkFfmpegStatus = (): Promise<FfmpegStatus> =>
+  invoke("check_ffmpeg_status");
+
+export const downloadFfmpegSidecar = (): Promise<FfmpegStatus> =>
+  invoke("download_ffmpeg_sidecar");
 
 /** Peak envelope decoded by ffmpeg — the webview cannot decode most containers. */
 export const waveformPeaks = (

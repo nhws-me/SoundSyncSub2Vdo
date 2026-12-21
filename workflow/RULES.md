@@ -195,3 +195,9 @@ Never commit a key — pass it via the environment.
 **Date**: 2026-12-18
 **Context**: Providing the inspection checklist upfront during `"ขอคำสั่งทำงาน"` makes the user scroll back up after execution to find what to verify.
 **Rule**: Deliver the **user inspection checklist** in the final response **after** coding and Definition of Done checks are complete, rather than during `"ขอคำสั่งทำงาน"`. Keep `"ขอคำสั่งทำงาน"` focused on the execution prompt, phase split/verification steps, new-tab advice, and model/reasoning recommendations.
+
+## Rule: Pre-check updater pubkey and separate missing `latest.json` from network errors
+**Added by**: antigravity
+**Date**: 2026-12-21
+**Context**: `@tauri-apps/plugin-updater`'s `check()` fetches `latest.json` before validating `plugins.updater.pubkey`, and reports `"Could not fetch a valid release JSON from the remote"` on 404. Matching `"fetch"` as a network error misled users into checking their internet connection when `pubkey` was unset or no release had been published yet.
+**Rule**: Expose `updaterConfigured` from Rust (`app_info`) to short-circuit manual/boot update checks when `pubkey` is blank, and classify 404 / `"valid release JSON"` errors as `no-release` rather than `network`.

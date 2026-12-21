@@ -8,6 +8,7 @@ export interface AppInfo {
   os: string;
   arch: string;
   debug: boolean;
+  updaterConfigured?: boolean;
 }
 
 export const appInfo = (): Promise<AppInfo> => invoke("app_info");

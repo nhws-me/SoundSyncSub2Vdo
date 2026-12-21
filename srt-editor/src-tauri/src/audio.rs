@@ -1,7 +1,60 @@
+use futures_util::StreamExt;
 use serde::Serialize;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::{AppHandle, Emitter};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager};
+
+const WINDOWS_FFMPEG_ZIP_URL: &str =
+    "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip";
+
+static MANAGED_BIN_DIR: OnceLock<PathBuf> = OnceLock::new();
+static FFMPEG_DOWNLOADING: AtomicBool = AtomicBool::new(false);
+
+struct DownloadFlagGuard;
+impl Drop for DownloadFlagGuard {
+    fn drop(&mut self) {
+        FFMPEG_DOWNLOADING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Register the app-managed sidecar directory (`<app_data_dir>/bin`) at boot
+/// so every synchronous `resolve_bin` caller automatically discovers downloaded
+/// `ffmpeg`/`ffprobe` binaries.
+pub fn init_ffmpeg_dir(app: &AppHandle) {
+    if let Ok(dir) = app.path().app_data_dir() {
+        let _ = MANAGED_BIN_DIR.set(dir.join("bin"));
+    }
+}
+
+pub fn managed_bin_dir() -> Option<PathBuf> {
+    MANAGED_BIN_DIR.get().cloned()
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FfmpegStatus {
+    pub available: bool,
+    pub version: Option<String>,
+    pub ffmpeg_path: Option<String>,
+    pub ffprobe_available: bool,
+    pub source: String,
+    pub can_auto_download: bool,
+    pub managed_dir: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FfmpegDownloadProgress {
+    pub stage: String,
+    pub downloaded_bytes: u64,
+    pub total_bytes: Option<u64>,
+    pub percent: Option<f64>,
+    pub message: String,
+}
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -11,47 +64,350 @@ pub struct ChunkInfo {
     pub duration_sec: f64,
 }
 
-/// Locate `ffmpeg`/`ffprobe`, preferring a copy shipped inside the app so a
-/// released build works without the user installing anything.
-///
-/// Order: an explicit override dir (`SRT_FFMPEG_DIR`, for tests and power
-/// users), then the directory of the running executable — where Tauri places
-/// `externalBin` sidecars — then the usual Homebrew/system locations (GUI apps
-/// on macOS don't inherit the shell PATH), and finally the bare name so a
-/// PATH-resolvable binary still works in `bun run tauri dev`.
-pub fn resolve_bin(name: &str) -> String {
+fn resolve_bin_with_source(name: &str) -> (String, &'static str) {
     let exe_ext = if cfg!(windows) { ".exe" } else { "" };
     let file = format!("{name}{exe_ext}");
 
-    // 1. Explicit override, and 2. next to the executable (the bundled sidecar).
-    let mut roots: Vec<PathBuf> = Vec::new();
+    // 1. Explicit override via environment variable.
     if let Ok(dir) = std::env::var("SRT_FFMPEG_DIR") {
-        roots.push(PathBuf::from(dir));
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            roots.push(dir.to_path_buf());
-        }
-    }
-    for root in &roots {
-        let candidate = root.join(&file);
+        let candidate = PathBuf::from(dir).join(&file);
         if candidate.exists() {
-            return candidate.to_string_lossy().into_owned();
+            return (candidate.to_string_lossy().into_owned(), "env");
         }
     }
 
-    // 3. Common install locations.
-    let candidates = [
+    // 2. App-managed first-run sidecar directory (`<app_data_dir>/bin`).
+    if let Some(dir) = managed_bin_dir() {
+        let candidate = dir.join(&file);
+        if candidate.exists() {
+            return (candidate.to_string_lossy().into_owned(), "managed");
+        }
+    }
+
+    // 3. Next to the running executable (legacy bundled sidecar or portable drop-in).
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let candidate = dir.join(&file);
+            if candidate.exists() {
+                return (candidate.to_string_lossy().into_owned(), "bundled");
+            }
+        }
+    }
+
+    // 4. Common system install locations (GUI apps on macOS don't inherit shell PATH).
+    let mut candidates = vec![
         format!("/opt/homebrew/bin/{name}"),
         format!("/usr/local/bin/{name}"),
         format!("/usr/bin/{name}"),
     ];
+    if cfg!(windows) {
+        candidates.push(format!("C:\\ffmpeg\\bin\\{file}"));
+        candidates.push(format!("C:\\Program Files\\ffmpeg\\bin\\{file}"));
+    }
     for c in &candidates {
         if Path::new(c).exists() {
-            return c.clone();
+            return (c.clone(), "system");
         }
     }
-    name.to_string()
+
+    // 5. Fallback to bare name so PATH-installed system binaries are used seamlessly.
+    (name.to_string(), "system")
+}
+
+/// Locate `ffmpeg`/`ffprobe`, preferring an explicit override, then our
+/// first-run managed sidecar directory, then a bundled copy beside the
+/// executable, and finally a system installation on PATH.
+pub fn resolve_bin(name: &str) -> String {
+    resolve_bin_with_source(name).0
+}
+
+fn probe_binary_version(bin: &str) -> Option<String> {
+    let mut cmd = Command::new(bin);
+    crate::no_window(&mut cmd);
+    let out = cmd.arg("-version").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .next()
+            .unwrap_or("ffmpeg")
+            .trim()
+            .to_string(),
+    )
+}
+
+pub fn probe_ffmpeg_status() -> FfmpegStatus {
+    let (ffmpeg_path, ffmpeg_source) = resolve_bin_with_source("ffmpeg");
+    let (ffprobe_path, _) = resolve_bin_with_source("ffprobe");
+    let ffmpeg_ver = probe_binary_version(&ffmpeg_path);
+    let ffprobe_ok = probe_binary_version(&ffprobe_path).is_some();
+    let available = ffmpeg_ver.is_some() && ffprobe_ok;
+
+    FfmpegStatus {
+        available,
+        version: ffmpeg_ver,
+        ffmpeg_path: available.then_some(ffmpeg_path),
+        ffprobe_available: ffprobe_ok,
+        source: if available {
+            ffmpeg_source.to_string()
+        } else {
+            "missing".to_string()
+        },
+        can_auto_download: cfg!(target_os = "windows"),
+        managed_dir: managed_bin_dir().map(|p| p.to_string_lossy().into_owned()),
+    }
+}
+
+fn emit_ffmpeg_progress(
+    app: &AppHandle,
+    stage: &str,
+    downloaded_bytes: u64,
+    total_bytes: Option<u64>,
+    percent: Option<f64>,
+    message: impl Into<String>,
+) {
+    let _ = app.emit(
+        "ffmpeg-download-progress",
+        FfmpegDownloadProgress {
+            stage: stage.to_string(),
+            downloaded_bytes,
+            total_bytes,
+            percent,
+            message: message.into(),
+        },
+    );
+}
+
+fn replace_file(tmp: &Path, dest: &Path) -> Result<(), String> {
+    if dest.exists() {
+        std::fs::remove_file(dest)
+            .map_err(|e| format!("cannot replace {}: {e}", dest.display()))?;
+    }
+    std::fs::rename(tmp, dest)
+        .map_err(|e| format!("cannot finalize {}: {e}", dest.display()))
+}
+
+/// Extract `ffmpeg.exe` and `ffprobe.exe` from a downloaded BtbN zip archive
+/// into `target_dir` using temporary files + atomic rename.
+pub fn extract_ffmpeg_binaries(zip_path: &Path, target_dir: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(target_dir)
+        .map_err(|e| format!("cannot create bin dir {}: {e}", target_dir.display()))?;
+    let file = std::fs::File::open(zip_path)
+        .map_err(|e| format!("cannot open downloaded archive: {e}"))?;
+    let mut archive = zip::ZipArchive::new(file)
+        .map_err(|e| format!("invalid ffmpeg zip archive: {e}"))?;
+
+    let mut found_ffmpeg = false;
+    let mut found_ffprobe = false;
+    let ffmpeg_tmp = target_dir.join("ffmpeg.exe.tmp");
+    let ffprobe_tmp = target_dir.join("ffprobe.exe.tmp");
+
+    for i in 0..archive.len() {
+        let mut entry = archive
+            .by_index(i)
+            .map_err(|e| format!("cannot read archive entry: {e}"))?;
+        if entry.is_dir() {
+            continue;
+        }
+        let file_name = entry
+            .name()
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+
+        let tmp_dest = match file_name.as_str() {
+            "ffmpeg.exe" => {
+                found_ffmpeg = true;
+                &ffmpeg_tmp
+            }
+            "ffprobe.exe" => {
+                found_ffprobe = true;
+                &ffprobe_tmp
+            }
+            _ => continue,
+        };
+
+        let mut out = std::fs::File::create(tmp_dest)
+            .map_err(|e| format!("cannot create {}: {e}", tmp_dest.display()))?;
+        std::io::copy(&mut entry, &mut out)
+            .map_err(|e| format!("failed to extract {file_name}: {e}"))?;
+        out.flush()
+            .map_err(|e| format!("failed to flush {file_name}: {e}"))?;
+    }
+
+    if !found_ffmpeg || !found_ffprobe {
+        let _ = std::fs::remove_file(&ffmpeg_tmp);
+        let _ = std::fs::remove_file(&ffprobe_tmp);
+        return Err("downloaded archive is missing ffmpeg.exe or ffprobe.exe".to_string());
+    }
+
+    replace_file(&ffmpeg_tmp, &target_dir.join("ffmpeg.exe"))?;
+    replace_file(&ffprobe_tmp, &target_dir.join("ffprobe.exe"))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn check_ffmpeg_status() -> Result<FfmpegStatus, String> {
+    tokio::task::spawn_blocking(probe_ffmpeg_status)
+        .await
+        .map_err(|e| format!("ffmpeg check task failed: {e}"))
+}
+
+#[tauri::command]
+pub async fn download_ffmpeg_sidecar(app: AppHandle) -> Result<FfmpegStatus, String> {
+    if !cfg!(target_os = "windows") {
+        return Err("Automatic FFmpeg download is only supported on Windows".to_string());
+    }
+    if FFMPEG_DOWNLOADING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("FFmpeg download is already in progress".to_string());
+    }
+    let _guard = DownloadFlagGuard;
+
+    let target_dir = managed_bin_dir()
+        .or_else(|| app.path().app_data_dir().ok().map(|d| d.join("bin")))
+        .ok_or_else(|| "cannot resolve app data directory for ffmpeg".to_string())?;
+    let _ = MANAGED_BIN_DIR.set(target_dir.clone());
+    std::fs::create_dir_all(&target_dir)
+        .map_err(|e| format!("cannot create {}: {e}", target_dir.display()))?;
+
+    emit_ffmpeg_progress(&app, "connecting", 0, None, None, "Connecting to FFmpeg download server…");
+    emit_log(&app, "Downloading FFmpeg sidecar (first-run setup)…");
+
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(1800))
+        .user_agent("SoundSyncSub2Vdo-Updater")
+        .build()
+        .map_err(|e| format!("cannot create HTTP client: {e}"))?;
+
+    let resp = client
+        .get(WINDOWS_FFMPEG_ZIP_URL)
+        .send()
+        .await
+        .map_err(|e| format!("network error downloading FFmpeg: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("FFmpeg download server returned error: {e}"))?;
+
+    let total_bytes = resp.content_length();
+    let part_path = target_dir.join("ffmpeg-sidecar.zip.part");
+    let _ = std::fs::remove_file(&part_path);
+
+    let download_result: Result<u64, String> = async {
+        let mut out = std::io::BufWriter::new(
+            std::fs::File::create(&part_path)
+                .map_err(|e| format!("cannot create temp zip: {e}"))?,
+        );
+        let mut stream = resp.bytes_stream();
+        let mut downloaded: u64 = 0;
+        let mut last_emit = Instant::now() - Duration::from_secs(1);
+
+        while let Some(chunk) = stream.next().await {
+            let bytes = chunk.map_err(|e| format!("download interrupted: {e}"))?;
+            out.write_all(&bytes)
+                .map_err(|e| format!("failed to write downloaded bytes: {e}"))?;
+            downloaded += bytes.len() as u64;
+
+            if last_emit.elapsed() >= Duration::from_millis(120) {
+                let pct = total_bytes.and_then(|tot| {
+                    if tot > 0 {
+                        Some(((downloaded as f64 / tot as f64) * 100.0).clamp(0.0, 100.0))
+                    } else {
+                        None
+                    }
+                });
+                emit_ffmpeg_progress(
+                    &app,
+                    "downloading",
+                    downloaded,
+                    total_bytes,
+                    pct,
+                    "Downloading FFmpeg…",
+                );
+                last_emit = Instant::now();
+            }
+        }
+        out.flush().map_err(|e| format!("failed to flush zip file: {e}"))?;
+        Ok(downloaded)
+    }
+    .await;
+
+    let downloaded = match download_result {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            let _ = std::fs::remove_file(&part_path);
+            emit_ffmpeg_progress(&app, "error", 0, total_bytes, None, err.clone());
+            return Err(err);
+        }
+    };
+
+    emit_ffmpeg_progress(
+        &app,
+        "extracting",
+        downloaded,
+        total_bytes.or(Some(downloaded)),
+        Some(100.0),
+        "Extracting ffmpeg.exe and ffprobe.exe…",
+    );
+    emit_log(&app, "Extracting FFmpeg binaries…");
+
+    let zip_clone = part_path.clone();
+    let dir_clone = target_dir.clone();
+    let extract_res =
+        tokio::task::spawn_blocking(move || extract_ffmpeg_binaries(&zip_clone, &dir_clone))
+            .await
+            .map_err(|e| format!("extract task failed: {e}"))?;
+
+    let _ = std::fs::remove_file(&part_path);
+
+    if let Err(err) = extract_res {
+        emit_ffmpeg_progress(&app, "error", downloaded, total_bytes, None, err.clone());
+        return Err(err);
+    }
+
+    emit_ffmpeg_progress(
+        &app,
+        "verifying",
+        downloaded,
+        total_bytes.or(Some(downloaded)),
+        Some(100.0),
+        "Verifying FFmpeg installation…",
+    );
+
+    let status = tokio::task::spawn_blocking(probe_ffmpeg_status)
+        .await
+        .map_err(|e| format!("verify task failed: {e}"))?;
+
+    if !status.available {
+        let err = "FFmpeg was extracted but failed verification".to_string();
+        emit_ffmpeg_progress(&app, "error", downloaded, total_bytes, None, err.clone());
+        return Err(err);
+    }
+
+    emit_ffmpeg_progress(
+        &app,
+        "done",
+        downloaded,
+        total_bytes.or(Some(downloaded)),
+        Some(100.0),
+        status
+            .version
+            .clone()
+            .unwrap_or_else(|| "FFmpeg ready".to_string()),
+    );
+    emit_log(
+        &app,
+        &format!(
+            "FFmpeg installed: {}",
+            status.version.as_deref().unwrap_or("OK")
+        ),
+    );
+    Ok(status)
 }
 
 fn emit_log(app: &AppHandle, message: &str) {
@@ -87,19 +443,10 @@ pub fn ffprobe_duration(path: &str) -> Result<f64, String> {
 
 #[tauri::command]
 pub fn check_ffmpeg() -> Result<String, String> {
-    let mut cmd = Command::new(resolve_bin("ffmpeg"));
-    crate::no_window(&mut cmd);
-    let out = cmd
-        .arg("-version")
-        .output()
-        .map_err(|_| {
-            "ffmpeg not found — install it first (macOS: `brew install ffmpeg`)".to_string()
-        })?;
-    Ok(String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .next()
-        .unwrap_or("ffmpeg")
-        .to_string())
+    let (bin, _) = resolve_bin_with_source("ffmpeg");
+    probe_binary_version(&bin).ok_or_else(|| {
+        "ffmpeg not found — install it first (macOS: `brew install ffmpeg`)".to_string()
+    })
 }
 
 /// Waveform envelope for the player, one value per bucket in the range 0..1.
@@ -352,7 +699,9 @@ pub fn purge_old_temp_chunks() {
 
 #[cfg(test)]
 mod tests {
-    use super::bucket_of;
+    use super::{bucket_of, extract_ffmpeg_binaries};
+    use std::io::Write;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
     fn spreads_samples_evenly_across_buckets() {
@@ -371,5 +720,68 @@ mod tests {
     fn survives_degenerate_input() {
         assert_eq!(bucket_of(5, 0, 10), 0);
         assert_eq!(bucket_of(5, 100, 0), 0);
+    }
+
+    fn temp_test_dir(tag: &str) -> std::path::PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("srt-audio-test-{tag}-{stamp}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn extracts_only_ffmpeg_and_ffprobe_from_archive() {
+        let dir = temp_test_dir("extract-ok");
+        let zip_path = dir.join("sample.zip");
+        {
+            let f = std::fs::File::create(&zip_path).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file("ffmpeg-master/bin/ffmpeg.exe", opts).unwrap();
+            zw.write_all(b"fake-ffmpeg-binary").unwrap();
+            zw.start_file("ffmpeg-master/bin/ffprobe.exe", opts).unwrap();
+            zw.write_all(b"fake-ffprobe-binary").unwrap();
+            zw.start_file("ffmpeg-master/bin/ffplay.exe", opts).unwrap();
+            zw.write_all(b"ignored-ffplay").unwrap();
+            zw.finish().unwrap();
+        }
+
+        let out_dir = dir.join("bin");
+        extract_ffmpeg_binaries(&zip_path, &out_dir).unwrap();
+        assert_eq!(
+            std::fs::read(out_dir.join("ffmpeg.exe")).unwrap(),
+            b"fake-ffmpeg-binary"
+        );
+        assert_eq!(
+            std::fs::read(out_dir.join("ffprobe.exe")).unwrap(),
+            b"fake-ffprobe-binary"
+        );
+        assert!(!out_dir.join("ffplay.exe").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn errors_when_archive_misses_ffprobe() {
+        let dir = temp_test_dir("extract-missing");
+        let zip_path = dir.join("bad.zip");
+        {
+            let f = std::fs::File::create(&zip_path).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file("ffmpeg-master/bin/ffmpeg.exe", opts).unwrap();
+            zw.write_all(b"only-ffmpeg").unwrap();
+            zw.finish().unwrap();
+        }
+
+        let out_dir = dir.join("bin");
+        let err = extract_ffmpeg_binaries(&zip_path, &out_dir).unwrap_err();
+        assert!(err.contains("missing ffmpeg.exe or ffprobe.exe"));
+        assert!(!out_dir.join("ffmpeg.exe").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

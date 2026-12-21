@@ -76,6 +76,14 @@ import {
 } from "../lib/theme";
 import { migrateLegacySettings } from "../lib/settings/legacy";
 import { getSetting, setSetting } from "../lib/db/projects";
+import {
+  createInitialUpdateState,
+  type UpdateState,
+} from "../lib/updater/version";
+import type {
+  FfmpegDownloadProgress,
+  FfmpegStatus,
+} from "../lib/audio/tauri";
 
 export type LogStatus = "info" | "run" | "ok" | "err";
 
@@ -363,6 +371,15 @@ interface AppState {
   projectName: string;
   /** What the boot checks found, so About can report it without re-probing. */
   env: { ffmpeg: string | null; dbSchema: number | null };
+  /** Auto-updater state (silent boot check + manual About check + download). */
+  updateState: UpdateState;
+  updateModalOpen: boolean;
+  /** First-run Windows FFmpeg sidecar detection and download state. */
+  ffmpegStatus: FfmpegStatus | null;
+  ffmpegSetupOpen: boolean;
+  ffmpegDownloading: boolean;
+  ffmpegDownloadProgress: FfmpegDownloadProgress | null;
+  ffmpegDownloadError: string | null;
 
   setMedia: (path: string, url: string, kind: MediaKind) => void;
   clearMedia: () => void;
@@ -485,6 +502,14 @@ interface AppState {
   ) => void;
   setProject: (id: number | null, name: string) => void;
   setEnv: (env: Partial<AppState["env"]>) => void;
+  setUpdateModalOpen: (open: boolean) => void;
+  setFfmpegStatus: (status: FfmpegStatus | null) => void;
+  setFfmpegSetupOpen: (open: boolean) => void;
+  setFfmpegDownloadState: (patch: {
+    downloading?: boolean;
+    progress?: FfmpegDownloadProgress | null;
+    error?: string | null;
+  }) => void;
   closeWorkspace: () => void;
 }
 
@@ -583,6 +608,13 @@ export const useAppStore = create<AppState>((set) => ({
   projectId: null,
   projectName: "Untitled project",
   env: { ffmpeg: null, dbSchema: null },
+  updateState: createInitialUpdateState(),
+  updateModalOpen: false,
+  ffmpegStatus: null,
+  ffmpegSetupOpen: false,
+  ffmpegDownloading: false,
+  ffmpegDownloadProgress: null,
+  ffmpegDownloadError: null,
 
   setMedia: (path, url, kind) =>
     set({
@@ -817,6 +849,18 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   setProject: (projectId, projectName) => set({ projectId, projectName }),
   setEnv: (env) => set((s) => ({ env: { ...s.env, ...env } })),
+  setUpdateModalOpen: (updateModalOpen) => set({ updateModalOpen }),
+  setFfmpegStatus: (ffmpegStatus) => set({ ffmpegStatus }),
+  setFfmpegSetupOpen: (ffmpegSetupOpen) => set({ ffmpegSetupOpen }),
+  setFfmpegDownloadState: (patch) =>
+    set((s) => ({
+      ffmpegDownloading:
+        patch.downloading !== undefined ? patch.downloading : s.ffmpegDownloading,
+      ffmpegDownloadProgress:
+        patch.progress !== undefined ? patch.progress : s.ffmpegDownloadProgress,
+      ffmpegDownloadError:
+        patch.error !== undefined ? patch.error : s.ffmpegDownloadError,
+    })),
   // Settings and the process log survive: they describe the app, not the work.
   closeWorkspace: () =>
     set({

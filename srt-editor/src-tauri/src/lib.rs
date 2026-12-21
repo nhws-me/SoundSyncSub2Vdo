@@ -29,8 +29,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let handle = app.handle().clone();
+            audio::init_ffmpeg_dir(&handle);
             app.manage(db::init(&handle)?);
             audio::purge_old_temp_chunks();
             ambient::purge_old_ambient_temp_dirs();
@@ -38,6 +41,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             audio::check_ffmpeg,
+            audio::check_ffmpeg_status,
+            audio::download_ffmpeg_sidecar,
             audio::extract_audio_chunks,
             audio::cleanup_chunk_dir,
             audio::waveform_peaks,

@@ -16,7 +16,9 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { DEFAULT_SETTINGS, hydrateSettings, useAppStore } from "./state/store";
 import { openPath } from "./state/openFiles";
 import { useT } from "./state/useT";
-import { checkFfmpeg, readTextFile } from "./lib/audio/tauri";
+import { checkFfmpegStatus, readTextFile } from "./lib/audio/tauri";
+import { startFfmpegSidecarDownload } from "./lib/audio/ffmpegSetup";
+import { checkForAppUpdate } from "./lib/updater/client";
 import { dbVersion } from "./lib/db/projects";
 import { AUDIO_EXT, VIDEO_EXT, firstOpenable } from "./lib/media/kind";
 import { APP_VERSION } from "./lib/version";
@@ -32,6 +34,7 @@ import { TimingDialog } from "./components/TimingDialog";
 import { Splitter } from "./components/Splitter";
 import { Toasts } from "./components/Toasts";
 import { YouTubeUploadFloat } from "./components/YouTubeUploadFloat";
+import { FfmpegSetupModal } from "./components/FfmpegSetupModal";
 import "./styles/tokens.css";
 import "./App.css";
 
@@ -113,15 +116,34 @@ function App() {
           await hydrateSettings();
         })
         .catch((e) => appendLog(`Database unavailable: ${e}`, "err"));
-      checkFfmpeg()
-        .then((v) => {
-          appendLog(`ffmpeg OK: ${v}`, "ok");
-          setEnv({ ffmpeg: v });
+      checkFfmpegStatus()
+        .then((status) => {
+          useAppStore.getState().setFfmpegStatus(status);
+          if (status.available && status.version) {
+            appendLog(`ffmpeg OK (${status.source}): ${status.version}`, "ok");
+            setEnv({ ffmpeg: status.version });
+          } else if (status.canAutoDownload) {
+            appendLog(
+              "ffmpeg not found locally — starting first-run sidecar download…",
+              "info",
+            );
+            void startFfmpegSidecarDownload();
+          } else {
+            const msg =
+              "ffmpeg not found — install it first (macOS: `brew install ffmpeg`)";
+            appendLog(msg, "err");
+            toast.err(msg);
+          }
         })
         .catch((e) => {
           appendLog(String(e), "err");
           toast.err(String(e));
         });
+      // Silent background update check: surfaces only a subtle Toolbar badge
+      // when a newer release exists, without interrupting the user on boot.
+      window.setTimeout(() => {
+        void checkForAppUpdate({ silent: true });
+      }, 1500);
     }
     return () => {
       unlisten.then((fn) => fn());
@@ -416,6 +438,7 @@ function App() {
       {dragging && <div className="drop-overlay">{t("player.drop")}</div>}
       <Toasts />
       <YouTubeUploadFloat />
+      <FfmpegSetupModal />
     </div>
   );
 }

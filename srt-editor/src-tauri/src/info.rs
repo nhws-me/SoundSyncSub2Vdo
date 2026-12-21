@@ -15,6 +15,19 @@ pub struct AppInfo {
     pub os: String,
     pub arch: String,
     pub debug: bool,
+    /// True when `plugins.updater.pubkey` is populated in `tauri.conf.json`.
+    pub updater_configured: bool,
+}
+
+fn is_updater_configured(app: &tauri::AppHandle) -> bool {
+    app.config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|v| v.get("pubkey"))
+        .and_then(|v| v.as_str())
+        .map(|s| !s.trim().is_empty())
+        .unwrap_or(false)
 }
 
 #[tauri::command]
@@ -27,5 +40,6 @@ pub fn app_info(app: tauri::AppHandle) -> AppInfo {
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
         debug: cfg!(debug_assertions),
+        updater_configured: is_updater_configured(&app),
     }
 }

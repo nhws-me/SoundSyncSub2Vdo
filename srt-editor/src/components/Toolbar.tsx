@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
+  ArrowDownToLine,
   Check,
+  Download,
   Film,
   Info,
+  Loader2,
   Palette,
   PanelRight,
   Settings as SettingsIcon,
@@ -22,6 +25,8 @@ import {
 } from "../lib/theme";
 import { AboutDialog } from "./AboutDialog";
 import { OpProgress } from "./OpProgress";
+import { UpdateModal } from "./UpdateModal";
+import { startFfmpegSidecarDownload } from "../lib/audio/ffmpegSetup";
 
 // The settings dialog carries the brand-icon set (~1.7 MB minified), which
 // nothing else uses — split it out so the editor itself loads without it.
@@ -136,6 +141,21 @@ export function Toolbar() {
     </div>
   );
 
+  const updateState = store.updateState;
+  const showUpdateBadge = Boolean(
+    updateState.info &&
+      (updateState.phase === "available" ||
+        updateState.phase === "downloading" ||
+        updateState.phase === "installing" ||
+        updateState.phase === "error"),
+  );
+  const showFfmpegMissingBadge = Boolean(
+    store.ffmpegStatus &&
+      !store.ffmpegStatus.available &&
+      store.ffmpegStatus.canAutoDownload &&
+      !store.ffmpegSetupOpen,
+  );
+
   return (
     <header className="toolbar toolbar-with-tabs">
       <nav className="folder-tabs" role="tablist" aria-label="Workspace">
@@ -161,6 +181,47 @@ export function Toolbar() {
         </button>
       </nav>
       <span className="spacer" />
+      {showFfmpegMissingBadge && (
+        <button
+          type="button"
+          className="toolbar-ffmpeg-badge"
+          title={t("ffmpeg.missingBadgeHint")}
+          onClick={() => void startFfmpegSidecarDownload()}
+        >
+          <Download size={13} />
+          <span>{t("ffmpeg.missingBadge")}</span>
+        </button>
+      )}
+      {showUpdateBadge && updateState.info && (
+        <button
+          type="button"
+          className="toolbar-update-badge"
+          title={t("update.badgeHint", { version: updateState.info.version })}
+          onClick={() => store.setUpdateModalOpen(true)}
+        >
+          {updateState.phase === "downloading" ||
+          updateState.phase === "installing" ? (
+            <>
+              <Loader2 size={13} className="spin" />
+              <span>
+                {t("update.badgeDownloading", {
+                  pct:
+                    updateState.percent != null
+                      ? Math.round(updateState.percent)
+                      : 0,
+                })}
+              </span>
+            </>
+          ) : (
+            <>
+              <ArrowDownToLine size={13} />
+              <span>
+                {t("update.badge", { version: updateState.info.version })}
+              </span>
+            </>
+          )}
+        </button>
+      )}
       <button
         className={store.settings.showProcessPanel ? "icon-only active-toggle" : "icon-only"}
         title={t("toolbar.toggleProcessHint")}
@@ -286,6 +347,9 @@ export function Toolbar() {
         </Suspense>
       )}
       {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
+      {store.updateModalOpen && (
+        <UpdateModal onClose={() => store.setUpdateModalOpen(false)} />
+      )}
     </header>
   );
 }

@@ -1,15 +1,28 @@
 import { useEffect, useState } from "react";
-import { Info, X } from "lucide-react";
+import {
+  ArrowDownToLine,
+  CheckCircle2,
+  Download,
+  Info,
+  Loader2,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import { appInfo, type AppInfo } from "../lib/system/info";
 import { checkCtcEnv, type CtcEnvStatus } from "../lib/align/client";
+import { checkForAppUpdate } from "../lib/updater/client";
+import { startFfmpegSidecarDownload } from "../lib/audio/ffmpegSetup";
 import { APP_VERSION } from "../lib/version";
 
 /** What the app is running on — the first thing to ask for in a bug report. */
 export function AboutDialog({ onClose }: { onClose: () => void }) {
   const env = useAppStore((s) => s.env);
   const pythonPath = useAppStore((s) => s.settings.alignment.pythonPath);
+  const updateState = useAppStore((s) => s.updateState);
+  const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen);
+  const ffmpegStatus = useAppStore((s) => s.ffmpegStatus);
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [ctcEnv, setCtcEnv] = useState<CtcEnvStatus | null>(null);
@@ -27,6 +40,24 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   // The frontend and the Rust bundle carry the version separately; `bun run
   // version` keeps them in step, so a difference means a stale build.
   const mismatch = info != null && info.version !== APP_VERSION;
+
+  const canDownloadFfmpeg = Boolean(
+    !env.ffmpeg && ffmpegStatus && !ffmpegStatus.available && ffmpegStatus.canAutoDownload,
+  );
+
+  const checkingUpdate = updateState.phase === "checking";
+  const updateErrorText =
+    updateState.phase === "error"
+      ? updateState.errorCode === "not-configured"
+        ? t("update.errNotConfigured")
+        : updateState.errorCode === "not-tauri"
+          ? t("update.errNotTauri")
+          : updateState.errorCode === "no-release"
+            ? t("update.errNoRelease")
+            : updateState.errorCode === "network"
+              ? t("update.errNetwork")
+              : t("update.errUnknown", { message: updateState.errorMessage ?? "" })
+      : null;
 
   const rows: [string, string][] = [
     [t("about.project"), "SoundSyncSub2Vdo"],
@@ -91,10 +122,67 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           ))}
         </dl>
 
+        {canDownloadFfmpeg && (
+          <div className="about-update-box">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                void startFfmpegSidecarDownload();
+              }}
+            >
+              <Download size={14} /> {t("ffmpeg.downloadBtn")}
+            </button>
+          </div>
+        )}
+
+        <div className="about-update-box">
+          {updateState.phase === "up-to-date" && (
+            <span className="about-update-status is-ok">
+              <CheckCircle2 size={14} />
+              {t("update.upToDate", { version: APP_VERSION })}
+            </span>
+          )}
+          {updateState.phase === "available" && updateState.info && (
+            <div className="about-update-available">
+              <span className="about-update-status is-accent">
+                <ArrowDownToLine size={14} />
+                {t("update.availableInline", { version: updateState.info.version })}
+              </span>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  onClose();
+                  setUpdateModalOpen(true);
+                }}
+              >
+                {t("update.viewUpdateBtn")}
+              </button>
+            </div>
+          )}
+          {updateErrorText && <p className="form-error">{updateErrorText}</p>}
+        </div>
+
         {mismatch && <p className="form-error">{t("about.mismatch")}</p>}
         {error && <p className="form-error">{error}</p>}
 
         <div className="modal-actions">
+          <button
+            type="button"
+            disabled={checkingUpdate}
+            onClick={() => void checkForAppUpdate({ silent: false })}
+          >
+            {checkingUpdate ? (
+              <>
+                <Loader2 size={14} className="spin" /> {t("update.checking")}
+              </>
+            ) : (
+              <>
+                <RefreshCw size={14} /> {t("update.checkBtn")}
+              </>
+            )}
+          </button>
           <span className="spacer" />
           <button className="primary" onClick={onClose}>
             {t("settings.close")}
