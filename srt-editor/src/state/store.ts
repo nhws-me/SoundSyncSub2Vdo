@@ -66,10 +66,13 @@ import {
 } from "../lib/srt/naming";
 import { isUiLanguage, type TKey, type UiLanguage } from "../lib/i18n";
 import {
+  DEFAULT_UI_SCALE,
   isThemeMode,
   isUiFontId,
+  isUiScale,
   type ThemeMode,
   type UiFontId,
+  type UiScale,
 } from "../lib/theme";
 import { migrateLegacySettings } from "../lib/settings/legacy";
 import { getSetting, setSetting } from "../lib/db/projects";
@@ -93,6 +96,8 @@ export interface Settings {
   theme: ThemeMode;
   /** UI font preset across the entire app. */
   uiFont: UiFontId;
+  /** UI density / scale across the entire app (`compact` | `normal` | `large`). */
+  uiScale: UiScale;
   /** Width of the player column in the `side` layout, pixels. */
   sidebarWidth: number;
   /** Width of the process log column, pixels. */
@@ -146,6 +151,7 @@ export const DEFAULT_SETTINGS: Settings = {
   layout: "top",
   theme: "clean-sky",
   uiFont: "leelawadee",
+  uiScale: DEFAULT_UI_SCALE,
   sidebarWidth: 360,
   processWidth: 320,
   mediaHeight: 260,
@@ -237,6 +243,7 @@ export function mergeSettings(
   // A stored snapshot could carry anything; the attribute ends up on <html>.
   if (!isThemeMode(merged.theme)) merged.theme = base.theme;
   if (!isUiFontId(merged.uiFont)) merged.uiFont = base.uiFont;
+  if (!isUiScale(merged.uiScale)) merged.uiScale = base.uiScale;
   return merged;
 }
 
@@ -469,6 +476,7 @@ interface AppState {
   setLayout: (layout: Layout) => void;
   setTheme: (theme: ThemeMode) => void;
   setUiFont: (uiFont: UiFontId) => void;
+  setUiScale: (uiScale: UiScale) => void;
   setShowWaveform: (v: boolean) => void;
   setShowProcessPanel: (v: boolean) => void;
   setPaneWidth: (
@@ -783,6 +791,12 @@ export const useAppStore = create<AppState>((set) => ({
       persistSettings(settings);
       return { settings };
     }),
+  setUiScale: (uiScale) =>
+    set((s) => {
+      const settings = { ...s.settings, uiScale };
+      persistSettings(settings);
+      return { settings };
+    }),
   setShowWaveform: (showWaveform) =>
     set((s) => {
       const settings = { ...s.settings, showWaveform };
@@ -831,6 +845,6 @@ export async function hydrateSettings(): Promise<void> {
 }
 
 // Dev-only handle so tooling/agents can drive the store from the console.
-if (import.meta.env.DEV) {
+if (import.meta.env.DEV && typeof window !== "undefined") {
   (window as unknown as Record<string, unknown>).__store = useAppStore;
 }

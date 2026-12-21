@@ -20,7 +20,7 @@ import { checkFfmpeg, readTextFile } from "./lib/audio/tauri";
 import { dbVersion } from "./lib/db/projects";
 import { AUDIO_EXT, VIDEO_EXT, firstOpenable } from "./lib/media/kind";
 import { APP_VERSION } from "./lib/version";
-import { applyTheme, applyUiFont } from "./lib/theme";
+import { applyTheme, applyUiFont, applyUiScale } from "./lib/theme";
 import { toast } from "./state/toasts";
 import { Toolbar } from "./components/Toolbar";
 import { ProcessPanel } from "./components/ProcessPanel";
@@ -32,6 +32,7 @@ import { TimingDialog } from "./components/TimingDialog";
 import { Splitter } from "./components/Splitter";
 import { Toasts } from "./components/Toasts";
 import { YouTubeUploadFloat } from "./components/YouTubeUploadFloat";
+import "./styles/tokens.css";
 import "./App.css";
 
 let booted = false;
@@ -43,6 +44,7 @@ function App() {
   const layout = useAppStore((s) => s.settings.layout);
   const theme = useAppStore((s) => s.settings.theme);
   const uiFont = useAppStore((s) => s.settings.uiFont);
+  const uiScale = useAppStore((s) => s.settings.uiScale);
   const sidebarWidth = useAppStore((s) => s.settings.sidebarWidth);
   const processWidth = useAppStore((s) => s.settings.processWidth);
   const showProcessPanel = useAppStore((s) => s.settings.showProcessPanel);
@@ -139,6 +141,10 @@ function App() {
   useEffect(() => {
     applyUiFont(uiFont);
   }, [uiFont]);
+
+  useEffect(() => {
+    applyUiScale(uiScale);
+  }, [uiScale]);
 
   // Drop a video, an audio file or an SRT anywhere on the window to open it.
   useEffect(() => {

@@ -148,8 +148,8 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: 6,
-              fontSize: 12,
+              gap: "var(--space-2)",
+              fontSize: "var(--fs-sm)",
             }}
           >
             <input
@@ -165,7 +165,7 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
           </label>
           <span className="spacer" />
           {folder && (
-            <span className="muted" style={{ fontSize: 11 }}>
+            <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>
               {folder}
             </span>
           )}
@@ -219,7 +219,7 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
               <strong>
                 {t("batchVideo.unmatchedSrts", { count: unmatchedSrts.length })}
               </strong>
-              <div className="muted" style={{ fontSize: 11 }}>
+              <div className="muted" style={{ fontSize: "var(--fs-xs)" }}>
                 {unmatchedSrts.map((u) => u.name).join(" · ")}
               </div>
             </div>
@@ -257,7 +257,7 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
                   <div className="batch-align-name">
                     <strong>{it.name}</strong>
                   </div>
-                  <div className="muted" style={{ fontSize: 11 }}>
+                  <div className="muted" style={{ fontSize: "var(--fs-xs)" }}>
                     {it.hasSrt
                       ? `srt: ${it.srtPath.split(/[\\/]/).pop()}`
                       : t("batchVideo.missingSrt")}
@@ -277,10 +277,10 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
                         )
                       }
                       style={{
-                        marginTop: 4,
+                        marginTop: "var(--space-1)",
                         width: "100%",
-                        fontSize: 12,
-                        padding: "3px 6px",
+                        fontSize: "var(--fs-sm)",
+                        padding: "var(--space-1) var(--space-2)",
                       }}
                     />
                   )}

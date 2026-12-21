@@ -39,15 +39,15 @@ export function YouTubeUploadFloat() {
         zIndex: 1300,
         width: 340,
         maxWidth: "calc(100vw - 32px)",
-        padding: "10px 12px",
-        borderRadius: 10,
+        padding: "var(--space-3) var(--space-4)",
+        borderRadius: "var(--radius-lg)",
         border: `1px solid ${running ? "var(--accent)" : "var(--ok)"}`,
         background: "var(--bg-raised)",
-        boxShadow: "0 8px 28px rgba(0,0,0,0.45)",
+        boxShadow: "var(--shadow)",
         display: "flex",
         flexDirection: "column",
-        gap: 6,
-        fontSize: 12.5,
+        gap: "var(--space-2)",
+        fontSize: "var(--fs-sm)",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -63,7 +63,7 @@ export function YouTubeUploadFloat() {
               : t("ytFloat.done", { done: doneCount, total: items.length })}
           </div>
           {running && (
-            <div className="muted" style={{ fontSize: 11.5 }}>
+            <div className="muted" style={{ fontSize: "var(--fs-xs)" }}>
               {pct}%{eta ? ` · ${eta}` : ""}{progress?.label ? ` · ${progress.label}` : ""}
             </div>
           )}
@@ -74,7 +74,7 @@ export function YouTubeUploadFloat() {
             className="danger"
             onClick={() => void cancelActiveOrAll()}
             title={t("ytFloat.cancelTitle")}
-            style={{ padding: "3px 7px", fontSize: 11.5 }}
+            style={{ padding: "var(--space-1) var(--space-2)", fontSize: "var(--fs-xs)" }}
           >
             <Square size={11} /> {t("ytFloat.cancel")}
           </button>
@@ -101,7 +101,7 @@ export function YouTubeUploadFloat() {
           <button
             type="button"
             onClick={() => void openUrl(lastDone.url!)}
-            style={{ fontSize: 11.5, padding: "3px 8px" }}
+            style={{ fontSize: "var(--fs-xs)", padding: "var(--space-1) var(--space-3)" }}
           >
             <ExternalLink size={12} /> {t("ytFloat.openOnYt")}
           </button>

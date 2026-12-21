@@ -138,9 +138,9 @@ export function BatchAlignDialog({
           </button>
         </header>
 
-        <div className="ui-card" style={{ marginBottom: 8, padding: "8px 12px" }}>
+        <div className="ui-card" style={{ marginBottom: "var(--space-3)", padding: "var(--space-3) var(--space-4)" }}>
           <div className="ui-card-group">
-            <strong style={{ fontSize: 12.5 }}>{t("batchAlign.workMode")}</strong>
+            <strong style={{ fontSize: "var(--fs-sm)" }}>{t("batchAlign.workMode")}</strong>
             <button
               type="button"
               className={mode === "txt2srt" ? "primary" : ""}
@@ -163,7 +163,7 @@ export function BatchAlignDialog({
             </button>
           </div>
           {mode === "mediaApi" && (
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--fs-sm)" }}>
               <span>{t("batchAlign.delaySec")}</span>
               <input
                 type="number"
@@ -181,7 +181,7 @@ export function BatchAlignDialog({
           <button onClick={() => pickFolder()}>
             <FolderOpen size={14} /> {t("batchAlign.pickFolder")}
           </button>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--fs-sm)" }}>
             <input
               type="checkbox"
               checked={recursive}
@@ -193,7 +193,7 @@ export function BatchAlignDialog({
             />
             {t("batch.recursive")}
           </label>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--fs-sm)" }}>
             <input
               type="checkbox"
               checked={skipExistingSrt}
@@ -207,7 +207,7 @@ export function BatchAlignDialog({
           </label>
           <span className="spacer" />
           {folder && (
-            <span className="muted" style={{ fontSize: 11 }}>
+            <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>
               {folder}
             </span>
           )}
@@ -241,7 +241,7 @@ export function BatchAlignDialog({
               <strong>
                 {t("batchAlign.unmatchedTxts", { count: unmatchedTxts.length })}
               </strong>
-              <div className="muted" style={{ fontSize: 11 }}>
+              <div className="muted" style={{ fontSize: "var(--fs-xs)" }}>
                 {unmatchedTxts.map((u) => u.name).join(" · ")}
               </div>
             </div>
@@ -272,7 +272,7 @@ export function BatchAlignDialog({
                       <span className="batch-tag ok">{t("batchAlign.hasSrt")}</span>
                     )}
                   </div>
-                  <div className="muted" style={{ fontSize: 11 }}>
+                  <div className="muted" style={{ fontSize: "var(--fs-xs)" }}>
                     {it.hasTxt
                       ? `txt: ${it.txtPath.split(/[\\/]/).pop()}`
                       : mode === "mediaApi"
@@ -280,7 +280,7 @@ export function BatchAlignDialog({
                         : t("batchAlign.missingTxt")}
                   </div>
                   {it.error && (
-                    <div className="form-error" style={{ fontSize: 11 }}>
+                    <div className="form-error" style={{ fontSize: "var(--fs-xs)" }}>
                       {it.error}
                     </div>
                   )}

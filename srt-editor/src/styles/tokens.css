@@ -1,0 +1,472 @@
+/* ==========================================================================
+   Design Tokens — Single Source of Truth
+   Typography, control heights, spacing, radii, UI scale, and color themes.
+   ========================================================================== */
+
+@font-face {
+  font-family: "IBM Plex Sans Thai";
+  src: url("/fonts/IBMPlexSansThai-Medium.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Thai";
+  src: url("/fonts/IBMPlexSansThai-SemiBold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Sarabun";
+  src: url("/fonts/Sarabun-Medium.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Sarabun";
+  src: url("/fonts/Sarabun-SemiBold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Fonts */
+  --ui-font: "Leelawadee UI", "Segoe UI", "Tahoma", sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* Typography scale (normal default) */
+  --fs-2xs: 10.5px;
+  --fs-xs: 11.5px;
+  --fs-sm: 12.5px;
+  --fs-md: 13.5px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+  --fs-base: var(--fs-md);
+
+  /* Control heights */
+  --ctrl-h-xs: 24px;
+  --ctrl-h-sm: 28px;
+  --ctrl-h-md: 32px;
+  --ctrl-h-lg: 38px;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 20px;
+
+  /* Border radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+
+  font-family: var(--ui-font);
+  font-size: var(--fs-base);
+  color-scheme: dark;
+
+  /* Default palette: Warm charcoal base with a burnt-orange / brown accent. */
+  --bg: #171412;
+  --bg-panel: #1e1a17;
+  --bg-raised: #26201a;
+  --border: #382d24;
+  --text: #e7ded5;
+  --muted: #9a8b7d;
+  --accent: #d2782f;
+  --accent-strong: #b45f22;
+  --accent-soft: rgba(210, 120, 47, 0.16);
+  --on-accent: #1a1108;
+  --tab-active: var(--accent);
+  --tab-active-soft: var(--accent-soft);
+  --on-tab-active: var(--on-accent);
+  --ok: #93bf6e;
+  --err: #e0705c;
+  --warn: #f59e0b;
+  --warn-bg: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(245, 158, 11, 0.55);
+  --warn-text: #fcd34d;
+  --neu-card: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --neu-btn: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --neu-inset: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  /* Canvas colors: wavesurfer cannot use var() and reads these computed. */
+  --wave: #584a3e;
+  --wave-progress: #d2782f;
+  --wave-cursor: #f0d9c4;
+}
+
+/* --------------------------------------------------------------------------
+   UI Scale / Density (`data-ui-scale` on <html>)
+   -------------------------------------------------------------------------- */
+:root[data-ui-scale="compact"] {
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 12.5px;
+  --fs-lg: 14px;
+  --fs-xl: 15.5px;
+
+  --ctrl-h-xs: 22px;
+  --ctrl-h-sm: 25px;
+  --ctrl-h-md: 28px;
+  --ctrl-h-lg: 34px;
+
+  --space-1: 3px;
+  --space-2: 5px;
+  --space-3: 6px;
+  --space-4: 10px;
+  --space-5: 13px;
+  --space-6: 16px;
+}
+
+:root[data-ui-scale="normal"] {
+  --fs-2xs: 10.5px;
+  --fs-xs: 11.5px;
+  --fs-sm: 12.5px;
+  --fs-md: 13.5px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+
+  --ctrl-h-xs: 24px;
+  --ctrl-h-sm: 28px;
+  --ctrl-h-md: 32px;
+  --ctrl-h-lg: 38px;
+
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 20px;
+}
+
+:root[data-ui-scale="large"] {
+  --fs-2xs: 11.5px;
+  --fs-xs: 12.5px;
+  --fs-sm: 13.5px;
+  --fs-md: 15px;
+  --fs-lg: 16.5px;
+  --fs-xl: 19px;
+
+  --ctrl-h-xs: 26px;
+  --ctrl-h-sm: 32px;
+  --ctrl-h-md: 36px;
+  --ctrl-h-lg: 42px;
+
+  --space-1: 5px;
+  --space-2: 8px;
+  --space-3: 10px;
+  --space-4: 14px;
+  --space-5: 18px;
+  --space-6: 24px;
+}
+
+/* --------------------------------------------------------------------------
+   Color Theme Palettes (`data-theme` on <html>)
+   -------------------------------------------------------------------------- */
+
+/* Warm cream counterpart; same accent family so the brand reads the same. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #faf6f0;
+  --bg-panel: #f2ebe2;
+  --bg-raised: #eae0d3;
+  --border: #d8c9b8;
+  --text: #2e2620;
+  --muted: #83725f;
+  --accent: #c06820;
+  --accent-strong: #a05416;
+  --accent-soft: rgba(192, 104, 32, 0.14);
+  --on-accent: #fff8ee;
+  --ok: #4e7d2e;
+  --err: #b6412d;
+  --shadow: 0 8px 24px rgba(60, 45, 30, 0.18);
+  --wave: #c4b39e;
+  --wave-progress: #c06820;
+  --wave-cursor: #5a4632;
+}
+
+/* Sermon-Transcriber Themes */
+:root[data-theme="dhamma"] {
+  color-scheme: light;
+  --bg: #fbf8f1;
+  --bg-panel: #ffffff;
+  --bg-raised: #f5efe2;
+  --border: #e8dec8;
+  --text: #3e271a;
+  --muted: #8a6d5b;
+  --accent: #b8732a;
+  --accent-strong: #5c2c16;
+  --accent-soft: rgba(184, 115, 42, 0.14);
+  --on-accent: #ffffff;
+  --ok: #4e7d2e;
+  --err: #b6412d;
+  --shadow: 0 8px 24px rgba(92, 44, 22, 0.12);
+  --wave: #c8a165;
+  --wave-progress: #5c2c16;
+  --wave-cursor: #3e271a;
+}
+
+:root[data-theme="indigo"] {
+  color-scheme: light;
+  --bg: #f5f7fb;
+  --bg-panel: #ffffff;
+  --bg-raised: #eef0ff;
+  --border: #e5e7eb;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --accent: #5b4fe9;
+  --accent-strong: #4f46e5;
+  --accent-soft: rgba(91, 79, 233, 0.14);
+  --on-accent: #ffffff;
+  --ok: #16a34a;
+  --err: #dc2626;
+  --shadow: 0 8px 24px rgba(35, 37, 76, 0.1);
+  --wave: #a5b4fc;
+  --wave-progress: #5b4fe9;
+  --wave-cursor: #23254c;
+}
+
+:root[data-theme="studio-dark"] {
+  color-scheme: dark;
+  --bg: #12161f;
+  --bg-panel: #1a1f2b;
+  --bg-raised: #232938;
+  --border: #2a3142;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --accent: #22c5a5;
+  --accent-strong: #2dd4bf;
+  --accent-soft: rgba(34, 197, 165, 0.16);
+  --on-accent: #0b1917;
+  --ok: #4ade80;
+  --err: #fb7185;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --wave: #323a4e;
+  --wave-progress: #22c5a5;
+  --wave-cursor: #e5e7eb;
+}
+
+/* EVA-01: deep purple base, EVA neon green tabs/primary, warning orange. */
+:root[data-theme="eva-01"] {
+  color-scheme: dark;
+  --bg: #1b1429;
+  --bg-panel: #281e3d;
+  --bg-raised: #342750;
+  --border: #4a3870;
+  --text: #f3effa;
+  --muted: #b8add0;
+  --accent: #5cd669;
+  --accent-strong: #6ee77a;
+  --accent-soft: rgba(92, 214, 105, 0.18);
+  --on-accent: #0c1f0f;
+  --tab-active: #5cd669;
+  --tab-active-soft: rgba(92, 214, 105, 0.22);
+  --on-tab-active: #0c1f0f;
+  --ok: #6ee77a;
+  --err: #ff6b6b;
+  --warn: #e86f2c;
+  --warn-bg: rgba(232, 111, 44, 0.16);
+  --warn-border: rgba(245, 132, 52, 0.65);
+  --warn-text: #ffad73;
+  --shadow: 0 8px 24px rgba(10, 6, 18, 0.55);
+  --wave: #4c3b73;
+  --wave-progress: #5cd669;
+  --wave-cursor: #f58434;
+}
+
+/* Crimson Obsidian (Little 3vil): matte obsidian black base with glossy metallic crimson. */
+:root[data-theme="crimson-obsidian"] {
+  color-scheme: dark;
+  --bg: #121215;
+  --bg-panel: #1b1b20;
+  --bg-raised: #24242b;
+  --border: #2f2f38;
+  --text: #f1f1f4;
+  --muted: #9a9aa6;
+  --accent: #c92a2a;
+  --accent-strong: #e03131;
+  --accent-soft: rgba(224, 49, 49, 0.2);
+  --on-accent: #ffffff;
+  --tab-active: #e03131;
+  --tab-active-soft: rgba(224, 49, 49, 0.26);
+  --on-tab-active: #ffffff;
+  --ok: #40c057;
+  --err: #ff6b6b;
+  --warn: #f59f00;
+  --warn-bg: rgba(245, 159, 0, 0.14);
+  --warn-border: rgba(245, 159, 0, 0.55);
+  --warn-text: #ffd43b;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  --wave: #34343e;
+  --wave-progress: #e03131;
+  --wave-cursor: #ff8787;
+}
+
+:root[data-theme="calm"] {
+  color-scheme: light;
+  --bg: #f3f7f6;
+  --bg-panel: #ffffff;
+  --bg-raised: #edf5f2;
+  --border: #dfe9e5;
+  --text: #263632;
+  --muted: #65766f;
+  --accent: #3d796b;
+  --accent-strong: #315d55;
+  --accent-soft: rgba(61, 121, 107, 0.14);
+  --on-accent: #ffffff;
+  --ok: #2e7d32;
+  --err: #c62828;
+  --shadow: 0 8px 24px rgba(38, 54, 50, 0.1);
+  --wave: #94aaa1;
+  --wave-progress: #3d796b;
+  --wave-cursor: #263632;
+  --warn-bg: #fffbeb;
+  --warn-border: #f59e0b;
+  --warn-text: #92400e;
+}
+
+/* Soft Tactile Clean Sky (ขาวฟ้าสะอาดตา) */
+:root[data-theme="clean-sky"] {
+  color-scheme: light;
+  --bg: #eef4fc;
+  --bg-panel: #f7faff;
+  --bg-raised: #ffffff;
+  --border: #d7e3f4;
+  --text: #1e293b;
+  --muted: #64748b;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --on-accent: #ffffff;
+  --ok: #16a34a;
+  --err: #dc2626;
+  --warn-bg: #fef3c7;
+  --warn-border: #f59e0b;
+  --warn-text: #92400e;
+  --neu-card: 5px 5px 14px rgba(148, 163, 184, 0.22), -4px -4px 12px rgba(255, 255, 255, 0.92);
+  --neu-btn: 2px 2px 6px rgba(148, 163, 184, 0.22), -2px -2px 6px rgba(255, 255, 255, 0.95);
+  --neu-inset: inset 2px 2px 5px rgba(148, 163, 184, 0.22), inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+  --shadow: 0 10px 28px rgba(30, 64, 175, 0.12);
+  --wave: #93c5fd;
+  --wave-progress: #2563eb;
+  --wave-cursor: #1e293b;
+}
+
+/* Soft Tactile Teal (ครีมอบอุ่น + เขียวอมฟ้าเข้ม) */
+:root[data-theme="tactile-teal"] {
+  color-scheme: light;
+  --bg: #f3efe6;
+  --bg-panel: #faf7f0;
+  --bg-raised: #ffffff;
+  --border: #dfd6c7;
+  --text: #27221c;
+  --muted: #786f64;
+  --accent: #0f5c5c;
+  --accent-strong: #0a4646;
+  --accent-soft: rgba(15, 92, 92, 0.12);
+  --on-accent: #ffffff;
+  --ok: #15803d;
+  --err: #b91c1c;
+  --warn-bg: #fef3c7;
+  --warn-border: #d97706;
+  --warn-text: #78350f;
+  --neu-card: 5px 5px 14px rgba(120, 105, 85, 0.18), -4px -4px 12px rgba(255, 255, 255, 0.88);
+  --neu-btn: 2px 2px 6px rgba(120, 105, 85, 0.18), -2px -2px 6px rgba(255, 255, 255, 0.9);
+  --neu-inset: inset 2px 2px 5px rgba(120, 105, 85, 0.16), inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+  --shadow: 0 10px 28px rgba(60, 50, 35, 0.14);
+  --wave: #a89f91;
+  --wave-progress: #0f5c5c;
+  --wave-cursor: #27221c;
+}
+
+/* Soft Tactile Mint Sage (เขียวมิ้นต์นุ่มนวล) */
+:root[data-theme="mint-sage"] {
+  color-scheme: light;
+  --bg: #f1f0ec;
+  --bg-panel: #f7f8f6;
+  --bg-raised: #ffffff;
+  --border: #dde4e0;
+  --text: #27312e;
+  --muted: #687772;
+  --accent: #6ea89b;
+  --accent-strong: #4e8a7d;
+  --accent-soft: rgba(110, 168, 155, 0.16);
+  --on-accent: #ffffff;
+  --ok: #2e7d32;
+  --err: #c62828;
+  --warn-bg: #fef3c7;
+  --warn-border: #d97706;
+  --warn-text: #78350f;
+  --neu-card: 5px 5px 14px rgba(135, 145, 140, 0.2), -4px -4px 12px rgba(255, 255, 255, 0.92);
+  --neu-btn: 2px 2px 6px rgba(135, 145, 140, 0.2), -2px -2px 6px rgba(255, 255, 255, 0.94);
+  --neu-inset: inset 2px 2px 5px rgba(135, 145, 140, 0.18), inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+  --shadow: 0 10px 26px rgba(65, 95, 88, 0.12);
+  --wave: #a9c6be;
+  --wave-progress: #5b9689;
+  --wave-cursor: #27312e;
+}
+
+/* Soft Tactile Cozy Planner (ครีมน้ำตาลพาสเทล) */
+:root[data-theme="cozy-planner"] {
+  color-scheme: light;
+  --bg: #fbf7ef;
+  --bg-panel: #fffdf9;
+  --bg-raised: #fffdf9;
+  --border: #e5d7c6;
+  --text: #463628;
+  --muted: #7a6756;
+  --accent: #ecc4bc;
+  --accent-strong: #c98a7e;
+  --accent-soft: rgba(236, 196, 188, 0.28);
+  --on-accent: #463628;
+  --ok: #4e7d45;
+  --err: #b84b40;
+  --warn-bg: #fef3c7;
+  --warn-border: #d97706;
+  --warn-text: #78350f;
+  --neu-card: 4px 4px 12px rgba(145, 125, 100, 0.14), -4px -4px 10px rgba(255, 255, 255, 0.9);
+  --neu-btn: 2px 2px 6px rgba(145, 125, 100, 0.14), -2px -2px 5px rgba(255, 255, 255, 0.92);
+  --neu-inset: inset 2px 2px 5px rgba(145, 125, 100, 0.12), inset -2px -2px 4px rgba(255, 255, 255, 0.85);
+  --shadow: 0 10px 26px rgba(90, 70, 50, 0.12);
+  --wave: #d7c3b2;
+  --wave-progress: #c98a7e;
+  --wave-cursor: #463628;
+}
+
+/* Soft Tactile Sakura Blossom (ชมพูซากุระ) */
+:root[data-theme="sakura"] {
+  color-scheme: light;
+  --bg: #fdf1f5;
+  --bg-panel: #fff8fb;
+  --bg-raised: #ffffff;
+  --border: #f3d5e1;
+  --text: #592d42;
+  --muted: #8f6378;
+  --accent: #d46591;
+  --accent-strong: #b44774;
+  --accent-soft: rgba(212, 101, 145, 0.14);
+  --on-accent: #ffffff;
+  --ok: #2e7d5b;
+  --err: #c62845;
+  --warn-bg: #fef3c7;
+  --warn-border: #d97706;
+  --warn-text: #78350f;
+  --neu-card: 5px 5px 14px rgba(190, 130, 155, 0.18), -4px -4px 12px rgba(255, 255, 255, 0.92);
+  --neu-btn: 2px 2px 6px rgba(190, 130, 155, 0.18), -2px -2px 6px rgba(255, 255, 255, 0.94);
+  --neu-inset: inset 2px 2px 5px rgba(190, 130, 155, 0.16), inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+  --shadow: 0 10px 26px rgba(160, 80, 115, 0.13);
+  --wave: #ebb4ca;
+  --wave-progress: #d46591;
+  --wave-cursor: #592d42;
+}

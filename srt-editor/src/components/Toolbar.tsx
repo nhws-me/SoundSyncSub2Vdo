@@ -1,20 +1,24 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
+  Check,
   Film,
   Info,
   Palette,
   PanelRight,
   Settings as SettingsIcon,
   Subtitles,
-  Type,
 } from "lucide-react";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import {
   THEME_PRESETS,
+  themesByGroup,
   UI_FONT_PRESETS,
+  UI_SCALES,
   type ThemeMode,
+  type ThemePreset,
   type UiFontId,
+  type UiScale,
 } from "../lib/theme";
 import { AboutDialog } from "./AboutDialog";
 import { OpProgress } from "./OpProgress";
@@ -25,6 +29,15 @@ const SettingsDialog = lazy(() =>
   import("./SettingsDialog").then((m) => ({ default: m.SettingsDialog })),
 );
 
+const LIGHT_THEMES = themesByGroup("light");
+const DARK_THEMES = themesByGroup("dark");
+
+const SCALE_LABEL_KEYS = {
+  compact: "appearance.scaleCompact",
+  normal: "appearance.scaleNormal",
+  large: "appearance.scaleLarge",
+} as const;
+
 export function Toolbar() {
   const store = useAppStore();
   const t = useT();
@@ -33,7 +46,8 @@ export function Toolbar() {
     "general" | "advanced" | "accounts" | "transcription" | "translation" | "profiles" | "export"
   >("general");
   const [showAbout, setShowAbout] = useState(false);
-  const [openPicker, setOpenPicker] = useState<"theme" | "font" | null>(null);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [hoveredTheme, setHoveredTheme] = useState<ThemePreset | null>(null);
   const pickerGroupRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -47,14 +61,17 @@ export function Toolbar() {
   }, []);
 
   useEffect(() => {
-    if (!openPicker) return;
+    if (!appearanceOpen) {
+      setHoveredTheme(null);
+      return;
+    }
     const closeOnOutsideClick = (event: PointerEvent) => {
       if (!pickerGroupRef.current?.contains(event.target as Node)) {
-        setOpenPicker(null);
+        setAppearanceOpen(false);
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenPicker(null);
+      if (event.key === "Escape") setAppearanceOpen(false);
     };
     document.addEventListener("pointerdown", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
@@ -62,7 +79,62 @@ export function Toolbar() {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [openPicker]);
+  }, [appearanceOpen]);
+
+  const themeLabel = (preset: ThemePreset) =>
+    store.settings.uiLanguage === "th" ? preset.label : preset.labelEn;
+
+  const activePreset =
+    THEME_PRESETS.find((p) => p.id === store.settings.theme) ?? THEME_PRESETS[0];
+  const displayedThemeName = hoveredTheme
+    ? themeLabel(hoveredTheme)
+    : themeLabel(activePreset);
+
+  const renderSwatchRow = (label: string, presets: ThemePreset[]) => (
+    <div className="appearance-swatch-row">
+      <span className="appearance-row-label">{label}</span>
+      <div className="appearance-swatch-grid">
+        {presets.map((preset) => {
+          const isSelected = store.settings.theme === preset.id;
+          const name = themeLabel(preset);
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className={
+                isSelected
+                  ? "appearance-swatch-btn is-selected"
+                  : "appearance-swatch-btn"
+              }
+              title={name}
+              aria-label={name}
+              aria-pressed={isSelected}
+              style={{ ["--swatch-bg" as string]: preset.swatches[0] }}
+              onMouseEnter={() => setHoveredTheme(preset)}
+              onMouseLeave={() => setHoveredTheme(null)}
+              onFocus={() => setHoveredTheme(preset)}
+              onBlur={() => setHoveredTheme(null)}
+              onClick={() => store.setTheme(preset.id as ThemeMode)}
+            >
+              <span
+                className="appearance-swatch-accent"
+                style={{ backgroundColor: preset.swatches[1] }}
+              />
+              <span
+                className="appearance-swatch-dot"
+                style={{ backgroundColor: preset.swatches[2] }}
+              />
+              {isSelected && (
+                <span className="appearance-swatch-check" aria-hidden="true">
+                  <Check size={10} strokeWidth={3} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <header className="toolbar toolbar-with-tabs">
@@ -101,80 +173,86 @@ export function Toolbar() {
         <div className="toolbar-picker">
           <button
             type="button"
-            className={openPicker === "theme" ? "icon-only active-toggle" : "icon-only"}
-            title={t("toolbar.themePicker")}
-            aria-label={t("toolbar.themePicker")}
-            aria-haspopup="menu"
-            aria-expanded={openPicker === "theme"}
-            onClick={() =>
-              setOpenPicker((current) => (current === "theme" ? null : "theme"))
-            }
+            className={appearanceOpen ? "icon-only active-toggle" : "icon-only"}
+            title={t("toolbar.appearance")}
+            aria-label={t("toolbar.appearance")}
+            aria-haspopup="dialog"
+            aria-expanded={appearanceOpen}
+            onClick={() => setAppearanceOpen((v) => !v)}
           >
-            <Palette size={15} />
+            <Palette size={14} />
           </button>
-          {openPicker === "theme" && (
-            <div className="toolbar-picker-menu" role="menu" aria-label={t("toolbar.themePicker")}>
-              {(["light", "dark"] as const).map((group) => (
-                <div key={group} className="toolbar-picker-group">
-                  <div className="toolbar-picker-group-label">
-                    {group === "light" ? "Light Themes" : "Dark Themes"}
-                  </div>
-                  {THEME_PRESETS.filter((p) => p.group === group).map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={store.settings.theme === preset.id}
-                      className={store.settings.theme === preset.id ? "toolbar-picker-option selected" : "toolbar-picker-option"}
-                      onClick={() => {
-                        store.setTheme(preset.id as ThemeMode);
-                        setOpenPicker(null);
-                      }}
-                    >
-                      <span className="theme-swatches" aria-hidden="true">
-                        {preset.swatches.map((color, idx) => (
-                          <span key={idx} className="theme-swatch-dot" style={{ backgroundColor: color }} />
-                        ))}
-                      </span>
-                      <span>{store.settings.uiLanguage === "th" ? preset.label : preset.labelEn}</span>
-                    </button>
-                  ))}
+          {appearanceOpen && (
+            <div
+              className="appearance-popover"
+              role="dialog"
+              aria-label={t("toolbar.appearance")}
+            >
+              <div className="appearance-section">
+                <div className="appearance-section-head">
+                  <span className="appearance-section-label">
+                    {t("appearance.theme")}
+                  </span>
+                  <span
+                    className="appearance-theme-preview"
+                    title={displayedThemeName}
+                  >
+                    {displayedThemeName}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="toolbar-picker">
-          <button
-            type="button"
-            className={openPicker === "font" ? "icon-only active-toggle" : "icon-only"}
-            title={t("toolbar.fontPicker")}
-            aria-label={t("toolbar.fontPicker")}
-            aria-haspopup="menu"
-            aria-expanded={openPicker === "font"}
-            onClick={() =>
-              setOpenPicker((current) => (current === "font" ? null : "font"))
-            }
-          >
-            <Type size={15} />
-          </button>
-          {openPicker === "font" && (
-            <div className="toolbar-picker-menu" role="menu" aria-label={t("toolbar.fontPicker")}>
-              {UI_FONT_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={store.settings.uiFont === preset.id}
-                  className={store.settings.uiFont === preset.id ? "toolbar-picker-option selected" : "toolbar-picker-option"}
-                  onClick={() => {
-                    store.setUiFont(preset.id as UiFontId);
-                    setOpenPicker(null);
-                  }}
+                {renderSwatchRow(t("appearance.lightThemes"), LIGHT_THEMES)}
+                {renderSwatchRow(t("appearance.darkThemes"), DARK_THEMES)}
+              </div>
+
+              <div className="appearance-section">
+                <label
+                  className="appearance-section-label"
+                  htmlFor="appearance-ui-font"
                 >
-                  {store.settings.uiLanguage === "th" ? preset.label : preset.labelEn}
-                </button>
-              ))}
+                  {t("appearance.uiFont")}
+                </label>
+                <select
+                  id="appearance-ui-font"
+                  className="appearance-font-select"
+                  value={store.settings.uiFont}
+                  onChange={(e) => store.setUiFont(e.target.value as UiFontId)}
+                >
+                  {UI_FONT_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {store.settings.uiLanguage === "th"
+                        ? preset.label
+                        : preset.labelEn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="appearance-section">
+                <span className="appearance-section-label">
+                  {t("appearance.uiScale")}
+                </span>
+                <div
+                  className="appearance-scale-seg"
+                  role="radiogroup"
+                  aria-label={t("appearance.uiScale")}
+                >
+                  {UI_SCALES.map((scale: UiScale) => {
+                    const active = store.settings.uiScale === scale;
+                    return (
+                      <button
+                        key={scale}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={active ? "is-active" : ""}
+                        onClick={() => store.setUiScale(scale)}
+                      >
+                        {t(SCALE_LABEL_KEYS[scale])}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </div>

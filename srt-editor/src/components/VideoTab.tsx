@@ -831,7 +831,7 @@ function AspectConfigCard({
 
         {subtitleConfig.mode === "lyrics" ? (
           <div className="ambient-suboption-row">
-            <span className="muted" style={{ fontSize: 12 }}>
+            <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>
               {t("video.lyricsAlignLabel")}
             </span>
             <div className="ambient-segmented is-compact" role="radiogroup" aria-label={t("video.lyricsAlignLabel")}>
@@ -863,7 +863,7 @@ function AspectConfigCard({
           </div>
         ) : (
           <div className="ambient-suboption-row">
-            <span className="muted" style={{ fontSize: 12 }}>
+            <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>
               {t("video.subtitleStyleLabel")}
             </span>
             <div className="ambient-segmented is-compact" role="radiogroup" aria-label={t("video.subtitleStyleLabel")}>
@@ -2375,7 +2375,7 @@ export function VideoTab() {
               </label>
             )}
             {renderedTitle && (titleMode !== "full" || renderedTitle !== title.trim()) && (
-              <div className="muted" style={{ fontSize: 11.5 }}>
+              <div className="muted" style={{ fontSize: "var(--fs-xs)" }}>
                 {t("video.titlePreview")} <strong>{renderedTitle}</strong>
               </div>
             )}
@@ -2480,8 +2480,8 @@ export function VideoTab() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  gap: 8,
-                  fontSize: 12,
+                  gap: "var(--space-3)",
+                  fontSize: "var(--fs-sm)",
                 }}
               >
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -2673,7 +2673,7 @@ export function VideoTab() {
                     className={previewRatio === r ? "primary" : ""}
                     disabled={previewLoading}
                     onClick={() => void runPreviewFrame(r)}
-                    style={{ fontSize: 12, padding: "3px 8px" }}
+                    style={{ fontSize: "var(--fs-sm)", padding: "var(--space-1) var(--space-3)" }}
                   >
                     {r}
                   </button>
@@ -2716,7 +2716,7 @@ export function VideoTab() {
               ) : null}
             </div>
             <div className="modal-actions" style={{ marginTop: 12 }}>
-              <span className="muted" style={{ fontSize: 12 }}>
+              <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>
                 {introCard ? t("video.previewModeIntro") : t("video.previewModeContent")}
               </span>
               <span className="spacer" />
@@ -2751,7 +2751,7 @@ export function VideoTab() {
                     background: "var(--bg-raised)",
                   }}
                 >
-                  <span style={{ flex: 1, fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={file}>
+                  <span style={{ flex: 1, fontSize: "var(--fs-sm)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={file}>
                     {file.split(/[\\/]/).pop()}
                   </span>
                   {uploaded && (
@@ -2760,8 +2760,8 @@ export function VideoTab() {
                       onClick={() => void openUrl(uploaded.url)}
                       title={t("video.uploadedTitle", { url: uploaded.url })}
                       style={{
-                        fontSize: 11,
-                        padding: "2px 6px",
+                        fontSize: "var(--fs-xs)",
+                        padding: "var(--space-1) var(--space-2)",
                         borderColor: "var(--ok)",
                         color: "var(--ok)",
                       }}
@@ -2806,11 +2806,11 @@ export function VideoTab() {
                   gap: 6,
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 600 }}>
+                <div style={{ fontSize: "var(--fs-sm)", fontWeight: 600 }}>
                   {t("video.batchYtTitle", { count: completedFiles.length })}
                 </div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <label style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
+                  <label style={{ fontSize: "var(--fs-xs)", display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}>
                     <span>{t("video.scheduleStart")}</span>
                     <input
                       type="datetime-local"
@@ -2819,7 +2819,7 @@ export function VideoTab() {
                     />
                   </label>
                   {batchScheduleStart && (
-                    <label style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <label style={{ fontSize: "var(--fs-xs)", display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}>
                       <span>{t("video.intervalLabel")}</span>
                       <input
                         type="number"
@@ -2845,7 +2845,7 @@ export function VideoTab() {
             )}
             <div className="modal-actions" style={{ marginTop: 14 }}>
               {ytQueueItems.length > 0 && (
-                <span className="muted" style={{ fontSize: 11.5 }}>
+                <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>
                   {t("video.ytQueueCount", { done: ytQueueItems.filter((it) => it.status === "done").length, total: ytQueueItems.length })}
                 </span>
               )}
@@ -2873,12 +2873,12 @@ export function VideoTab() {
               </div>
             )}
             {ytConnectedChannel && (
-              <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+              <div className="muted" style={{ fontSize: "var(--fs-sm)", marginTop: "var(--space-1)" }}>
                 {t("video.ytChannelLabel")} <strong>{ytConnectedChannel}</strong>
               </div>
             )}
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
-              <div className="muted" style={{ fontSize: 12 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-3)" }}>
+              <div className="muted" style={{ fontSize: "var(--fs-sm)" }}>
                 {t("video.ytFileLabel")} <strong>{ytUploadFile.split(/[\\/]/).pop()}</strong>
               </div>
               {(() => {
@@ -2922,7 +2922,7 @@ export function VideoTab() {
                 >
                   <span>
                     {t("video.ytDescField")}{" "}
-                    <span className="muted" style={{ fontSize: 11.5 }}>
+                    <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>
                       ({ytDesc.length.toLocaleString()} /{" "}
                       {YOUTUBE_MAX_DESCRIPTION_CHARS.toLocaleString()})
                     </span>
@@ -2961,7 +2961,7 @@ export function VideoTab() {
                         blocks.length === 0)
                     }
                     title={t("video.ytFillDescHint")}
-                    style={{ fontSize: 12, padding: "2px 8px" }}
+                    style={{ fontSize: "var(--fs-sm)", padding: "var(--space-1) var(--space-3)" }}
                   >
                     <FileText size={12} /> {t("video.ytFillDescBtn")}
                   </button>
@@ -3017,7 +3017,7 @@ export function VideoTab() {
                     <option value="24">{t("video.ytCatEnt")}</option>
                   </select>
                 </label>
-                <div className="muted" style={{ fontSize: 11.5, alignSelf: "end", paddingBottom: 6 }}>
+                <div className="muted" style={{ fontSize: "var(--fs-xs)", alignSelf: "end", paddingBottom: "var(--space-2)" }}>
                   {t("video.ytMetaLine")} <strong>{t("video.ytMetaLang")}</strong> · Made for Kids: <strong>{t("video.ytMetaNo")}</strong>
                 </div>
               </div>
@@ -3080,7 +3080,7 @@ export function VideoTab() {
               {ytUploadedUrl && (
                 <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--accent)", background: "color-mix(in srgb, var(--accent) 12%, var(--bg-raised))" }}>
                   <CheckCircle2 size={15} style={{ color: "var(--accent)" }} />
-                  <span style={{ flex: 1, fontSize: 12.5 }}>{ytUploadedUrl}</span>
+                  <span style={{ flex: 1, fontSize: "var(--fs-sm)" }}>{ytUploadedUrl}</span>
                   <button type="button" onClick={() => void openUrl(ytUploadedUrl)}>
                     <ExternalLink size={13} /> {t("ytFloat.openOnYt")}
                   </button>

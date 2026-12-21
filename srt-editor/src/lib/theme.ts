@@ -1,4 +1,4 @@
-/** Theme & UI font plumbing: tokens live in App.css, this file flips attributes. */
+/** Theme, UI font & UI scale plumbing: tokens live in styles/tokens.css, this file flips attributes. */
 
 export type ThemeMode =
   | "clean-sky"
@@ -11,15 +11,20 @@ export type ThemeMode =
   | "studio-dark"
   | "eva-01"
   | "crimson-obsidian"
-  | "eva-01"
-  | "crimson-obsidian"
-  | "crimson-obsidian"
   | "calm"
   | "light"
   | "dark"
   | "system";
 
+export type ResolvedThemeMode = Exclude<ThemeMode, "system">;
+
 export type UiFontId = "tahoma" | "leelawadee" | "ibm-plex" | "noto-sans" | "serif-sarabun";
+
+export type UiScale = "compact" | "normal" | "large";
+
+export const DEFAULT_UI_SCALE: UiScale = "normal";
+
+export const UI_SCALES: readonly UiScale[] = ["compact", "normal", "large"] as const;
 
 export interface ThemePreset {
   id: ThemeMode;
@@ -84,9 +89,6 @@ export function isThemeMode(v: unknown): v is ThemeMode {
     v === "studio-dark" ||
     v === "eva-01" ||
     v === "crimson-obsidian" ||
-    v === "eva-01" ||
-    v === "crimson-obsidian" ||
-    v === "crimson-obsidian" ||
     v === "calm" ||
     v === "light" ||
     v === "dark" ||
@@ -104,29 +106,26 @@ export function isUiFontId(v: unknown): v is UiFontId {
   );
 }
 
+export function isUiScale(v: unknown): v is UiScale {
+  return v === "compact" || v === "normal" || v === "large";
+}
+
+export function normalizeUiScale(
+  v: unknown,
+  fallback: UiScale = DEFAULT_UI_SCALE,
+): UiScale {
+  return isUiScale(v) ? v : fallback;
+}
+
+export function themesByGroup(group: "light" | "dark"): ThemePreset[] {
+  return THEME_PRESETS.filter((p) => p.group === group);
+}
+
 function systemPrefersLight(): boolean {
   return globalThis.matchMedia?.("(prefers-color-scheme: light)").matches ?? false;
 }
 
-export function resolveTheme(
-  mode: ThemeMode,
-):
-  | "clean-sky"
-  | "tactile-teal"
-  | "mint-sage"
-  | "cozy-planner"
-  | "sakura"
-  | "dhamma"
-  | "indigo"
-  | "studio-dark"
-  | "eva-01"
-  | "crimson-obsidian"
-  | "eva-01"
-  | "crimson-obsidian"
-  | "crimson-obsidian"
-  | "calm"
-  | "light"
-  | "dark" {
+export function resolveTheme(mode: ThemeMode): ResolvedThemeMode {
   return mode === "system" ? (systemPrefersLight() ? "light" : "dark") : mode;
 }
 
@@ -143,6 +142,10 @@ export function applyUiFont(fontId: UiFontId): void {
   const preset = UI_FONT_PRESETS.find((f) => f.id === fontId) ?? UI_FONT_PRESETS[0];
   document.documentElement.style.setProperty("--ui-font", preset.css);
   document.documentElement.style.fontFamily = preset.css;
+}
+
+export function applyUiScale(scale: UiScale): void {
+  document.documentElement.dataset.uiScale = normalizeUiScale(scale);
 }
 
 /**

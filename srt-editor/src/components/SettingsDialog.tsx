@@ -758,7 +758,7 @@ export function SettingsDialog({
 
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
                 <strong>{t("settings.advSec2")}</strong>
-                <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.7 }}>
+                <div className="muted" style={{ fontSize: "var(--fs-sm)", lineHeight: 1.7 }}>
                   <div>• <strong>{t("settings.advModelTxt")}</strong> <code>MahmoudAshraf/mms-300m-1130-forced-aligner</code></div>
                   <div>• <strong>{t("settings.advModelApi")}</strong> <code>gemini-transcribe-1</code> + <code>mms-300m-1130-forced-aligner</code></div>
                 </div>
@@ -776,7 +776,7 @@ export function SettingsDialog({
                   </button>
                 </div>
                 {ctcEnv && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", fontSize: "var(--fs-sm)" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       {ctcEnv.pythonOk ? (
                         <CheckCircle2 size={15} style={{ color: "var(--ok)" }} />
@@ -813,7 +813,7 @@ export function SettingsDialog({
                     {ctcEnv?.modelReady ? t("settings.advRedownload") : t("settings.advDownload")}
                   </button>
                   {ctcProgressMsg && (
-                    <span className="muted" style={{ fontSize: 12 }}>{ctcProgressMsg}</span>
+                    <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>{ctcProgressMsg}</span>
                   )}
                 </div>
               </div>
@@ -876,7 +876,7 @@ export function SettingsDialog({
                     placeholder={t("settings.advVocabPlaceholder")}
                   />
                 </label>
-                <div className="muted" style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <div className="muted" style={{ fontSize: "var(--fs-sm)", display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
                   <span>{t("settings.advMorePrompt")}</span>
                   <button type="button" onClick={() => setTab("transcription")}>
                     {t("settings.advGoTranscribe")}
@@ -890,7 +890,7 @@ export function SettingsDialog({
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
                 <strong>{t("settings.accSec1")}</strong>
-                <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                <div className="muted" style={{ fontSize: "var(--fs-sm)", lineHeight: 1.5 }}>
                   {t("settings.accYtHelp")}
                 </div>
                 <div className="align-grid">
@@ -950,7 +950,7 @@ export function SettingsDialog({
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                   {ytStatus?.connected ? (
                     <>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, color: "var(--ok)" }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--fs-sm)", color: "var(--ok)" }}>
                         <CheckCircle2 size={15} /> {t("settings.accConnected")}{ytStatus.channelTitle ? `: ${ytStatus.channelTitle}` : ""}
                       </span>
                       <button type="button" onClick={() => void handleLogoutYouTube()}>
@@ -973,7 +973,7 @@ export function SettingsDialog({
 
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
                 <strong>{t("settings.accSec2")}</strong>
-                <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                <div className="muted" style={{ fontSize: "var(--fs-sm)", lineHeight: 1.5 }}>
                   {t("settings.accTikTokHelp")}
                 </div>
                 <label>
@@ -1087,7 +1087,7 @@ export function SettingsDialog({
               </fieldset>
               <div className="ui-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 8, marginTop: 6 }}>
                 <strong>{t("settings.backupTitle")}</strong>
-                <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                <div className="muted" style={{ fontSize: "var(--fs-sm)", lineHeight: 1.5 }}>
                   {t("settings.backupHelp")}
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

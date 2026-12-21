@@ -294,7 +294,7 @@ export function BlockItem({
         >
           <input
             type="text"
-            style={{ flex: 1, fontSize: 12 }}
+            style={{ flex: 1, fontSize: "var(--fs-sm)" }}
             value={vocabDraft}
             onChange={(e) => setVocabDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -312,7 +312,7 @@ export function BlockItem({
           <button
             type="button"
             className="primary"
-            style={{ padding: "3px 10px", fontSize: 12 }}
+            style={{ padding: "var(--space-1) var(--space-3)", fontSize: "var(--fs-sm)" }}
             disabled={!vocabDraft.trim()}
             onClick={() => {
               addWordsToVocabulary(vocabDraft);
@@ -323,7 +323,7 @@ export function BlockItem({
           </button>
           <button
             type="button"
-            style={{ padding: "3px 8px", fontSize: 12 }}
+            style={{ padding: "var(--space-1) var(--space-3)", fontSize: "var(--fs-sm)" }}
             onClick={() => setShowVocabInput(false)}
           >
             {t("vocab.cancelBtn")}
