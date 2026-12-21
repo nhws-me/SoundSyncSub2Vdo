@@ -18,7 +18,7 @@ Format:
 **Added by**: claude-code
 **Date**: 2026-07-22
 **Context**: Project standardized on bun as package manager and script runner.
-**Rule**: Run `bun install`, `bun run build`, `bun run test`, `bun run tauri dev` inside `srt-editor/`. Never introduce npm/yarn lockfiles.
+**Rule**: Run `bun install`, `bun run build`, `bun run test`, `bun run tauri dev` inside `SoundSyncSub2Vdo/`. Never introduce npm/yarn lockfiles.
 
 ## Rule: Pure logic in src/lib, tested
 **Added by**: claude-code
@@ -30,7 +30,7 @@ Format:
 **Added by**: claude-code
 **Date**: 2026-07-22
 **Context**: Rust and TS sides can drift independently.
-**Rule**: Before marking a task Done: `bun run test` and `bun run build` pass in `srt-editor/`, and `cargo check` passes in `srt-editor/src-tauri/`.
+**Rule**: Before marking a task Done: `bun run test` and `bun run build` pass in `SoundSyncSub2Vdo/`, and `cargo check` passes in `SoundSyncSub2Vdo/src-tauri/`.
 
 ## Rule: Big HTTP payloads go through Rust, not the webview
 **Added by**: claude-code

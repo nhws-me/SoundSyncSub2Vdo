@@ -8,17 +8,17 @@ Instructions for AI coding agents working in this repository.
 2. [`workflow/CONTEXT.md`](workflow/CONTEXT.md) — tech stack, architecture, directory map, data flow, design decisions.
 3. [`workflow/TASKS.md`](workflow/TASKS.md) — task board. Done / In Progress / Pending.
 4. [`workflow/RULES.md`](workflow/RULES.md) — hard-won rules from previous sessions. Read all of them before writing code.
-5. [`srt-editor/README.md`](srt-editor/README.md) — user-facing description of the app and its commands.
+5. [`SoundSyncSub2Vdo/README.md`](SoundSyncSub2Vdo/README.md) — user-facing description of the app and its commands.
 
 ## Repository layout
 
 ```
-srt-editor/      the app (Tauri v2 + React 19 + TypeScript, bun)
+SoundSyncSub2Vdo/      the app (Tauri v2 + React 19 + TypeScript, bun)
 workflow/        agent coordination layer — context, tasks, rules
 testing-file/    local media used for manual testing (git-ignored)
 ```
 
-All code lives in `srt-editor/`. Run every command from there unless stated otherwise.
+All code lives in `SoundSyncSub2Vdo/`. Run every command from there unless stated otherwise.
 
 ## กฎการทำงาน (Working agreement)
 
@@ -34,7 +34,7 @@ All code lives in `srt-editor/`. Run every command from there unless stated othe
 ## Commands
 
 ```bash
-cd srt-editor
+cd SoundSyncSub2Vdo
 bun install
 bun run tauri dev      # run the app
 bun run test           # vitest, pure logic only
@@ -50,7 +50,7 @@ A task is not Done until all three pass:
 
 - `bun run test`
 - `bun run build`
-- `cargo check` **and** `cargo test --lib` in `srt-editor/src-tauri/`
+- `cargo check` **and** `cargo test --lib` in `SoundSyncSub2Vdo/src-tauri/`
 
 ## Non-negotiables
 
@@ -60,6 +60,6 @@ A task is not Done until all three pass:
 - **All block time changes route through `setBlockTimes`.** Never assign `start`/`end` directly — it is what keeps cues ordered and non-overlapping.
 - **Media-sized HTTP payloads go through Rust (`reqwest`), never the webview.** The frontend passes a file path, never the file's bytes.
 - **Tauri v2 APIs only.**
-- **One version, bumped by the script.** `package.json` is the source of truth; run `bun run version <patch|minor|major|x.y.z>` and add the entry to `srt-editor/CHANGELOG.md`. Never hand-edit the version in `Cargo.toml` or `tauri.conf.json`.
+- **One version, bumped by the script.** `package.json` is the source of truth; run `bun run version <patch|minor|major|x.y.z>` and add the entry to `SoundSyncSub2Vdo/CHANGELOG.md`. Never hand-edit the version in `Cargo.toml` or `tauri.conf.json`.
 - **SQLite migrations are append-only.** Add a new entry to `MIGRATIONS` in `src-tauri/src/db.rs`; never edit one that has shipped, or existing databases will skip it.
 - Do not commit `testing-file/`, `dist/`, `node_modules/`, or `src-tauri/target/`.

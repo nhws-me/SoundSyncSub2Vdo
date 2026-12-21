@@ -4,7 +4,7 @@
 
 ## What This Project Is
 
-**SRT Studio** — a minimal desktop SRT subtitle editor (Tauri v2 + React + TypeScript, bun) living in `srt-editor/`. It takes a video or audio file, shows the audio waveform, transcribes it with Gemini (chunked audio → timed segments), lets the user edit subtitle blocks (edit text, merge prev/next, split), and exports an `.srt` file.
+**SoundSyncSub2Vdo** — a desktop SRT subtitle editor, audio clipper, and video renderer (Tauri v2 + React + TypeScript, bun) living in `SoundSyncSub2Vdo/`. It takes a video or audio file, shows the audio waveform, transcribes it with Gemini (chunked audio → timed segments), lets the user edit subtitle blocks (edit text, merge prev/next, split), and exports an `.srt` file.
 
 ## Agent Protocol
 
@@ -19,6 +19,6 @@
 ## Ground Rules
 
 - Always update TASKS.md before starting and after finishing work.
-- Keep the app buildable: `bun run build` (frontend) and `cargo check` (in `srt-editor/src-tauri`) must pass before marking a task Done.
-- Run unit tests: `bun run test` in `srt-editor/`.
+- Keep the app buildable: `bun run build` (frontend) and `cargo check` (in `SoundSyncSub2Vdo/src-tauri`) must pass before marking a task Done.
+- Run unit tests: `bun run test` in `SoundSyncSub2Vdo/`.
 - Never commit or hardcode API keys. Gemini key is user-entered in the app Settings, stored locally.

@@ -10,7 +10,7 @@ echo.
 set /p BUMP="Enter version bump (patch / minor / major / or x.y.z) [patch]: "
 if "%BUMP%"=="" set BUMP=patch
 
-cd srt-editor
+cd SoundSyncSub2Vdo
 call bun run version %BUMP%
 if errorlevel 1 (
     echo [ERROR] Failed to bump version.
@@ -26,7 +26,7 @@ echo New version: v%VERSION%
 echo Committing, tagging, and pushing to GitHub...
 echo.
 
-git add srt-editor/package.json srt-editor/src-tauri/Cargo.toml srt-editor/src-tauri/tauri.conf.json
+git add SoundSyncSub2Vdo/package.json SoundSyncSub2Vdo/src-tauri/Cargo.toml SoundSyncSub2Vdo/src-tauri/tauri.conf.json
 git commit -m "chore: release v%VERSION%"
 if errorlevel 1 (
     echo [ERROR] Git commit failed.

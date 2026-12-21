@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="srt-editor/public/icon.svg" width="104" alt="SoundSyncSub2Vdo" />
+<img src="SoundSyncSub2Vdo/public/icon.svg" width="104" alt="SoundSyncSub2Vdo" />
 
 <h1>SoundSyncSub2Vdo</h1>
 
@@ -47,7 +47,7 @@
 
 | โฟลเดอร์ | รายละเอียด |
 | :--- | :--- |
-| [`srt-editor/`](srt-editor/) | ซอร์สโค้ดหลักของโปรแกรม (Frontend: React 19 + TypeScript, Backend: Rust / Tauri v2, Video script: Python) |
+| [`SoundSyncSub2Vdo/`](SoundSyncSub2Vdo/) | ซอร์สโค้ดหลักของโปรแกรม (Frontend: React 19 + TypeScript, Backend: Rust / Tauri v2, Video script: Python) |
 | [`workflow/`](workflow/) | บันทึกแผนงานและเอกสารอ้างอิงระหว่างพัฒนา | 
 
 ---
@@ -62,7 +62,7 @@
 
 ### คำสั่งรันและสร้างไฟล์ติดตั้ง
 ```powershell
-cd srt-editor
+cd SoundSyncSub2Vdo
 bun install
 
 # รันโหมดพัฒนา

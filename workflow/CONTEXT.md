@@ -2,8 +2,8 @@
 
 ## Project
 
-- **Name:** SoundSyncSub2Vdo (`ws:nhws studio` / `srt-editor/` app folder)
-- **Version:** `1.2.2` (`package.json` is the single source of truth; `bun run version <major|minor|patch|x.y.z>` mirrors it into `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `srt-editor/CHANGELOG.md`; Vite injects `__APP_VERSION__`).
+- **Name:** SoundSyncSub2Vdo (`ws:nhws studio` / `SoundSyncSub2Vdo/` app folder)
+- **Version:** `1.2.2` (`package.json` is the single source of truth; `bun run version <major|minor|patch|x.y.z>` mirrors it into `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `SoundSyncSub2Vdo/CHANGELOG.md`; Vite injects `__APP_VERSION__`).
 - **Purpose:** Desktop app for generating, aligning, editing, and translating SRT subtitles from audio/video, exporting audio clips, rendering ambient/lyric videos, and uploading to YouTube.
 
 ## Tech Stack
@@ -21,7 +21,7 @@
 - **i18n:** Flat dictionaries in `src/lib/i18n/` (`en.ts`, `th.ts`)
 - **Tests:** `vitest` (pure TS in `src/lib/**`), `cargo test --lib` (Rust/SQLite)
 
-## Directory Map (inside `srt-editor/`)
+## Directory Map (inside `SoundSyncSub2Vdo/`)
 
 ```text
 src/
