@@ -27,6 +27,7 @@ import { blocksToSrt } from "../lib/srt/generate";
 import {
   checkSyncQuality,
   formatTranscriptLines,
+  mergeShortBlocksWithNext,
   parseTranscriptLines,
   setBlockGapBeforeNext,
 } from "../lib/align/align";
@@ -276,7 +277,11 @@ export function AlignPanel() {
             .join("\n");
           const txtOutPath = item.path.replace(/\.[^.\\/]+$/, "") + ".txt";
           await saveTextFile(txtOutPath, txtContent);
-          blocks = setBlockGapBeforeNext(segmentsToBlocks(out.segments), 0.4, 0.25);
+          blocks = setBlockGapBeforeNext(
+            mergeShortBlocksWithNext(segmentsToBlocks(out.segments), 0.21),
+            0.4,
+            0.25,
+          );
         } else {
           const transcriptText = await readTextFile(item.txtPath);
           blocks = await runForcedAlignment(
@@ -441,7 +446,11 @@ export function AlignPanel() {
               saveErr instanceof Error ? saveErr.message : String(saveErr);
             appendLog(`Auto-save .txt failed: ${saveMsg}`, "err");
           }
-          blocks = setBlockGapBeforeNext(segmentsToBlocks(out.segments), 0.4, 0.25);
+          blocks = setBlockGapBeforeNext(
+            mergeShortBlocksWithNext(segmentsToBlocks(out.segments), 0.21),
+            0.4,
+            0.25,
+          );
         } finally {
           unlisten();
         }

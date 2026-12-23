@@ -1,6 +1,9 @@
 import { listen } from "@tauri-apps/api/event";
 import { geminiTranscribe1 } from "../align/client";
-import { setBlockGapBeforeNext } from "../align/align";
+import {
+  mergeShortBlocksWithNext,
+  setBlockGapBeforeNext,
+} from "../align/align";
 import { cleanupChunkDir, extractAudioChunks } from "../audio/tauri";
 import {
   transcribeChunkWithUsage,
@@ -81,7 +84,11 @@ export async function generateBlocks(
         settings.alignment.language || "th",
       );
       cb.progress(1, 1);
-      return setBlockGapBeforeNext(segmentsToBlocks(out.segments), 0.4, 0.25);
+      return setBlockGapBeforeNext(
+        mergeShortBlocksWithNext(segmentsToBlocks(out.segments), 0.21),
+        0.4,
+        0.25,
+      );
     } finally {
       unlisten();
     }

@@ -6,6 +6,7 @@ import {
   checkSyncQuality,
   extendBlocksToNextStart,
   formatTranscriptLines,
+  mergeShortBlocksWithNext,
   parseTranscriptLines,
   setBlockGapBeforeNext,
   splitLineToCues,
@@ -203,20 +204,55 @@ describe("setBlockGapBeforeNext & checkSyncQuality", () => {
     expect(out[1].end).toBe(7.4);
   });
 
-  it("applyAlignEndTiming extends to next.start - 0.4 without overlap when extendToNext is true", () => {
+  it("mergeShortBlocksWithNext merges consecutive blocks whose gap is <= 0.21s without splitting Thai words", () => {
     const blocks = [
-      { id: "1", start: 0.5, end: 1.8, text: "ท่อนแรก" },
-      { id: "2", start: 4.0, end: 5.2, text: "ท่อนสอง" },
-      { id: "3", start: 5.4, end: 6.5, text: "ท่อนสาม" },
+      { id: "1", start: 36.254, end: 39.156, text: "นี่นะจ๊ะแต่ละวัดก็ต้องการทั้งกำลังใจและกำลัง" },
+      { id: "2", start: 39.196, end: 41.998, text: "ปัจจัยงั้น" }, // gap = 0.04s -> merge
+      { id: "3", start: 42.208, end: 46.481, text: "ต่อเลย" }, // gap = 0.21s -> merge (<= 0.21s)
+      { id: "4", start: 46.701, end: 48.0, text: "แยกท่อน" }, // gap = 0.22s -> keep
+    ];
+    const out = mergeShortBlocksWithNext(blocks, 0.21);
+    expect(out).toHaveLength(2);
+    expect(out[0]).toMatchObject({
+      start: 36.254,
+      end: 46.481,
+      text: "นี่นะจ๊ะแต่ละวัดก็ต้องการทั้งกำลังใจและกำลังปัจจัยงั้นต่อเลย",
+    });
+    expect(out[1]).toMatchObject({ start: 46.701, end: 48.0, text: "แยกท่อน" });
+  });
+
+  it("mergeShortBlocksWithNext chains multiple consecutive <= 0.21s gaps into one block", () => {
+    const blocks = [
+      { id: "1", start: 1.0, end: 2.0, text: "จ้ะ2เตรียมตัวภาย" },
+      { id: "2", start: 2.02, end: 3.0, text: "ในแค่เนี้ย" }, // gap = 0.02s
+      { id: "3", start: 3.21, end: 4.0, text: "นะจ๊ะ" }, // gap = 0.21s -> merge
+    ];
+    const out = mergeShortBlocksWithNext(blocks, 0.21);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({
+      start: 1.0,
+      end: 4.0,
+      text: "จ้ะ2เตรียมตัวภายในแค่เนี้ยนะจ๊ะ",
+    });
+  });
+
+  it("applyAlignEndTiming extends > 0.4s gaps and normalizes 0.22..0.39s gaps to 0.40s when extendToNext is true", () => {
+    const blocks = [
+      { id: "1", start: 0.5, end: 1.8, text: "ท่อนแรก" }, // gap 2.2s -> extend to 3.6 (0.40s)
+      { id: "2", start: 4.0, end: 5.2, text: "ท่อนสอง" }, // gap 0.20s (<= 0.21s) -> keep 5.2
+      { id: "3", start: 5.4, end: 6.5, text: "ท่อนสาม" }, // gap 0.30s (0.22..0.39s) -> normalize to 6.4 (0.40s)
+      { id: "4", start: 6.8, end: 8.0, text: "ท่อนสี่" }, // last block unchanged
     ];
     const out = applyAlignEndTiming(blocks, true, 0.4);
     expect(out[0].end).toBe(3.6);
     expect(out[0].end).toBeLessThanOrEqual(out[1].start);
-    // Gap between block 2 (5.2) and block 3 (5.4) is already < 0.4s, so keep 5.2
+    // Gap between block 2 (5.2) and block 3 (5.4) is 0.20s (<= 0.21s), so keep 5.2
     expect(out[1].end).toBe(5.2);
-    expect(out[1].end).toBeLessThanOrEqual(out[2].start);
+    // Gap between block 3 (6.5) and block 4 (6.8) is 0.30s (in 0.22..0.39s), so normalize to 6.4 (0.40s gap)
+    expect(out[2].end).toBe(6.4);
+    expect(out[2].end).toBeLessThanOrEqual(out[3].start);
     // Last block is unchanged
-    expect(out[2].end).toBe(6.5);
+    expect(out[3].end).toBe(8.0);
   });
 
   it("applyAlignEndTiming keeps exact speech-aligned end times when extendToNext is false", () => {

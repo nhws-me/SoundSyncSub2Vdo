@@ -3,6 +3,7 @@ import {
   alignTranscriptToSegments,
   alignTranscriptToWords,
   applyAlignEndTiming,
+  mergeShortBlocksWithNext,
   parseTranscriptLines,
 } from "../align/align";
 import {
@@ -79,7 +80,10 @@ export async function runForcedAlignment(
     if (settings.backend === "ctc-forced-aligner") {
       const out = await alignCtcLocal(mediaPath, lines, settings);
       cb.onProgress?.({ pct: 99, label: "กำลังสร้างบล็อกซับไตเติล…" });
-      const rawBlocks = segmentsToBlocks(out.segments);
+      const rawBlocks = mergeShortBlocksWithNext(
+        segmentsToBlocks(out.segments),
+        0.21,
+      );
       const blocks = applyAlignEndTiming(
         rawBlocks,
         settings.extendToNext ?? true,
@@ -106,10 +110,12 @@ export async function runForcedAlignment(
       "run",
     );
 
-    const rawBlocks =
+    const rawBlocks = mergeShortBlocksWithNext(
       out.words.length > 0
         ? alignTranscriptToWords(lines, out.words, out.durationSec)
-        : alignTranscriptToSegments(lines, out.segments, out.durationSec);
+        : alignTranscriptToSegments(lines, out.segments, out.durationSec),
+      0.21,
+    );
     const blocks = applyAlignEndTiming(
       rawBlocks,
       settings.extendToNext ?? true,
