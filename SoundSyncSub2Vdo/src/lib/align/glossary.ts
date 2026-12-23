@@ -1,3 +1,5 @@
+import type { SubtitleBlock } from "../blocks/types";
+
 export interface GlossaryRule {
   wrong: string;
   right: string;
@@ -8,17 +10,22 @@ export interface ParsedGlossary {
   vocabTerms: string[];
 }
 
+export interface ApplyGlossaryResult {
+  blocks: SubtitleBlock[];
+  replacedCount: number;
+}
+
 /**
  * Parse glossary text:
- * - Lines with `=>`, `->`, or `=` define auto-correct pairs (`wrong => right`).
- * - Other non-empty lines (or comma-separated terms) become Whisper vocabulary hints.
+ * - Entries with `=>`, `->`, or `=` define auto-correct pairs (`wrong => right`).
+ * - Other non-empty entries (newline, comma, or semicolon separated) become vocabulary hints.
  */
 export function parseGlossary(raw: string): ParsedGlossary {
   const rules: GlossaryRule[] = [];
   const vocabTerms: string[] = [];
 
-  for (const line of raw.replace(/\r\n?/g, "\n").split("\n")) {
-    const trimmed = line.trim();
+  for (const part of raw.replace(/\r\n?/g, "\n").split(/[\n,;]+/)) {
+    const trimmed = part.trim();
     if (!trimmed) continue;
 
     const match = /^(.+?)\s*(?:=>|->|=)\s*(.+)$/.exec(trimmed);
@@ -32,10 +39,7 @@ export function parseGlossary(raw: string): ParsedGlossary {
       continue;
     }
 
-    for (const part of trimmed.split(",")) {
-      const term = part.trim();
-      if (term) vocabTerms.push(term);
-    }
+    vocabTerms.push(trimmed);
   }
 
   // Apply longer source phrases first so shorter ones don't shadow them.
@@ -54,6 +58,31 @@ export function applyGlossaryReplacements(
     out = out.split(wrong).join(right);
   }
   return out;
+}
+
+/**
+ * Apply `wrong => right` glossary rules to each subtitle block's source text.
+ * Preserves block ids, start/end timestamps, and any existing `translations`.
+ * Returns the updated block list and the number of blocks whose text changed.
+ */
+export function applyGlossaryToBlocks(
+  blocks: SubtitleBlock[],
+  rules: GlossaryRule[],
+): ApplyGlossaryResult {
+  if (rules.length === 0 || blocks.length === 0) {
+    return { blocks, replacedCount: 0 };
+  }
+  let replacedCount = 0;
+  const nextBlocks = blocks.map((block) => {
+    const fixed = applyGlossaryReplacements(block.text, rules);
+    if (fixed === block.text) return block;
+    replacedCount += 1;
+    return { ...block, text: fixed };
+  });
+  return {
+    blocks: replacedCount > 0 ? nextBlocks : blocks,
+    replacedCount,
+  };
 }
 
 /** Format vocabulary terms into a Whisper `initial_prompt` string. */

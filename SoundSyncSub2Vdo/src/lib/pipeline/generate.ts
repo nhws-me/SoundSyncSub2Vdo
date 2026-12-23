@@ -4,6 +4,11 @@ import {
   mergeShortBlocksWithNext,
   setBlockGapBeforeNext,
 } from "../align/align";
+import {
+  applyGlossaryReplacements,
+  applyGlossaryToBlocks,
+  parseGlossary,
+} from "../align/glossary";
 import { cleanupChunkDir, extractAudioChunks } from "../audio/tauri";
 import {
   transcribeChunkWithUsage,
@@ -54,6 +59,11 @@ export async function generateBlocks(
   cb: GenerateCallbacks,
 ): Promise<SubtitleBlock[]> {
   const transcription = settings.transcription;
+  const parsedGlossary = parseGlossary(
+    [transcription.vocabulary, settings.alignment.glossary]
+      .filter(Boolean)
+      .join("\n"),
+  );
   if (
     transcription.provider !== "acp" &&
     transcription.model.trim() === "gemini-transcribe-1"
@@ -66,11 +76,9 @@ export async function generateBlocks(
       "อากาสเทวา", "ดุสิตบุรี", "วงบุญพิเศษ", "เขตบรมโพธิสัตว์",
       "กุศล", "อกุศล", "อายุขัย", "กฎแห่งกรรม", "นายนิรยบาล", "ลูกพระราชฯ",
     ];
-    const extraVocab = (transcription.vocabulary ?? "")
-      .split(/[\n,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const vocab = Array.from(new Set([...defaultVocab, ...extraVocab]));
+    const vocab = Array.from(
+      new Set([...defaultVocab, ...parsedGlossary.vocabTerms]),
+    );
     cb.progress(0, 1);
     const unlisten = await listen<string>("align-progress", (e) => {
       cb.log(`[Gemini Transcribe 1] ${e.payload}`, "info");
@@ -83,9 +91,16 @@ export async function generateBlocks(
         vocab,
         settings.alignment.language || "th",
       );
+      const correctedSegments =
+        parsedGlossary.rules.length > 0
+          ? out.segments.map((s) => ({
+              ...s,
+              text: applyGlossaryReplacements(s.text, parsedGlossary.rules),
+            }))
+          : out.segments;
       cb.progress(1, 1);
       return setBlockGapBeforeNext(
-        mergeShortBlocksWithNext(segmentsToBlocks(out.segments), 0.21),
+        mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
         0.4,
         0.25,
       );
@@ -202,7 +217,10 @@ export async function generateBlocks(
   }
 
   cb.log("Step 3/3 — merging segments into subtitle blocks…", "run");
-  const blocks = segmentsToBlocks(all);
+  const { blocks } = applyGlossaryToBlocks(
+    segmentsToBlocks(all),
+    parsedGlossary.rules,
+  );
   cb.log(`Done: ${blocks.length} subtitle block(s)`, "ok");
   return blocks;
 }

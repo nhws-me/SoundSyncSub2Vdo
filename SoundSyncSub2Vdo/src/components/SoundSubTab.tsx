@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
+  BookOpen,
   Download,
   FileText,
   FolderOpen,
@@ -29,6 +30,7 @@ import {
   DEFAULT_QC_MAX_GAP_SEC,
   type QcIssueKind,
 } from "../lib/blocks/qc";
+import { applyGlossaryToBlocks, parseGlossary } from "../lib/align/glossary";
 import { AlignPanel } from "./AlignPanel";
 import { PlayerPane } from "./PlayerPane";
 import { TimeField } from "./TimeField";
@@ -65,6 +67,8 @@ export function SoundSubTab() {
   const mergeNext = useAppStore((s) => s.mergeNext);
   const removeBlock = useAppStore((s) => s.remove);
   const setBlocks = useAppStore((s) => s.setBlocks);
+  const applyBulkEdit = useAppStore((s) => s.applyBulkEdit);
+  const settings = useAppStore((s) => s.settings);
   const appendLog = useAppStore((s) => s.appendLog);
   const t = useT();
 
@@ -168,6 +172,15 @@ export function SoundSubTab() {
   const playheadActiveId = findActiveBlock(blocks, currentTime)?.id;
   const selectedSet = useMemo(() => new Set(selectedBlockIds), [selectedBlockIds]);
   const qc = useMemo(() => analyzeBlocksQc(blocks), [blocks]);
+  const glossaryRules = useMemo(
+    () =>
+      parseGlossary(
+        [settings.transcription.vocabulary, settings.alignment.glossary]
+          .filter(Boolean)
+          .join("\n"),
+      ).rules,
+    [settings.transcription.vocabulary, settings.alignment.glossary],
+  );
 
   useEffect(() => {
     if (!followPlayhead || !playheadActiveId) return;
@@ -451,6 +464,24 @@ export function SoundSubTab() {
       }
     }
     setActiveId(firstId);
+  };
+
+  const applyGlossaryToSubtitles = () => {
+    if (blocks.length === 0) return;
+    if (glossaryRules.length === 0) {
+      toast.info(t("soundSub.applyGlossaryNoRules"));
+      return;
+    }
+    const { blocks: nextBlocks, replacedCount } = applyGlossaryToBlocks(
+      blocks,
+      glossaryRules,
+    );
+    if (replacedCount === 0) {
+      toast.info(t("soundSub.applyGlossaryNoMatch"));
+      return;
+    }
+    applyBulkEdit(nextBlocks, "history.applyGlossary");
+    toast.ok(t("soundSub.applyGlossaryDone", { count: replacedCount }));
   };
 
   const addSegmentAfterActive = () => {
@@ -748,6 +779,14 @@ export function SoundSubTab() {
                 title={t("soundSub.addRowHint")}
               >
                 <Plus size={12} /> {t("soundSub.addRow")}
+              </button>
+              <button
+                type="button"
+                onClick={applyGlossaryToSubtitles}
+                disabled={blocks.length === 0}
+                title={t("soundSub.applyGlossaryHint")}
+              >
+                <BookOpen size={12} /> {t("soundSub.applyGlossary")}
               </button>
             </div>
 

@@ -31,6 +31,10 @@ import {
   parseTranscriptLines,
   setBlockGapBeforeNext,
 } from "../lib/align/align";
+import {
+  applyGlossaryReplacements,
+  parseGlossary,
+} from "../lib/align/glossary";
 import { listen } from "@tauri-apps/api/event";
 import {
   cancelAlignment,
@@ -225,14 +229,12 @@ export function AlignPanel() {
     let doneCount = 0;
     let errorCount = 0;
 
-    const vocab = Array.from(
-      new Set(
-        (settings.transcription.vocabulary ?? "")
-          .split(/[\n,;]+/)
-          .map((v) => v.trim())
-          .filter(Boolean),
-      ),
+    const parsedGlossary = parseGlossary(
+      [settings.transcription.vocabulary, settings.alignment.glossary]
+        .filter(Boolean)
+        .join("\n"),
     );
+    const vocab = parsedGlossary.vocabTerms;
 
     let processed = 0;
     for (let i = 0; i < batchAlignItems.length; i++) {
@@ -271,14 +273,21 @@ export function AlignPanel() {
           if (!out.segments || out.segments.length === 0) {
             throw new Error(t("alignPanel.noSpeech"));
           }
-          const txtContent = out.segments
+          const correctedSegments =
+            parsedGlossary.rules.length > 0
+              ? out.segments.map((s) => ({
+                  ...s,
+                  text: applyGlossaryReplacements(s.text, parsedGlossary.rules),
+                }))
+              : out.segments;
+          const txtContent = correctedSegments
             .map((s) => s.text.trim())
             .filter(Boolean)
             .join("\n");
           const txtOutPath = item.path.replace(/\.[^.\\/]+$/, "") + ".txt";
           await saveTextFile(txtOutPath, txtContent);
           blocks = setBlockGapBeforeNext(
-            mergeShortBlocksWithNext(segmentsToBlocks(out.segments), 0.21),
+            mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
             0.4,
             0.25,
           );
@@ -404,14 +413,12 @@ export function AlignPanel() {
           shouldStop: () => apiStopRef.current,
         });
       } else {
-        const vocab = Array.from(
-          new Set(
-            (settings.transcription.vocabulary ?? "")
-              .split(/[\n,;]+/)
-              .map((s) => s.trim())
-              .filter(Boolean),
-          ),
+        const parsedGlossary = parseGlossary(
+          [settings.transcription.vocabulary, settings.alignment.glossary]
+            .filter(Boolean)
+            .join("\n"),
         );
+        const vocab = parsedGlossary.vocabTerms;
 
         const unlisten = await listen<string>("align-progress", (e) => {
           appendLog(`[Gemini Transcribe 1] ${e.payload}`, "info");
@@ -431,7 +438,14 @@ export function AlignPanel() {
           if (!out.segments || out.segments.length === 0) {
             throw new Error(t("alignPanel.noSpeech"));
           }
-          const txtContent = out.segments
+          const correctedSegments =
+            parsedGlossary.rules.length > 0
+              ? out.segments.map((s) => ({
+                  ...s,
+                  text: applyGlossaryReplacements(s.text, parsedGlossary.rules),
+                }))
+              : out.segments;
+          const txtContent = correctedSegments
             .map((s) => s.text.trim())
             .filter(Boolean)
             .join("\n");
@@ -447,7 +461,7 @@ export function AlignPanel() {
             appendLog(`Auto-save .txt failed: ${saveMsg}`, "err");
           }
           blocks = setBlockGapBeforeNext(
-            mergeShortBlocksWithNext(segmentsToBlocks(out.segments), 0.21),
+            mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
             0.4,
             0.25,
           );
