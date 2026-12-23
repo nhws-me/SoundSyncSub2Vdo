@@ -3486,6 +3486,14 @@ button.needs-input {
   min-width: 160px;
 }
 
+.sermon-split-dur-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .sermon-inline-text {
   width: 100%;
   padding: 3px 6px;

@@ -35,6 +35,7 @@ import {
   applyGlossaryReplacements,
   parseGlossary,
 } from "../lib/align/glossary";
+import { autoSplitLongDurationBlocks } from "../lib/blocks/qc";
 import { listen } from "@tauri-apps/api/event";
 import {
   cancelAlignment,
@@ -286,11 +287,13 @@ export function AlignPanel() {
             .join("\n");
           const txtOutPath = item.path.replace(/\.[^.\\/]+$/, "") + ".txt";
           await saveTextFile(txtOutPath, txtContent);
-          blocks = setBlockGapBeforeNext(
-            mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
-            0.4,
-            0.25,
-          );
+          blocks = autoSplitLongDurationBlocks(
+            setBlockGapBeforeNext(
+              mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
+              0.4,
+              0.25,
+            ),
+          ).blocks;
         } else {
           const transcriptText = await readTextFile(item.txtPath);
           blocks = await runForcedAlignment(
@@ -460,11 +463,13 @@ export function AlignPanel() {
               saveErr instanceof Error ? saveErr.message : String(saveErr);
             appendLog(`Auto-save .txt failed: ${saveMsg}`, "err");
           }
-          blocks = setBlockGapBeforeNext(
-            mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
-            0.4,
-            0.25,
-          );
+          blocks = autoSplitLongDurationBlocks(
+            setBlockGapBeforeNext(
+              mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
+              0.4,
+              0.25,
+            ),
+          ).blocks;
         } finally {
           unlisten();
         }

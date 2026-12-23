@@ -12,6 +12,7 @@ import {
   Pause,
   Play,
   Plus,
+  Scissors,
   SkipBack,
   SkipForward,
   Square,
@@ -27,7 +28,10 @@ import { findActiveBlock } from "../lib/blocks/active";
 import { computeBlockGap, formatBlockGap } from "../lib/blocks/timing";
 import {
   analyzeBlocksQc,
+  autoSplitLongDurationBlocks,
+  DEFAULT_QC_MAX_DURATION_SEC,
   DEFAULT_QC_MAX_GAP_SEC,
+  DEFAULT_SPLIT_GAP_SEC,
   type QcIssueKind,
 } from "../lib/blocks/qc";
 import { applyGlossaryToBlocks, parseGlossary } from "../lib/align/glossary";
@@ -484,6 +488,23 @@ export function SoundSubTab() {
     toast.ok(t("soundSub.applyGlossaryDone", { count: replacedCount }));
   };
 
+  const handleAutoSplitAllLongDuration = () => {
+    const { blocks: nextBlocks, splitCount, createdParts } =
+      autoSplitLongDurationBlocks(
+        blocks,
+        DEFAULT_QC_MAX_DURATION_SEC,
+        DEFAULT_SPLIT_GAP_SEC,
+      );
+    if (splitCount === 0) return;
+    applyBulkEdit(nextBlocks, "history.splitLongDuration");
+    toast.ok(
+      t("qc.splitAllLongDurationDone", {
+        count: splitCount,
+        parts: createdParts,
+      }),
+    );
+  };
+
   const addSegmentAfterActive = () => {
     const base = activeBlock;
     const idx = activeIdx >= 0 ? activeIdx : blocks.length - 1;
@@ -678,6 +699,29 @@ export function SoundSubTab() {
                 >
                   {t("qc.tooLong")} ({qc.tooLong})
                 </button>
+              )}
+              {qc.tooLongDuration > 0 && (
+                <>
+                  <button
+                    type="button"
+                    className={
+                      qcFilter === "too-long-duration"
+                        ? "qc-pill warn active"
+                        : "qc-pill warn"
+                    }
+                    onClick={() => setQcFilter("too-long-duration")}
+                  >
+                    {t("qc.tooLongDuration")} ({qc.tooLongDuration})
+                  </button>
+                  <button
+                    type="button"
+                    className="qc-pill warn sermon-split-dur-btn"
+                    onClick={handleAutoSplitAllLongDuration}
+                    title={t("qc.splitAllLongDurationHint")}
+                  >
+                    <Scissors size={12} /> {t("qc.splitAllLongDurationBtn", { count: qc.tooLongDuration })}
+                  </button>
+                </>
               )}
               {qc.tooShort > 0 && (
                 <button
@@ -887,12 +931,13 @@ export function SoundSubTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleEntries.map(({ block: b, index: globalIdx }) => {
+                  {visibleEntries.map(({ block: b, index: globalIdx, issues }) => {
                     const checked = selectedSet.has(b.id);
                     const isActive = activeBlock?.id === b.id;
                     const isPlayhead = playheadActiveId === b.id;
                     const gapSecs = computeBlockGap(blocks, globalIdx);
                     const isLargeGap = gapSecs !== null && gapSecs > DEFAULT_QC_MAX_GAP_SEC;
+                    const isTooLongDuration = issues.includes("too-long-duration");
                     return (
                       <tr
                         key={b.id}
@@ -957,7 +1002,16 @@ export function SoundSubTab() {
                             onCommit={(sec) => setTimes(b.id, b.start, sec)}
                           />
                         </td>
-                        <td className="muted">{formatDur(b.end - b.start)}</td>
+                        <td
+                          className={isTooLongDuration ? "mono" : "muted"}
+                          style={
+                            isTooLongDuration
+                              ? { color: "var(--accent)", fontWeight: 700 }
+                              : undefined
+                          }
+                        >
+                          {formatDur(b.end - b.start)}
+                        </td>
                         <td
                           className={isLargeGap ? "mono" : "muted mono"}
                           style={isLargeGap ? { color: "var(--accent)", fontWeight: 700 } : undefined}

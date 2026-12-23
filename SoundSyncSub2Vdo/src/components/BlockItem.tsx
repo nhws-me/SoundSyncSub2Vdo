@@ -27,8 +27,12 @@ interface Props {
   qcIssues?: QcIssueKind[];
 }
 
-const QC_LABEL_KEYS: Record<QcIssueKind, "qc.tooLong" | "qc.tooShort" | "qc.overlap" | "qc.gapLong"> = {
+const QC_LABEL_KEYS: Record<
+  QcIssueKind,
+  "qc.tooLong" | "qc.tooLongDuration" | "qc.tooShort" | "qc.overlap" | "qc.gapLong"
+> = {
   "too-long": "qc.tooLong",
+  "too-long-duration": "qc.tooLongDuration",
   "too-short": "qc.tooShort",
   overlap: "qc.overlap",
   "gap-long": "qc.gapLong",
