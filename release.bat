@@ -26,7 +26,7 @@ echo New version: v%VERSION%
 echo Committing, tagging, and pushing to GitHub...
 echo.
 
-git add SoundSyncSub2Vdo/package.json SoundSyncSub2Vdo/src-tauri/Cargo.toml SoundSyncSub2Vdo/src-tauri/tauri.conf.json
+git add SoundSyncSub2Vdo/package.json SoundSyncSub2Vdo/src-tauri/Cargo.toml SoundSyncSub2Vdo/src-tauri/tauri.conf.json SoundSyncSub2Vdo/CHANGELOG.md
 git commit -m "chore: release v%VERSION%"
 if errorlevel 1 (
     echo [ERROR] Git commit failed.
