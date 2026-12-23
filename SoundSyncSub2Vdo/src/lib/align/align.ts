@@ -35,17 +35,136 @@ export function formatTranscriptLines(
   return parseTranscriptLines(normalized, maxCharsPerCue).join("\n");
 }
 
+const MIN_ORPHAN_CUE_LEN = 6;
+
+function segmentPieces(text: string): string[] {
+  return wordSegmenter
+    ? Array.from(wordSegmenter.segment(text)).map((s) => s.segment)
+    : text.split(/(\s+)/).filter((p) => p.length > 0);
+}
+
+/**
+ * Group short matched `(...)` spans (total length `<= maxChars`) into single
+ * atomic pieces so `splitLineToCues` never cuts inside them (e.g. `(๓ หน)`).
+ * Unclosed or oversized parentheticals (`> maxChars`) are left ungrouped so
+ * splitting always makes forward progress.
+ */
+function groupShortParentheticals(pieces: string[], maxChars: number): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < pieces.length) {
+    if (!pieces[i].includes("(")) {
+      out.push(pieces[i]);
+      i++;
+      continue;
+    }
+
+    let depth = 0;
+    let combined = "";
+    let j = i;
+    let matched = false;
+    while (j < pieces.length) {
+      const p = pieces[j];
+      combined += p;
+      for (const ch of p) {
+        if (ch === "(") depth++;
+        else if (ch === ")") depth--;
+      }
+      if (depth <= 0) {
+        matched = depth === 0;
+        break;
+      }
+      if (combined.length > maxChars) break;
+      j++;
+    }
+
+    if (matched && combined.length <= maxChars) {
+      out.push(combined);
+      i = j + 1;
+    } else {
+      out.push(pieces[i]);
+      i++;
+    }
+  }
+  return out;
+}
+
+/**
+ * If the trailing cue is a tiny orphan (`< MIN_ORPHAN_CUE_LEN` chars), either
+ * merge it back into the previous cue or pull a balanced suffix from the
+ * previous cue (respecting short parentheticals and word boundaries).
+ */
+function rebalanceTrailingOrphan(cues: string[], maxChars: number): string[] {
+  if (cues.length < 2) return cues;
+  const last = cues[cues.length - 1];
+  if (last.length >= MIN_ORPHAN_CUE_LEN) return cues;
+
+  const prev = cues[cues.length - 2];
+  const isThaiJoin = /[\u0E00-\u0E7F]$/.test(prev) && /^[\u0E00-\u0E7F]/.test(last);
+  const sep = isThaiJoin ? "" : " ";
+  const merged = `${prev}${sep}${last}`.trim();
+  if (merged.length <= maxChars) {
+    return [...cues.slice(0, -2), merged];
+  }
+
+  // Try to move a trailing segment from `prev` to `last` so neither cue is an
+  // orphan and both stay within `maxChars`.
+  const prevPieces = groupShortParentheticals(segmentPieces(prev), maxChars);
+  let bestSplit = -1;
+  let bestScore = Infinity;
+
+  let headLen = 0;
+  for (let k = 0; k < prevPieces.length - 1; k++) {
+    headLen += prevPieces[k].length;
+    const head = prev.slice(0, headLen).trim();
+    const moved = prev.slice(headLen).trim();
+    if (!head || !moved) continue;
+    const tail = `${moved}${sep}${last}`.trim();
+    if (
+      head.length < MIN_ORPHAN_CUE_LEN ||
+      tail.length < MIN_ORPHAN_CUE_LEN ||
+      head.length > maxChars ||
+      tail.length > maxChars
+    ) {
+      continue;
+    }
+    const diff = Math.abs(head.length - tail.length);
+    const isSpaceOrPunctBreak =
+      /[\s.,?!。ๆฯ]$/.test(prev.slice(0, headLen)) ||
+      /^\s/.test(prev.slice(headLen));
+    const score = diff - (isSpaceOrPunctBreak ? 8 : 0);
+    if (score < bestScore) {
+      bestScore = score;
+      bestSplit = headLen;
+    }
+  }
+
+  if (bestSplit > 0) {
+    const newHead = prev.slice(0, bestSplit).trim();
+    const newTail = `${prev.slice(bestSplit).trim()}${sep}${last}`.trim();
+    return [...cues.slice(0, -2), newHead, newTail];
+  }
+
+  // If rebalancing wasn't possible, allow a small overflow merge so no tiny
+  // orphan cue (< 6 chars) is left stranded at the end.
+  if (merged.length <= maxChars + MIN_ORPHAN_CUE_LEN) {
+    return [...cues.slice(0, -2), merged];
+  }
+
+  return cues;
+}
+
 /**
  * Split a long paragraph into subtitle-sized cues (up to `maxChars`),
  * preferring spaces/clause breaks and falling back to `Intl.Segmenter` word
- * boundaries so Thai words are never cut in half.
+ * boundaries so Thai words are never cut in half. Short parentheticals such
+ * as `(๓ หน)` are kept intact and tiny trailing orphans are merged or
+ * rebalanced.
  */
 export function splitLineToCues(line: string, maxChars: number): string[] {
   if (maxChars <= 0 || line.length <= maxChars) return [line];
 
-  const pieces: string[] = wordSegmenter
-    ? Array.from(wordSegmenter.segment(line)).map((s) => s.segment)
-    : line.split(/(\s+)/);
+  const pieces = groupShortParentheticals(segmentPieces(line), maxChars);
 
   const cues: string[] = [];
   let cur = "";
@@ -60,14 +179,24 @@ export function splitLineToCues(line: string, maxChars: number): string[] {
       continue;
     }
     // Prefer breaking on sentence/clause punctuation or whitespace in the
-    // second half of `cur` so Thai sentences aren't cut mid-phrase.
+    // second half of `cur` so Thai sentences aren't cut mid-phrase, while never
+    // breaking inside a short `(...)` span.
     const minBreak = Math.floor(cur.length * 0.45);
     let breakAt = -1;
     for (let i = cur.length - 1; i >= minBreak; i--) {
       const ch = cur[i];
       if (ch === " " || ch === "." || ch === "?" || ch === "!" || ch === "。" || ch === "," || ch === "ๆ") {
-        breakAt = ch === " " ? i : i + 1;
-        break;
+        const candidate = ch === " " ? i : i + 1;
+        // Skip break points sitting inside an open `(...)` group.
+        let depth = 0;
+        for (let k = 0; k < candidate; k++) {
+          if (cur[k] === "(") depth++;
+          else if (cur[k] === ")" && depth > 0) depth--;
+        }
+        if (depth === 0) {
+          breakAt = candidate;
+          break;
+        }
       }
     }
     if (breakAt > 0 && breakAt < cur.length) {
@@ -83,7 +212,8 @@ export function splitLineToCues(line: string, maxChars: number): string[] {
   }
   const rest = cur.trim();
   if (rest) cues.push(rest);
-  return cues.length > 0 ? cues : [line];
+  const balanced = rebalanceTrailingOrphan(cues, maxChars);
+  return balanced.length > 0 ? balanced : [line];
 }
 
 const DIGIT_WORDS: Record<string, string> = {

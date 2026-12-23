@@ -29,6 +29,42 @@ describe("parseTranscriptLines", () => {
       longThai.replace(/\s+/g, ""),
     );
   });
+
+  it("keeps short parentheticals like (๓ หน) intact when splitting at maxChars = 42", () => {
+    const line = "นโม ตสฺส ภควโต อรหโต สมฺมาสมฺพุทฺธสฺสฯ (๓ หน)";
+    const cues = splitLineToCues(line, 42);
+    expect(cues.some((c) => c.includes("(๓ หน)"))).toBe(true);
+    expect(cues.some((c) => c.includes("(๓") && !c.includes("หน)"))).toBe(false);
+    expect(cues.every((c) => c.length >= 6)).toBe(true);
+    expect(cues.join(" ").replace(/\s+/g, "")).toBe(line.replace(/\s+/g, ""));
+  });
+
+  it("does not leave tiny orphan fragments (< 6 chars) at the end of continuous Thai lines", () => {
+    const longThai =
+      "การฝึกสติในชีวิตประจำวันช่วยให้จิตใจสงบและมองเห็นความจริงได้ชัดเจนยิ่งขึ้นเสมอ";
+    const cues = splitLineToCues(longThai, 36);
+    expect(cues.length).toBeGreaterThanOrEqual(2);
+    expect(cues[cues.length - 1].length).toBeGreaterThanOrEqual(6);
+    expect(cues.join(" ").replace(/\s+/g, "")).toBe(
+      longThai.replace(/\s+/g, ""),
+    );
+  });
+
+  it("still splits oversized parentheticals longer than maxChars without hanging", () => {
+    const line =
+      "คำนำ (ข้อความในวงเล็บที่ยาวมากๆ เกินขีดจำกัดต่อบรรทัดไปเยอะเลยเพื่อให้ทดสอบว่าไม่ค้างและไม่วนลูป) จบท้าย";
+    const cues = splitLineToCues(line, 32);
+    expect(cues.length).toBeGreaterThanOrEqual(2);
+    expect(cues.every((c) => c.length <= 42)).toBe(true);
+    expect(cues.join(" ").replace(/\s+/g, "")).toBe(line.replace(/\s+/g, ""));
+  });
+
+  it("returns the line unchanged when maxChars <= 0 or line fits within maxChars", () => {
+    const line = "ข้อความสั้นๆ (๓ หน)";
+    expect(splitLineToCues(line, 0)).toEqual([line]);
+    expect(splitLineToCues(line, -5)).toEqual([line]);
+    expect(splitLineToCues(line, line.length)).toEqual([line]);
+  });
 });
 
 describe("tokenizeForAlignment", () => {
