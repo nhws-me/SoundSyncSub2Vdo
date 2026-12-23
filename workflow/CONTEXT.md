@@ -3,7 +3,7 @@
 ## Project
 
 - **Name:** SoundSyncSub2Vdo (`ws:nhws studio` / `SoundSyncSub2Vdo/` app folder)
-- **Version:** `1.2.2` (`package.json` is the single source of truth; `bun run version <major|minor|patch|x.y.z>` mirrors it into `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `SoundSyncSub2Vdo/CHANGELOG.md`; Vite injects `__APP_VERSION__`).
+- **Version:** `2.0.0` (`package.json` is the single source of truth; `bun run version <major|minor|patch|x.y.z>` mirrors it into `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `SoundSyncSub2Vdo/CHANGELOG.md`; Vite injects `__APP_VERSION__`).
 - **Purpose:** Desktop app for generating, aligning, editing, and translating SRT subtitles from audio/video, exporting audio clips, rendering ambient/lyric videos, and uploading to YouTube.
 
 ## Tech Stack
@@ -32,14 +32,14 @@ src/
     align/        forced alignment logic & end-timing helpers
     ambient/      video title/output-name, layouts, subtitle mode/font helpers
     audio/        chunk merge, audio clip export helpers, Tauri invoke wrappers
-    blocks/       pure block ops (setBlockTimes, merge, split, translations)
+    blocks/       pure block ops (setBlockTimes, merge, split, translations, QC & >20s auto-split)
     db/           typed SQLite project wrappers
     gemini/       Gemini transcription client & prompt
     history/      undo/redo snapshot stack
     i18n/         en.ts, th.ts, language catalogue
     media/        media kind detection (video/audio/srt)
     pipeline/     orchestration (align, transcribe, etc.)
-    srt/          parse, generate, time formatting, QC (qc.ts), export naming
+    srt/          parse, generate, time formatting, export naming
     storage/      localStorage key migration (`soundsyncsub2vdo.*`)
     translate/    provider catalogue, batching, client, runner
     updater/      semver & update status helpers
@@ -52,7 +52,7 @@ src/
   components/     SoundSubTab, VideoTab, AlignPanel, PlayerPane, Toolbar,
                   SettingsDialog, BatchAlignDialog, BatchVideoDialog,
                   YouTubeUploadFloat, AboutDialog, UpdateModal, FfmpegSetupModal,
-                  BlockItem, TimeField, Splitter
+                  TimeField, Splitter
 scripts/
   make_video.py   ambient/lyric/subtitle video renderer (CUDA/CPU)
 src-tauri/src/

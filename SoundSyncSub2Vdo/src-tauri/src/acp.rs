@@ -292,6 +292,7 @@ fn quote_path(p: &Path) -> String {
 /// PATH plus the package-manager bin dirs a Finder/Explorer-launched app
 /// usually misses.
 fn search_dirs() -> Vec<PathBuf> {
+    #[allow(unused_mut)]
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
