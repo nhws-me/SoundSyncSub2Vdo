@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
   BookOpen,
+  Check,
+  Copy,
   Download,
   FileText,
   FolderOpen,
   Headphones,
   Loader2,
+  Merge,
   Pause,
   Play,
   Plus,
@@ -23,6 +26,7 @@ import { useT } from "../state/useT";
 import { toast } from "../state/toasts";
 import { getMedia } from "../lib/player";
 import { blocksToSrt } from "../lib/srt/generate";
+import { blocksToParagraphs } from "../lib/srt/text";
 import { saveTextFile } from "../lib/audio/tauri";
 import { findActiveBlock } from "../lib/blocks/active";
 import { computeBlockGap, formatBlockGap } from "../lib/blocks/timing";
@@ -162,6 +166,16 @@ export function SoundSubTab() {
   };
   const [outDir, setOutDir] = useState("");
   const [running, setRunning] = useState(false);
+  const [copiedTxt, setCopiedTxt] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Queue / segment preview player state
   const [previewing, setPreviewing] = useState(false);
@@ -656,6 +670,49 @@ export function SoundSubTab() {
     toast.ok(t("soundSub.savedSrt", { count: target.length }));
   };
 
+  const exportTextTxt = async () => {
+    if (blocks.length === 0) return;
+    const target =
+      selectedBlockIds.length > 0
+        ? blocks.filter((b) => selectedSet.has(b.id))
+        : blocks;
+    const content = blocksToParagraphs(blocks, selectedBlockIds);
+    if (!content) return;
+    const path = await saveDialog({
+      defaultPath: mediaPath
+        ? mediaPath.replace(/\.[^.]+$/, ".txt")
+        : "sermon_clips.txt",
+      filters: [{ name: "Plain Text (.txt)", extensions: ["txt"] }],
+    });
+    if (!path) return;
+    await saveTextFile(path, content);
+    toast.ok(t("soundSub.savedTxt", { count: target.length }));
+  };
+
+  const copyTextParagraphs = async () => {
+    if (blocks.length === 0) return;
+    const targetCount =
+      selectedBlockIds.length > 0
+        ? blocks.filter((b) => selectedSet.has(b.id)).length
+        : blocks.length;
+    const content = blocksToParagraphs(blocks, selectedBlockIds);
+    if (!content) return;
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedTxt(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedTxt(false);
+        copyTimerRef.current = null;
+      }, 1500);
+      toast.ok(t("soundSub.copiedTxt", { count: targetCount }));
+    } catch {
+      toast.err(t("soundSub.copyFailed"));
+    }
+  };
+
   return (
     <div className="sound-sub-tab">
       {/* Unified Sound | Sub workspace */}
@@ -834,11 +891,11 @@ export function SoundSubTab() {
               </button>
             </div>
 
-            {(selectedBlockIds.length >= 2 || activeBlock) && (
+            {(selectedBlockIds.length >= 3 || activeBlock) && (
               <>
                 <span className="toolbar-sep" aria-hidden="true" />
                 <div className="sermon-tool-group sermon-contextual-group" aria-label={t("soundSub.manageSelectedLabel")}>
-                  {selectedBlockIds.length >= 2 && (
+                  {selectedBlockIds.length >= 3 && (
                     <button
                       type="button"
                       className="sermon-ctx-accent"
@@ -931,16 +988,18 @@ export function SoundSubTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleEntries.map(({ block: b, index: globalIdx, issues }) => {
+                  {visibleEntries.map(({ block: b, index: globalIdx, issues }, visIdx) => {
                     const checked = selectedSet.has(b.id);
                     const isActive = activeBlock?.id === b.id;
                     const isPlayhead = playheadActiveId === b.id;
                     const gapSecs = computeBlockGap(blocks, globalIdx);
                     const isLargeGap = gapSecs !== null && gapSecs > DEFAULT_QC_MAX_GAP_SEC;
                     const isTooLongDuration = issues.includes("too-long-duration");
+                    const nextEntry = visibleEntries[visIdx + 1];
+                    const canMergeSeam = Boolean(nextEntry && nextEntry.index === globalIdx + 1);
                     return (
+                      <Fragment key={b.id}>
                       <tr
-                        key={b.id}
                         data-block-id={b.id}
                         className={`${checked ? "is-checked" : ""} ${isActive || isPlayhead ? "is-active" : ""} ${highlightedIds.includes(b.id) ? "is-highlighted" : ""}`}
                         onClick={(e) => handleRowClick(e, b.id, globalIdx)}
@@ -1033,6 +1092,32 @@ export function SoundSubTab() {
                           />
                         </td>
                       </tr>
+                      {canMergeSeam && (
+                        <tr className="sermon-merge-seam-row">
+                          <td colSpan={7} className="sermon-merge-seam-cell">
+                            <button
+                              type="button"
+                              className="sermon-merge-seam-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                mergeNext(b.id);
+                                setActiveId(b.id);
+                              }}
+                              title={t("soundSub.mergeBetweenHint", {
+                                from: globalIdx + 1,
+                                to: globalIdx + 2,
+                              })}
+                              aria-label={t("soundSub.mergeBetweenHint", {
+                                from: globalIdx + 1,
+                                to: globalIdx + 2,
+                              })}
+                            >
+                              <Merge size={11} />
+                            </button>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
@@ -1276,6 +1361,28 @@ export function SoundSubTab() {
                 >
                   <FileText size={13} />
                   <span>Export .srt</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="dock-secondary-btn sermon-export-txt-btn"
+                  onClick={exportTextTxt}
+                  disabled={blocks.length === 0}
+                  title={t("soundSub.exportTxtHint")}
+                >
+                  <FileText size={13} />
+                  <span>{t("soundSub.exportTxtBtn")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="dock-secondary-btn icon-only sermon-export-copy-btn"
+                  onClick={copyTextParagraphs}
+                  disabled={blocks.length === 0}
+                  title={t("soundSub.copyTxtHint")}
+                  aria-label={t("soundSub.copyTxtHint")}
+                >
+                  {copiedTxt ? <Check size={13} /> : <Copy size={13} />}
                 </button>
               </div>
             </div>

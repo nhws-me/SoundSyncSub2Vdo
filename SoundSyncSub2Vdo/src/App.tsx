@@ -85,15 +85,16 @@ function App() {
       // A dialog is its own world — never edit the blocks behind it.
       if ((e.target as HTMLElement | null)?.closest?.(".modal")) return;
       const key = e.key.toLowerCase();
-      if (key === "f") {
+      // Match physical key `code` as well so shortcuts work under non-Latin layouts (e.g. Thai).
+      if (e.code === "KeyF" || key === "f") {
         e.preventDefault();
         setShowFind(true);
         useAppStore.getState().setWorkspaceTab("blocks");
-      } else if (key === "z") {
+      } else if (e.code === "KeyZ" || key === "z") {
         e.preventDefault();
         if (e.shiftKey) useAppStore.getState().redo();
         else useAppStore.getState().undo();
-      } else if (key === "y") {
+      } else if (e.code === "KeyY" || key === "y") {
         e.preventDefault();
         useAppStore.getState().redo();
       }
