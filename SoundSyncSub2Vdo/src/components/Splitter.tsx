@@ -1,3 +1,8 @@
+/**
+ * Drag handle for resizing panes.
+ * Note: Resize continuously via a CSS custom property on `.app` (`--sidebar-w` /
+ * `--process-w`) and commit to Zustand only on release to avoid mid-drag jank.
+ */
 import { useRef } from "react";
 
 interface Props {

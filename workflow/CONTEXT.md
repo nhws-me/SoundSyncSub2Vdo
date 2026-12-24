@@ -4,24 +4,24 @@
 
 - **Name:** SoundSyncSub2Vdo (`ws:nhws studio` / `SoundSyncSub2Vdo/` app folder)
 - **Version:** `2.0.0` (`package.json` is the single source of truth; `bun run version <major|minor|patch|x.y.z>` mirrors it into `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `SoundSyncSub2Vdo/CHANGELOG.md`; Vite injects `__APP_VERSION__`).
-- **Purpose:** Desktop app for generating, aligning, editing, and translating SRT subtitles from audio/video, exporting audio clips, rendering ambient/lyric videos, and uploading to YouTube.
+- **Purpose:** Desktop app for generating, aligning, editing, and exporting SRT/TXT subtitles from audio/video, exporting audio clips, rendering ambient/lyric videos, and uploading to YouTube.
 
 ## Tech Stack
 
-- **Runtime / PM:** bun 1.1.x (never npm/yarn)
+- **Runtime / PM:** bun (never npm/yarn)
 - **Desktop Shell:** Tauri v2 (Rust)
 - **Frontend:** React 19, TypeScript ~5.8, Vite 7, Zustand 5, `lucide-react`
-- **Waveform:** `wavesurfer.js` v7 (+ regions plugin), peaks decoded in Rust via `ffmpeg`
-- **Persistence:** SQLite via `rusqlite` (`bundled`) in `src-tauri/src/db.rs` (`srt-studio.db`); `localStorage` used as synchronous bootstrap cache for settings
+- **Media Playback:** Native `<audio>` / `<video>` in `PlayerPane.tsx` with live `CaptionPreview` overlay
+- **Persistence:** SQLite via `rusqlite` (`bundled`) in `src-tauri/src/db.rs` (`srt-studio.db`); `localStorage` (`soundsyncsub2vdo.*`) used as synchronous bootstrap cache
 - **AI / Alignment / Media:**
   - Gemini REST `generateContent` called **from Rust** (`reqwest`), not the webview
   - Forced alignment & offline transcription via `faster-whisper` (Python/CUDA/CPU) or local Whisper HTTP
-  - Translation via Rust (`translate_chat` / `list_models`) supporting OpenAI-compatible, Anthropic, and Gemini
+  - Translation provider config via Rust (`translate_chat` / `list_models`) supporting OpenAI-compatible, Anthropic, Gemini, and ACP
   - Audio/video processing via `ffmpeg`/`ffprobe` (first-run Windows sidecar download via Rust `reqwest` + `zip`, or system `PATH`) + `scripts/make_video.py` (CUDA/CPU)
 - **Auto-updater:** `@tauri-apps/plugin-updater` + `@tauri-apps/plugin-process` (GitHub Releases `latest.json`, Ed25519 signed)
 - **Styling:** Central design tokens in `src/styles/tokens.css` (`--fs-*`, `--ctrl-h-*`, themes, `data-ui-scale`) + `src/App.css`
 - **i18n:** Flat dictionaries in `src/lib/i18n/` (`en.ts`, `th.ts`)
-- **Tests:** `vitest` (pure TS in `src/lib/**`), `cargo test --lib` (Rust/SQLite)
+- **Tests:** `vitest` (pure TS in `src/lib/**`), `cargo test --lib` (Rust/SQLite), `scripts/test_make_video.py` (Python)
 
 ## Directory Map (inside `SoundSyncSub2Vdo/`)
 
@@ -29,48 +29,57 @@
 src/
   styles/tokens.css  single source of truth for typography, sizes, themes, UI scale
   lib/
-    align/        forced alignment logic & end-timing helpers
+    align/        forced alignment logic, glossary replacements, end-timing helpers
     ambient/      video title/output-name, layouts, subtitle mode/font helpers
     audio/        chunk merge, audio clip export helpers, Tauri invoke wrappers
     blocks/       pure block ops (setBlockTimes, merge, split, translations, QC & >20s auto-split)
+    captions/     caption types, word layout & line wrapping (used by CaptionPreview)
     db/           typed SQLite project wrappers
     gemini/       Gemini transcription client & prompt
     history/      undo/redo snapshot stack
     i18n/         en.ts, th.ts, language catalogue
     media/        media kind detection (video/audio/srt)
-    pipeline/     orchestration (align, transcribe, etc.)
-    srt/          parse, generate, time formatting, export naming
+    pipeline/     orchestration (align, generate)
+    settings/     legacy settings migration (`legacy.ts`)
+    srt/          parse, generate, paragraph text export, time formatting, naming
     storage/      localStorage key migration (`soundsyncsub2vdo.*`)
-    translate/    provider catalogue, batching, client, runner
+    translate/    provider catalogue, batching, client
     updater/      semver & update status helpers
-    waveform/     zoom & wheel intent
-    youtube/      templates, upload queue
+    youtube/      templates, upload queue, upload prefs
   state/
     store.ts      Zustand store (media, blocks, settings, UI/video/batch state)
     openFiles.ts  shared file-open handler
+    toasts.ts     toast notifications store
     useT.ts       i18n hook
-  components/     SoundSubTab, VideoTab, AlignPanel, PlayerPane, Toolbar,
-                  SettingsDialog, BatchAlignDialog, BatchVideoDialog,
-                  YouTubeUploadFloat, AboutDialog, UpdateModal, FfmpegSetupModal,
-                  TimeField, Splitter
+    youtubeQueue.ts  YouTube upload queue & float height state
+  components/     SoundSubTab, VideoTab, AlignPanel, PlayerPane, CaptionPreview,
+                  Toolbar, OpProgress, ProcessPanel, FindReplaceBar, TimingDialog,
+                  SettingsDialog, ProviderLogo, BatchAlignDialog, BatchVideoDialog,
+                  YouTubeUploadFloat, Toasts, AboutDialog, UpdateModal,
+                  FfmpegSetupModal, TimeField, Splitter
 scripts/
-  make_video.py   ambient/lyric/subtitle video renderer (CUDA/CPU)
+  make_video.py        ambient/lyric/subtitle video renderer (CUDA/CPU)
+  test_make_video.py   Python unit tests for make_video.py
 src-tauri/src/
   lib.rs          Tauri setup, updater/process plugins & command registration
+  acp.rs          Agent Client Protocol subprocess bridge
   align.rs        faster-whisper / CUDA DLL discovery & forced alignment
   ambient.rs      ambient video Python check & render_ambient_video
-  audio.rs        ffmpeg sidecar downloader/check, waveform_peaks, extract_audio_chunks
+  audio.rs        ffmpeg sidecar downloader/check, audio chunk extraction
+  batch.rs        batch folder discovery
   clips.rs        export_audio_clips
   db.rs           SQLite migrations (append-only) & project/settings queries
+  export.rs       video/subtitle export helpers
   files.rs        file read/write/existence commands
   gemini.rs       transcribe_chunk via reqwest
+  info.rs         app/updater info command
   translate.rs    translate_chat & list_models
   youtube.rs      YouTube OAuth & upload
 ```
 
 ## Key Rules
 
-- **All block time changes route through `setBlockTimes`** (`src/lib/blocks/ops.ts`) so cues stay ordered and non-overlapping (`MIN_BLOCK_DURATION = 0.05s`).
+- **All block time changes route through `setBlockTimes`** (`src/lib/blocks/ops.ts`) and **block edits through `edit()`** (`src/state/store.ts`).
 - **Pure logic goes in `src/lib/**`** with `vitest` coverage; components and Tauri `invoke` wrappers stay thin.
 - **Media-sized HTTP payloads go through Rust (`reqwest`)**, never the webview.
 - **SQLite migrations in `src-tauri/src/db.rs` are append-only** — never edit a shipped migration.

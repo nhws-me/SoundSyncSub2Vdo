@@ -1,3 +1,8 @@
+/**
+ * Media player pane.
+ * Note: Always pick `<audio>` for audio-only media and `<video>` for video —
+ * WKWebView renders nothing for a `<video controls>` pointed at a WAV/audio file.
+ */
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";

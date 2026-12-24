@@ -1,3 +1,10 @@
+/**
+ * Application settings modal.
+ * Note (WKWebView): Never use `<datalist>` for model pickers (WKWebView has no
+ * dropdown trigger). Pair a free-text `<input>` with a real `<select>` of
+ * detected suggestions; keep the text field authoritative and detect only on
+ * tab open or provider change (never per keystroke).
+ */
 import { useCallback, useEffect, useState } from "react";
 import { ModelIcon } from "@lobehub/icons";
 import {

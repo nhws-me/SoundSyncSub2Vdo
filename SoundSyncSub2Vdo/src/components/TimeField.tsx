@@ -18,6 +18,8 @@ interface Props {
  * Timecode input that can also be scrubbed. Drag left/right to slide the value,
  * click to type, arrows and the wheel to nudge. Accepts `12.5`, `1:05.3` or
  * `0:01:05,300`; commits on blur or Enter and reverts unparseable text.
+ * Note: Whenever the value changes programmatically while focused (e.g. arrow
+ * nudging), update the local draft in the same handler so blur does not revert it.
  */
 export function TimeField({ value, onCommit, title }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);

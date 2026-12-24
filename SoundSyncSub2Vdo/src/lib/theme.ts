@@ -147,22 +147,3 @@ export function applyUiFont(fontId: UiFontId): void {
 export function applyUiScale(scale: UiScale): void {
   document.documentElement.dataset.uiScale = normalizeUiScale(scale);
 }
-
-/**
- * Colors for canvases that cannot use `var()` directly (wavesurfer paints on
- * canvas). Read at creation and again on THEME_EVENT.
- */
-export function waveColors(): {
-  wave: string;
-  progress: string;
-  cursor: string;
-} {
-  const css = getComputedStyle(document.documentElement);
-  const read = (name: string, fallback: string) =>
-    css.getPropertyValue(name).trim() || fallback;
-  return {
-    wave: read("--wave", "#584a3e"),
-    progress: read("--wave-progress", "#d2782f"),
-    cursor: read("--wave-cursor", "#f0d9c4"),
-  };
-}

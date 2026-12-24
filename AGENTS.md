@@ -22,15 +22,26 @@ All code lives in `SoundSyncSub2Vdo/`. Run every command from there unless state
 
 ## กฎการทำงาน (Working agreement)
 
-- **Backlog first, execute on command.** When the user assigns new tasks or feature requests, record them into the backlog (grouped by Level/Phase) first without starting implementation. Wait for explicit approval before coding to save tokens.
-- **คำขึ้นต้นว่า "งาน", "aaa", หรือ "ฟฟฟ" = จดเข้า Backlog เท่านั้น** ถ้าข้อความของผู้ใช้มีคำว่า `"งาน"`, `"aaa"`, หรือ `"ฟฟฟ"` อยู่คำแรกๆ ให้หมายถึงให้จดบันทึกลงใน `workflow/TASKS.md` ไว้ก่อน เพื่อรอทำพร้อมๆ กันทีเดียว **ห้ามลงมือทำทันที** จนกว่าผู้ใช้จะสั่งให้เริ่มทำ
-- **"ขอคำสั่งทำงาน" (Request execution prompt).** When the user asks `"ขอคำสั่งทำงาน"`, provide: (1) a ready-to-paste prompt/command to execute the task (if there are many tasks, split them into **Phases** with clear scope, **exact target file paths** when known, and include **verification/review** steps), (2) advice on whether to open a new tab/conversation per phase to save tokens, (3) a recommendation on which Model and reasoning level to use for each phase, and (4) an assessment of whether it is time for project housekeeping (e.g., `Done` > ~15 tasks, `CONTEXT.md` out of date, or files > 500 lines / dead code after refactor) — if so, remind the user to run `"ช่วยทำความสะอาดโปรเจ็กต์ตาม playbook"`. After splitting large files, always update the short subfolder/file map in `workflow/CONTEXT.md`.
-- **Checklist after coding.** Always provide the **user inspection checklist** right after finishing coding and passing Definition of Done checks (not during `"ขอคำสั่งทำงาน"`), so the user can easily verify the result. **Every time you finish a task, you MUST end the turn by actually calling the `ask_question` tool (multi-select) with those checklist items — never send the checklist as plain text alone**, so the user can tick which items **failed** (or **passed**) without typing manually.
-- **Commit & push after QC passes.** Once the user confirms **all** inspection/QC checklist items passed (before moving on to the next phase), commit all changes for that phase with a clear message and `git push` automatically. Never commit or push while any QC item is still failing.
-- **Claim before you code.** Move a task from Pending to In Progress in `workflow/TASKS.md` with your agent name and today's date. Never take a task another agent owns.
-- **Close when done.** Move it to Done. Add anything you discovered to Pending with the next `T-NNN` id.
-- **Auto-Archive `TASKS.md`.** Whenever closing a task, if `Done` in `workflow/TASKS.md` exceeds 15 tasks, move older completed tasks to `workflow/ARCHIVE.md` and keep only the latest 5 in `TASKS.md`.
-- **Reflect.** If something surprised you or you did it wrong first, append a rule to `workflow/RULES.md` in its stated format.
+- **Backlog first, execute on command.** เมื่อผู้ใช้สั่งงานใหม่หรือขอฟีเจอร์ ให้จดลงใน `workflow/TASKS.md` (จัดกลุ่มตาม Level/Phase) ก่อนโดยยังไม่ลงมือโค้ด รอคำสั่งอนุมัติเพื่อประหยัด Token
+- **คำขึ้นต้นว่า "งาน", "aaa", หรือ "ฟฟฟ" = จดเข้า Backlog เท่านั้น** ถ้าข้อความของผู้ใช้มีคำว่า `"งาน"`, `"aaa"`, หรือ `"ฟฟฟ"` อยู่คำแรกๆ ให้จดบันทึกลงใน `workflow/TASKS.md` ไว้ก่อน เพื่อรอทำพร้อมๆ กันทีเดียว **ห้ามลงมือทำทันที** จนกว่าผู้ใช้จะสั่งให้เริ่มทำ
+- **"ขอคำสั่งทำงาน" (Request execution prompt):** จัดกลุ่มงานที่แก้ไฟล์ชุดเดียวกันเป็น **Phases** พร้อมคำสั่งพร้อมก๊อปวาง (**ใส่คำสั่งให้จบแต่ละ Phase ด้วยคู่มือ QC ภาษาคนเสมอ**), **ระบุชื่อไฟล์เป้าหมายของแต่ละ Phase**, ขั้นตอนตรวจสอบแบบภาษาคน, คำแนะนำว่าควรเปิดแชทใหม่ไหม, **ฟันธง Model + ระดับ Reasoning เพียง 1 ตัวเลือกต่อ Phase (ห้ามให้เลือกหลายตัว เช่น `Gemini Neon (Medium)` หรือ `Gemini Helium (Medium)` อย่างใดอย่างหนึ่งเท่านั้น)** และประเมินให้ด้วย 2 อย่าง: (1) ถึงเวลา `"ช่วยทำความสะอาดโปรเจ็กต์ตาม playbook"` แล้วหรือยัง (งาน `Done` เกิน ~15 งาน, `CONTEXT.md` ไม่ตรงปัจจุบัน, หรือมีไฟล์ใหญ่เกิน 500 บรรทัด/Dead code) และ (2) ถ้างานหลักเสร็จครบแล้วและยังไม่เคยตรวจความโปร ให้สะกิดแนะนำให้สั่ง `"เช็คความเป็นมืออาชีพ"` ก่อนปล่อยใช้งานจริง (หลังแตกไฟล์ใหญ่ให้ลงแผนที่ไฟล์ย่อยสั้นๆ ใน `workflow/CONTEXT.md` เสมอ)
+- **Checklist หลังโค้ดเสร็จ (QC ภาษาคน):** หลังโค้ดและผ่าน DoD แล้ว (ไม่ส่งตอน `"ขอคำสั่งทำงาน"`) ให้เขียนคู่มือตรวจ QC สำหรับผู้ใช้เป็น **ภาษาคนทั่วไป อ่านง่าย ห้ามใช้ศัพท์เทคนิคลอยๆ** (ถ้าต้องใช้ศัพท์เทคนิคให้วงเล็บแปลเป็นภาษาชาวบ้าน 1 ประโยค) โดยแต่ละข้อต้องบอกชัดๆ 2 อย่างคือ **① ต้องทำอะไร (เปิดหน้าไหน / กดปุ่มไหน)** และ **② ผ่านเมื่อเห็นอะไร (ผลลัพธ์ที่ถูกต้อง)** ให้จบที่คู่มือตรวจเช็คนี้ (**ไม่ต้องเด้ง `ask_question` อัตโนมัติ**) **จนกว่าผู้ใช้จะพิมพ์ว่า `"ติ๊ก"` หรือ `"ttt"`** จึงค่อยเรียก tool call `ask_question` (multi-select) พร้อมตัวเลือกภาษาคนสั้นๆ ที่ตรงตามเลขข้อของ Checklist ล่าสุดเพื่อให้ผู้ใช้ติ๊กผ่านได้ทันที
+- **Commit & push หลังผ่าน QC:** เมื่อผู้ใช้ยืนยันว่าผ่าน Inspection/QC Checklist **ครบทุกข้อแล้ว** ก่อนขึ้น Phase ใหม่ ให้ `git commit` พร้อมข้อความที่ชัดเจนและ `git push` โดยอัตโนมัติ (ห้าม commit/push ขณะที่ยังมีข้อไม่ผ่าน)
+- **Claim before you code.** ย้ายงานจาก Pending ไป In Progress ใน `workflow/TASKS.md` พร้อมชื่อ agent และวันที่ ห้ามแย่งงานที่ agent อื่นถืออยู่
+- **Close when done.** ย้ายงานไป Done และเพิ่มงานใหม่ที่ค้นพบลง Pending ด้วยรหัส `T-NNN` ถัดไป
+- **Reflect.** ถ้าเจอเรื่องที่ทำให้ประหลาดใจหรือเคยทำพลาด ให้เพิ่มกฎลงใน `workflow/RULES.md` ตามรูปแบบที่กำหนด
+- **สะกิดสลับโมเดล/เปิดแชทใหม่เฉพาะตอนจำเป็น:** ผู้ใช้จะเริ่มด้วย `Gemini Helium (Medium)` เป็นค่าเริ่มต้น — ถ้าเจอโจทย์หนักหรือซับซ้อนจริง (เช่น ออกแบบระบบใหญ่, แก้บั๊กซับซ้อนหลายชั้น, `/grill-me` เชิงลึก, โค้ดเชื่อมหลายระบบ) **ให้หยุดก่อนลงมือ** แล้วแจ้งสั้นๆ ว่าควรสลับเป็นโมเดล/ระดับไหน (ฟันธง 1 ตัวเลือก เช่น `Gemini Neon (Medium)`) รอผู้ใช้สลับเสร็จและตอบ `"ต่อเลย"` ค่อยเริ่มคิด/ทำจริง และให้ใส่วงเล็บเตือนเปิดแชทใหม่สั้นๆ 1 บรรทัดท้ายคำตอบเฉพาะเมื่อ (1) จบ 1 Phase แล้ว หรือ (2) แชทยาวเกิน ~15–20 รอบ / เปลี่ยนไปคุยคนละเรื่อง เพื่อประหยัด Token โดยไม่รกตา
+
+## กฎโครงสร้าง & ประหยัด Token (อัตโนมัติ)
+
+- **คุมขนาดไฟล์:** พยายามให้แต่ละไฟล์ไม่เกิน ~400 บรรทัด ถ้าแก้ไขแล้วไฟล์เริ่มเกิน 500 บรรทัด ให้แตกเป็นไฟล์ย่อยทันที
+- **จัดโฟลเดอร์ตาม Feature:** แยกโค้ดและ CSS ตามฟีเจอร์ ห้ามกองทุกอย่างไว้ใน `App.css` หรือไฟล์เดียว
+- **Design Tokens:** กำหนดสี ฟอนต์ และขนาดปุ่มผ่าน CSS variables กลาง ห้าม hardcode สีหรือขนาดฟอนต์ใน Component
+- **ลบ Dead Code ทันที:** เมื่อ Refactor หรือรวมหน้าจอ ให้ลบไฟล์/ฟังก์ชันเก่าที่ไม่ได้ใช้แล้วออกในงานเดียวกัน
+- **Auto-Archive `TASKS.md`:** ทุกครั้งที่ปิดงาน ถ้าส่วน `Done` ใน `workflow/TASKS.md` มีเกิน **15 งาน** ให้ย้ายงานเก่าไปต่อท้ายใน `workflow/ARCHIVE.md` เหลือไว้ใน `TASKS.md` แค่ 5 งานล่าสุดโดยอัตโนมัติ
+- **รักษา `CONTEXT.md` ให้สั้น (ไม่เกิน 1 หน้า):** เป็นแค่แผนที่สรุป Tech Stack + โฟลเดอร์หลัก + กฎสำคัญ อัปเดตเฉพาะเมื่อมีการเพิ่ม/ลบ Feature ใหญ่
+- **ย้ายกฎเฉพาะไฟล์ลงโค้ด:** `workflow/RULES.md` เก็บเฉพาะกฎระดับโปรเจ็กต์ (ไม่เกิน ~15 ข้อ) กฎที่เกี่ยวกับไฟล์เดียวให้เขียนเป็น comment ในไฟล์นั้นแทน
+- **เช็คให้เหมาะกับสิ่งที่แก้:** ถ้างานย่อยไม่ได้แก้โค้ดฝั่ง Backend/Rust ให้รันแค่ test + build ฝั่ง Frontend ก่อน แล้วค่อยรันชุดเต็ม (Full DoD) ตอนปิด Phase
 
 ## Commands
 
