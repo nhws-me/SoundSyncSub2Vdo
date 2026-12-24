@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: SoundSyncSub2Vdo
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: SoundSyncSub2Vdo/src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: bun install
+
+      - name: Verify version agreement
+        run: bun run version
+
+      - name: Run frontend tests
+        run: bun run test
+
+      - name: Build frontend
+        run: bun run build
+
+      - name: Run Rust lib tests
+        working-directory: SoundSyncSub2Vdo/src-tauri
+        run: cargo test --lib
