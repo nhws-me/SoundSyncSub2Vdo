@@ -60,6 +60,11 @@ src/
                   SettingsDialog, ProviderLogo, BatchAlignDialog, BatchVideoDialog,
                   YouTubeUploadFloat, Toasts, AboutDialog, UpdateModal,
                   FfmpegSetupModal, TimeField, Splitter
+    video/        VideoTab subcomponents & hooks: constants, LayoutWireframe,
+                  VideoTabToolbarActions, AspectConfigCard, AspectSubtitleSection,
+                  VideoStylePresetsBar, VideoOutputColumn, VideoPreviewModal,
+                  RenderCompleteModal, YouTubeUploadModal, useVideoRender,
+                  useYouTubeUpload
 scripts/
   make_video.py        ambient/lyric/subtitle video renderer (CUDA/CPU)
   test_make_video.py   Python unit tests for make_video.py
