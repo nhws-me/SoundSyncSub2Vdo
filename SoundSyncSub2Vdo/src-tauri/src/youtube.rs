@@ -82,6 +82,65 @@ fn resolve_python(python_path: &str) -> String {
     }
 }
 
+const PY_HTTP_HELPER: &str = r#"
+import http.client as _http_client, ssl as _ssl, sys as _sys, time as _time, urllib.error as _urllib_error, urllib.request as _urllib_request
+
+def _make_ssl_ctx(tls_max_12=False):
+    ctx = _ssl.create_default_context()
+    if hasattr(_ssl, "OP_IGNORE_UNEXPECTED_EOF"):
+        ctx.options |= _ssl.OP_IGNORE_UNEXPECTED_EOF
+    if tls_max_12 and hasattr(_ssl, "TLSVersion"):
+        ctx.maximum_version = _ssl.TLSVersion.TLSv1_2
+    return ctx
+
+def _is_retryable_net_err(exc):
+    return isinstance(
+        exc,
+        (_ssl.SSLError, _urllib_error.URLError, _http_client.HTTPException, ConnectionError, TimeoutError, OSError),
+    )
+
+def _urlopen_retry(req, timeout=30, attempts=4, progress_pct=None, on_retry_label=None):
+    last_err = None
+    for i in range(1, attempts + 1):
+        # First 2 attempts use default TLS; later attempts fall back to TLS 1.2
+        # to avoid handshake UNEXPECTED_EOF_WHILE_READING with proxies/ISPs/AV SSL inspection.
+        ctx = _make_ssl_ctx(tls_max_12=(i >= 3))
+        try:
+            return _urllib_request.urlopen(req, timeout=timeout, context=ctx)
+        except _urllib_error.HTTPError as he:
+            if he.code in (429, 500, 502, 503, 504) and i < attempts:
+                last_err = he
+            else:
+                raise
+        except Exception as exc:
+            if _is_retryable_net_err(exc) and i < attempts:
+                last_err = exc
+            else:
+                if _is_retryable_net_err(exc):
+                    msg = str(exc)
+                    if "UNEXPECTED_EOF_WHILE_READING" in msg or isinstance(exc, _ssl.SSLError):
+                        raise RuntimeError(
+                            f"เชื่อมต่อ SSL/TLS ไปยัง Google/YouTube ไม่สำเร็จหลังลองซ้ำ {attempts} ครั้ง "
+                            f"(อาจเกิดจากเน็ตสะดุด, VPN/Proxy หรือ Antivirus/Firewall ตัดการเชื่อมต่อ TLS): {exc}"
+                        )
+                    raise RuntimeError(
+                        f"เชื่อมต่อเครือข่ายไปยัง Google/YouTube ไม่สำเร็จหลังลองซ้ำ {attempts} ครั้ง: {exc}"
+                    )
+                raise
+        if progress_pct is not None:
+            mode = " (TLS 1.2)" if (i + 1) >= 3 else ""
+            label = on_retry_label or "การเชื่อมต่อสะดุด"
+            _sys.stderr.write(f"PROGRESS|{progress_pct}|{label} — กำลังลองใหม่ {i + 1}/{attempts}{mode}…\n")
+            _sys.stderr.flush()
+        _time.sleep(min(8, 2 ** (i - 1)))
+    if last_err is not None:
+        raise last_err
+"#;
+
+fn with_py_http_helper(script: &str) -> String {
+    format!("{PY_HTTP_HELPER}\n{script}")
+}
+
 #[tauri::command]
 pub async fn youtube_auth_status(app: AppHandle) -> Result<YouTubeAuthStatus, String> {
     let path = token_file_path(&app)?;
@@ -202,7 +261,7 @@ token_data = urllib.parse.urlencode({
 }).encode("utf-8")
 
 req = urllib.request.Request("https://oauth2.googleapis.com/token", data=token_data, method="POST")
-with urllib.request.urlopen(req, timeout=30) as resp:
+with _urlopen_retry(req, timeout=30) as resp:
     tok = json.loads(resp.read().decode("utf-8"))
 
 if "refresh_token" not in tok:
@@ -215,7 +274,7 @@ try:
         "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
         headers={"Authorization": f"Bearer {tok['access_token']}"},
     )
-    with urllib.request.urlopen(ch_req, timeout=20) as ch_resp:
+    with _urlopen_retry(ch_req, timeout=20, attempts=3) as ch_resp:
         ch_json = json.loads(ch_resp.read().decode("utf-8"))
         items = ch_json.get("items") or []
         if items:
@@ -241,12 +300,13 @@ print(json.dumps({
     "channelId": channel_id,
 }, ensure_ascii=True), flush=True)
 "#;
+        let script = with_py_http_helper(script);
         let mut cmd = Command::new(&py);
         crate::no_window(&mut cmd);
         let out = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
-            .args(["-c", script, &token_str, &cid, &csec])
+            .args(["-c", &script, &token_str, &cid, &csec])
             .output()
             .map_err(|e| format!("cannot launch {py}: {e}"))?;
 
@@ -312,14 +372,14 @@ req = urllib.request.Request(
     method="POST",
     headers={"Content-Type": "application/x-www-form-urlencoded"},
 )
-with urllib.request.urlopen(req, timeout=25) as resp:
+with _urlopen_retry(req, timeout=25) as resp:
     access_token = json.loads(resp.read().decode("utf-8"))["access_token"]
 
 pl_req = urllib.request.Request(
     "https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=50",
     headers={"Authorization": f"Bearer {access_token}"},
 )
-with urllib.request.urlopen(pl_req, timeout=25) as pl_resp:
+with _urlopen_retry(pl_req, timeout=25) as pl_resp:
     data = json.loads(pl_resp.read().decode("utf-8"))
 
 items = []
@@ -331,12 +391,13 @@ for it in data.get("items") or []:
 
 print(json.dumps(items, ensure_ascii=True), flush=True)
 "#;
+        let script = with_py_http_helper(script);
         let mut cmd = Command::new(&py);
         crate::no_window(&mut cmd);
         let out = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
-            .args(["-c", script, &token_str])
+            .args(["-c", &script, &token_str])
             .output()
             .map_err(|e| format!("cannot launch {py}: {e}"))?;
         if !out.status.success() {
@@ -429,7 +490,7 @@ req = urllib.request.Request(
     headers={"Content-Type": "application/x-www-form-urlencoded"},
 )
 try:
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with _urlopen_retry(req, timeout=30, attempts=4, progress_pct=0, on_retry_label="รีเฟรชสิทธิ์ YouTube สะดุด") as resp:
         refreshed = json.loads(resp.read().decode("utf-8"))
 except urllib.error.HTTPError as he:
     err_txt = he.read().decode("utf-8", errors="replace")
@@ -469,7 +530,7 @@ init_req = urllib.request.Request(
         "X-Upload-Content-Type": "video/mp4",
     },
 )
-with urllib.request.urlopen(init_req, timeout=30) as init_resp:
+with _urlopen_retry(init_req, timeout=30, attempts=4, progress_pct=1, on_retry_label="เริ่มอัปโหลด YouTube สะดุด") as init_resp:
     upload_url = init_resp.headers.get("Location")
 if not upload_url:
     raise RuntimeError("ไม่ได้รับ Upload URL จาก YouTube")
@@ -494,7 +555,8 @@ with open(video_path, "rb") as vf:
             },
         )
         try:
-            with urllib.request.urlopen(put_req, timeout=120) as put_resp:
+            cur_pct = min(99, int((sent / max(1, file_size)) * 100))
+            with _urlopen_retry(put_req, timeout=120, attempts=4, progress_pct=cur_pct, on_retry_label="อัปโหลดช่วงข้อมูลสะดุด") as put_resp:
                 body = json.loads(put_resp.read().decode("utf-8"))
                 video_id = body.get("id", "")
                 sent = file_size
@@ -558,7 +620,7 @@ if auto_thumb == "1":
                         "Content-Length": str(len(thumb_bytes)),
                     },
                 )
-                with urllib.request.urlopen(t_req, timeout=45):
+                with _urlopen_retry(t_req, timeout=45, attempts=3, progress_pct=99, on_retry_label="อัปโหลดภาพปกสะดุด"):
                     thumb_applied = True
             else:
                 thumb_warning = "ขนาดภาพปกเกิน 2 MB — ข้ามการตั้งภาพปกอัตโนมัติ"
@@ -600,7 +662,7 @@ if pl_id:
                 "Content-Type": "application/json; charset=UTF-8",
             },
         )
-        with urllib.request.urlopen(pl_req, timeout=30):
+        with _urlopen_retry(pl_req, timeout=30, attempts=3, progress_pct=99, on_retry_label="เพิ่มเข้า Playlist สะดุด"):
             playlist_added = True
     except urllib.error.HTTPError as pe:
         if pe.code == 403:
@@ -619,6 +681,7 @@ print(json.dumps({
     "playlistWarning": playlist_warning,
 }, ensure_ascii=True), flush=True)
 "#;
+        let script = with_py_http_helper(script);
         let mut cmd = Command::new(&py);
         crate::no_window(&mut cmd);
         let mut child = cmd
@@ -626,7 +689,7 @@ print(json.dumps({
             .env("PYTHONIOENCODING", "utf-8")
             .args([
                 "-c",
-                script,
+                &script,
                 &token_str,
                 &video_path,
                 &title,
