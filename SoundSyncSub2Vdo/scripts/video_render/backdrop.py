@@ -14,6 +14,7 @@ from .runtime import (
     _get_shared_grids,
     torch,
 )
+from .cover_intro import build_full_cover_frame
 from .text import draw_lines_rgba, make_qt_font, wrap_text
 from .themes import FLUID_ORBS_CONFIG, theme_at_time
 from .transitions import is_full_bg_layout, make_rounded_card
@@ -37,6 +38,9 @@ class AnimatedBackdrop:
         speaker: str = "",
         font_path: str = "",
         portrait_opacity: Optional[float] = None,
+        intro_title_pos: str = "bottom",
+        intro_scrim: bool = True,
+        intro_hide_title: bool = False,
     ):
         self.width = width
         self.height = height
@@ -74,6 +78,16 @@ class AnimatedBackdrop:
                 bg_img = bg_img.filter(ImageFilter.GaussianBlur(radius=blur_radius))
                 bg_img = ImageEnhance.Brightness(bg_img).enhance(0.85)
             self.full_bg_arr = np.asarray(bg_img, dtype=np.float32)
+            self.card_bbox = None
+            self.card_rgb = None
+            self.card_alpha = None
+        elif layout == "intro-full":
+            self.full_bg_arr = build_full_cover_frame(
+                width, height, photo_path, mode=mode,
+                title=title, speaker=speaker, font_path=font_path,
+                title_pos=intro_title_pos, scrim=intro_scrim,
+                hide_title=intro_hide_title,
+            )
             self.card_bbox = None
             self.card_rgb = None
             self.card_alpha = None
@@ -326,7 +340,7 @@ class AnimatedBackdrop:
         if self._gpu_overlay_loaded or not HAS_CUDA_TORCH or torch is None:
             return
         dev = torch.device("cuda")
-        if is_full_bg_layout(self.layout) and self.full_bg_arr is not None:
+        if (is_full_bg_layout(self.layout) or self.layout == "intro-full") and self.full_bg_arr is not None:
             self.full_bg_t = torch.from_numpy(self.full_bg_arr).to(dev)
         elif self.layout == "blend":
             self.p_luma_t = torch.from_numpy(self.p_luma).to(dev)
@@ -349,7 +363,7 @@ class AnimatedBackdrop:
         self._gpu_overlay_loaded = False
 
     def render_bg_gpu(self, t: float, cycle_secs: float = 45.0, apply_overlay: bool = True):
-        if is_full_bg_layout(self.layout) and self.full_bg_arr is not None:
+        if (is_full_bg_layout(self.layout) or self.layout == "intro-full") and self.full_bg_arr is not None:
             self.ensure_gpu_overlay()
             return self.full_bg_t.clone()
         dev = torch.device("cuda")
@@ -398,7 +412,7 @@ class AnimatedBackdrop:
         return out
 
     def render_bg_arr(self, t: float, cycle_secs: float = 45.0, apply_overlay: bool = True) -> np.ndarray:
-        if is_full_bg_layout(self.layout) and self.full_bg_arr is not None:
+        if (is_full_bg_layout(self.layout) or self.layout == "intro-full") and self.full_bg_arr is not None:
             return np.clip(self.full_bg_arr, 0, 255).astype(np.uint8)
         ft = t * 1.2
         base, orb_colors = theme_at_time(self.theme, t, cycle_secs)

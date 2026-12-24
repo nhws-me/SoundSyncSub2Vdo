@@ -9,6 +9,11 @@ import {
   defaultSubtitleConfigForAspect,
   type SubtitleDisplayConfig,
 } from "../lib/ambient/subtitleMode";
+import {
+  loadIntroCoverPrefs,
+  type IntroCoverMode,
+  type IntroTitlePosition,
+} from "../lib/ambient/coverIntro";
 import type { BatchVideoItem } from "../lib/ambient/batch";
 import type { TitleRuleMode } from "../lib/ambient/title";
 
@@ -33,6 +38,10 @@ export interface VideoSliceState {
   videoSubtitle9x16: SubtitleDisplayConfig;
   videoIntroCard: boolean;
   videoIntroCue: 1 | 2 | 3;
+  videoIntroCoverMode: IntroCoverMode;
+  videoIntroTitlePos: IntroTitlePosition;
+  videoIntroScrim: boolean;
+  videoIntroHideTitle: boolean;
   videoFont: AmbientFontId;
   videoCycleSecs: number;
   videoEncoder: "auto" | "nvenc" | "cpu";
@@ -52,6 +61,8 @@ export interface VideoSliceState {
   videoBatchItems: BatchVideoItem[];
   videoBatchDialogOpen: boolean;
 }
+
+const initialIntroCover = loadIntroCoverPrefs();
 
 export const INITIAL_VIDEO_STATE: VideoSliceState = {
   videoAudioPath: "",
@@ -74,6 +85,10 @@ export const INITIAL_VIDEO_STATE: VideoSliceState = {
   videoSubtitle9x16: defaultSubtitleConfigForAspect("9:16"),
   videoIntroCard: true,
   videoIntroCue: 1,
+  videoIntroCoverMode: initialIntroCover.coverMode,
+  videoIntroTitlePos: initialIntroCover.titlePos,
+  videoIntroScrim: initialIntroCover.scrim,
+  videoIntroHideTitle: initialIntroCover.hideTitle,
   videoFont: "sarabun",
   videoCycleSecs: 45,
   videoEncoder: "auto",

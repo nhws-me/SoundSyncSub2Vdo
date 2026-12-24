@@ -1,6 +1,7 @@
 export const STORAGE_KEYS = {
   SETTINGS: "soundsyncsub2vdo.settings",
   VIDEO_STYLE_PRESETS: "soundsyncsub2vdo.video-style-presets",
+  VIDEO_INTRO_COVER_PREFS: "soundsyncsub2vdo.video-intro-cover-prefs",
   YT_LAST_PLAYLIST: "soundsyncsub2vdo.yt-last-playlist",
   YOUTUBE_UPLOAD_HISTORY: "soundsyncsub2vdo.youtube-upload-history",
   YOUTUBE_UPLOAD_PREFS: "soundsyncsub2vdo.youtube-upload-prefs",

@@ -187,6 +187,44 @@ pub struct AmbientJobSpec {
     pub portrait_opacity: f64,
 }
 
+fn append_intro_args(
+    cmd: &mut Command,
+    intro_card: Option<bool>,
+    intro_cue: Option<u32>,
+    intro_cover_mode: Option<&str>,
+    intro_title_pos: Option<&str>,
+    intro_scrim: Option<bool>,
+    intro_hide_title: Option<bool>,
+    include_cue: bool,
+) {
+    if !intro_card.unwrap_or(false) {
+        return;
+    }
+    cmd.arg("--intro-card");
+    if include_cue {
+        let cue = intro_cue.unwrap_or(1).clamp(1, 3);
+        cmd.args(["--intro-cue", &cue.to_string()]);
+    }
+    let cover_mode = match intro_cover_mode.map(str::trim) {
+        Some("card") => "card",
+        Some("full") => "full",
+        _ => "auto",
+    };
+    cmd.args(["--intro-cover-mode", cover_mode]);
+    let title_pos = match intro_title_pos.map(str::trim) {
+        Some("top") => "top",
+        Some("center") => "center",
+        _ => "bottom",
+    };
+    cmd.args(["--intro-title-pos", title_pos]);
+    if intro_scrim == Some(false) {
+        cmd.arg("--no-intro-scrim");
+    }
+    if intro_hide_title.unwrap_or(false) {
+        cmd.arg("--intro-hide-title");
+    }
+}
+
 #[tauri::command]
 pub async fn render_ambient_video(
     app: AppHandle,
@@ -205,6 +243,10 @@ pub async fn render_ambient_video(
     encoder: String,
     intro_card: Option<bool>,
     intro_cue: Option<u32>,
+    intro_cover_mode: Option<String>,
+    intro_title_pos: Option<String>,
+    intro_scrim: Option<bool>,
+    intro_hide_title: Option<bool>,
     prev_photo_order: Option<Vec<String>>,
 ) -> Result<AmbientRenderResult, String> {
     if jobs.is_empty() {
@@ -289,11 +331,16 @@ pub async fn render_ambient_video(
             if !speaker.trim().is_empty() {
                 cmd.args(["--speaker", speaker.trim()]);
             }
-            if intro_card.unwrap_or(false) {
-                cmd.args(["--intro-card"]);
-                let cue = intro_cue.unwrap_or(1).clamp(1, 3);
-                cmd.args(["--intro-cue", &cue.to_string()]);
-            }
+            append_intro_args(
+                &mut cmd,
+                intro_card,
+                intro_cue,
+                intro_cover_mode.as_deref(),
+                intro_title_pos.as_deref(),
+                intro_scrim,
+                intro_hide_title,
+                true,
+            );
             if !current_prev_order.is_empty() {
                 cmd.args(["--prev-photo-order", &current_prev_order.join("|")]);
             }
@@ -416,6 +463,10 @@ pub async fn preview_ambient_frame(
     speaker: String,
     cycle_secs: u32,
     intro_card: Option<bool>,
+    intro_cover_mode: Option<String>,
+    intro_title_pos: Option<String>,
+    intro_scrim: Option<bool>,
+    intro_hide_title: Option<bool>,
 ) -> Result<String, String> {
     let script_path = resolve_make_video_script(&app)?;
     let py = if python_path.trim().is_empty() {
@@ -469,9 +520,16 @@ pub async fn preview_ambient_frame(
         if !speaker.trim().is_empty() {
             cmd.args(["--speaker", speaker.trim()]);
         }
-        if intro_card.unwrap_or(false) {
-            cmd.arg("--intro-card");
-        }
+        append_intro_args(
+            &mut cmd,
+            intro_card,
+            None,
+            intro_cover_mode.as_deref(),
+            intro_title_pos.as_deref(),
+            intro_scrim,
+            intro_hide_title,
+            false,
+        );
 
         cmd.env("PYTHONUNBUFFERED", "1")
             .env("PYTHONUTF8", "1")

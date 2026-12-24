@@ -32,6 +32,12 @@ RANDOM_THEME_INTERVAL_MAX_SECS = 60.0
 
 from video_render.backdrop import AnimatedBackdrop
 from video_render.cinema import CinemaSubtitleRenderer
+from video_render.cover_intro import (
+    build_full_cover_frame,
+    does_photo_match_aspect,
+    resolve_intro_layout,
+    select_body_photos,
+)
 from video_render.lyrics_compositor import (
     apply_karaoke_sweep,
     composite_lyrics,
@@ -98,6 +104,10 @@ __all__ = [
     "RenderedCueLayout",
     "AnimatedBackdrop",
     "CinemaSubtitleRenderer",
+    "does_photo_match_aspect",
+    "resolve_intro_layout",
+    "select_body_photos",
+    "build_full_cover_frame",
     "parse_srt",
     "get_audio_metadata",
     "find_thai_font",
@@ -207,6 +217,10 @@ def main():
     parser.add_argument("--suffix", default="", help="Optional filename suffix (e.g. _v3)")
     parser.add_argument("--intro-card", action="store_true", help="Show centered intro title card before target cue, then morph into content layout")
     parser.add_argument("--intro-cue", type=int, default=1, choices=[1, 2, 3], help="Cue number (1, 2, or 3) to transition from intro card into content")
+    parser.add_argument("--intro-cover-mode", default="auto", choices=["auto", "card", "full"], help="Cover intro style: auto (full-frame if ratio matches within 5%), card, or full")
+    parser.add_argument("--intro-title-pos", default="bottom", choices=["top", "center", "bottom"], help="Title + speaker position on full-frame cover intro")
+    parser.add_argument("--no-intro-scrim", action="store_true", help="Disable gradient scrim behind text on full-frame cover intro")
+    parser.add_argument("--intro-hide-title", action="store_true", help="Hide title and speaker on full-frame cover intro (for pre-lettered covers)")
     parser.add_argument("--prev-photo-order", default="", help="Pipe-separated photo names/paths from the previous render to avoid repeating the same shuffle")
     args = parser.parse_args()
 
@@ -243,10 +257,14 @@ def main():
         base_layout = parts[0] if parts else "blend"
         if base_layout in ("cycle", "card"):
             base_layout = "card-left" if preview_mode == "long" else "card-top"
-        preview_layout = "intro-card" if args.intro_card else base_layout
         width, height, _, _, _, _, _ = layout_geometry(
             preview_mode,
-            base_layout if preview_layout == "intro-card" else preview_layout,
+            base_layout,
+        )
+        preview_layout = (
+            resolve_intro_layout(args.intro_cover_mode, photo_path, width, height)
+            if args.intro_card
+            else base_layout
         )
         theme = resolve_theme(args.theme, photo_path)
         bd = AnimatedBackdrop(
@@ -260,6 +278,9 @@ def main():
             speaker=(args.speaker or "").strip(),
             font_path=font_path,
             portrait_opacity=args.portrait_opacity,
+            intro_title_pos=args.intro_title_pos,
+            intro_scrim=not args.no_intro_scrim,
+            intro_hide_title=args.intro_hide_title,
         )
         img = bd.render_bg(0.0, cycle_secs=args.cycle_secs)
         out_p = Path(args.preview_frame)
@@ -310,6 +331,10 @@ def main():
             portrait_opacity=args.portrait_opacity,
             intro_card=args.intro_card,
             intro_cue=args.intro_cue,
+            intro_cover_mode=args.intro_cover_mode,
+            intro_title_pos=args.intro_title_pos,
+            intro_scrim=not args.no_intro_scrim,
+            intro_hide_title=args.intro_hide_title,
             photo_paths=photo_paths,
             subtitle_mode=args.subtitle_mode,
             text_align=args.text_align,

@@ -11,6 +11,7 @@ import numpy as np
 
 from .backdrop import AnimatedBackdrop
 from .cinema import CinemaSubtitleRenderer
+from .cover_intro import resolve_intro_layout, select_body_photos
 from .lyrics_compositor import (
     composite_lyrics_arr,
     composite_lyrics_gpu,
@@ -71,6 +72,10 @@ def generate_video(
     portrait_opacity: Optional[float] = None,
     intro_card: bool = False,
     intro_cue: int = 1,
+    intro_cover_mode: str = "auto",
+    intro_title_pos: str = "bottom",
+    intro_scrim: bool = True,
+    intro_hide_title: bool = False,
     photo_paths: Optional[List[Path]] = None,
     subtitle_mode: str = "lyrics",
     text_align: str = "",
@@ -114,7 +119,15 @@ def generate_video(
     print(f"[{mode}] Photos order: {photo_order_label}", flush=True)
     print(f"[{mode}] Initializing animated fluid backdrop (theme={theme['label']}, font={Path(font_path).name}, photos={len(photos_list)})...")
     has_full_bg = any(is_full_bg_layout(lay) for lay in layout_pool)
-    bg_photos = photos_list[1:] if (intro_card and len(photos_list) > 1 and has_full_bg) else photos_list
+    eff_intro_layout = (
+        resolve_intro_layout(intro_cover_mode, first_photo, width, height)
+        if intro_card
+        else ""
+    )
+    is_full_cover_intro = eff_intro_layout == "intro-full"
+    body_photos, bg_photos = select_body_photos(
+        photos_list, intro_card, is_full_cover_intro, has_full_bg
+    )
 
     intro_end = 0.0
     intro_trans_start = 0.0
@@ -128,8 +141,8 @@ def generate_video(
 
     period = max(5.0, cycle_secs)
     cycle_start = intro_end if intro_end > 0.4 else 0.0
-    base_slot_count = max(len(layout_pool), len(bg_photos))
-    if intro_card and len(photos_list) > 1 and has_full_bg:
+    base_slot_count = max(len(layout_pool), len(bg_photos), len(body_photos))
+    if intro_card and len(photos_list) > 1 and (is_full_cover_intro or has_full_bg):
         intro_slot_idx = 0
     else:
         intro_slot_idx = 1 if base_slot_count > 1 else 0
@@ -141,10 +154,10 @@ def generate_video(
     else:
         needed_slots = 1
 
-    photos_schedule = build_photo_cycle_sequence(photos_list, needed_slots)
+    photos_schedule = build_photo_cycle_sequence(body_photos, needed_slots)
     bg_photos_schedule = (
         build_photo_cycle_sequence(bg_photos, needed_slots)
-        if bg_photos is not photos_list
+        if bg_photos is not body_photos
         else photos_schedule
     )
 
@@ -176,11 +189,14 @@ def generate_video(
         intro_trans_start = max(0.0, intro_end - trans_dur)
         intro_bd = AnimatedBackdrop(
             width, height, first_photo,
-            mode=mode, theme=theme, layout="intro-card",
+            mode=mode, theme=theme, layout=eff_intro_layout or "intro-card",
             title=final_title, speaker=final_speaker, font_path=font_path,
             portrait_opacity=portrait_opacity,
+            intro_title_pos=intro_title_pos,
+            intro_scrim=intro_scrim,
+            intro_hide_title=intro_hide_title,
         )
-        print(f"[{mode}] Intro card enabled (cue #{cue_idx + 1}): 0.00s -> {intro_end:.2f}s (morph starts at {intro_trans_start:.2f}s)")
+        print(f"[{mode}] Intro cover enabled ({intro_bd.layout}, cue #{cue_idx + 1}): 0.00s -> {intro_end:.2f}s (morph starts at {intro_trans_start:.2f}s)")
 
     cinema_sub: Optional[CinemaSubtitleRenderer] = None
     layouts_by_w: Dict[int, List[RenderedCueLayout]] = {}
@@ -355,7 +371,7 @@ def generate_video(
                     alpha = (t - intro_trans_start) / trans_span
                     alpha = alpha * alpha * (3.0 - 2.0 * alpha)
                     if use_gpu_render and intro_bd.gpu_ready:
-                        if is_full_bg_layout(bd_target.layout):
+                        if intro_bd.layout == "intro-full" or is_full_bg_layout(bd_target.layout):
                             intro_t = intro_bd.render_bg_gpu(t, cycle_secs)
                             target_bg_t = bd_target.render_bg_gpu(t, cycle_secs)
                             sub_t = _composite_sub_gpu(
@@ -374,7 +390,7 @@ def generate_video(
                             )
                             frame_bytes = (morphed_t * (1.0 - alpha) + sub_t * alpha).clamp(0.0, 255.0)
                     else:
-                        if is_full_bg_layout(bd_target.layout):
+                        if intro_bd.layout == "intro-full" or is_full_bg_layout(bd_target.layout):
                             intro_arr = intro_bd.render_bg_arr(t, cycle_secs).astype(np.float32)
                             target_bg_arr = bd_target.render_bg_arr(t, cycle_secs)
                             sub_arr = _composite_sub_arr(

@@ -16,6 +16,11 @@ import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { playAlignNotificationSound } from "../../lib/align/notify";
 import { fileStem } from "../../lib/ambient/types";
+import {
+  DEFAULT_INTRO_COVER_CONFIG,
+  type IntroCoverMode,
+  type IntroTitlePosition,
+} from "../../lib/ambient/coverIntro";
 import type { TitleRuleMode } from "../../lib/ambient/title";
 import type { AspectRatioKey } from "../../lib/ambient/layouts";
 
@@ -64,6 +69,10 @@ export function VideoOutputColumn({
   const use9x16 = useAppStore((s) => s.videoUse9x16);
   const introCard = useAppStore((s) => s.videoIntroCard);
   const introCue = useAppStore((s) => s.videoIntroCue);
+  const introCoverMode = useAppStore((s) => s.videoIntroCoverMode);
+  const introTitlePos = useAppStore((s) => s.videoIntroTitlePos);
+  const introScrim = useAppStore((s) => s.videoIntroScrim);
+  const introHideTitle = useAppStore((s) => s.videoIntroHideTitle);
   const encoder = useAppStore((s) => s.videoEncoder);
   const title = useAppStore((s) => s.videoTitle);
   const speaker = useAppStore((s) => s.videoSpeaker);
@@ -103,6 +112,10 @@ export function VideoOutputColumn({
                 videoSpeaker: "",
                 videoIntroCard: true,
                 videoIntroCue: 1,
+                videoIntroCoverMode: DEFAULT_INTRO_COVER_CONFIG.coverMode,
+                videoIntroTitlePos: DEFAULT_INTRO_COVER_CONFIG.titlePos,
+                videoIntroScrim: DEFAULT_INTRO_COVER_CONFIG.scrim,
+                videoIntroHideTitle: DEFAULT_INTRO_COVER_CONFIG.hideTitle,
               })
             }
           >
@@ -214,6 +227,70 @@ export function VideoOutputColumn({
             </label>
           )}
         </div>
+        {introCard && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
+            <label className="step-inline">
+              <span>{t("video.introCoverModeLabel")}</span>
+              <select
+                value={introCoverMode}
+                disabled={running}
+                onChange={(e) =>
+                  setVideoField({
+                    videoIntroCoverMode: e.target.value as IntroCoverMode,
+                  })
+                }
+              >
+                <option value="auto">{t("video.introCoverAuto")}</option>
+                <option value="card">{t("video.introCoverCard")}</option>
+                <option value="full">{t("video.introCoverFull")}</option>
+              </select>
+            </label>
+            {introCoverMode !== "card" && (
+              <>
+                <label className="step-inline">
+                  <span>{t("video.introTitlePosLabel")}</span>
+                  <select
+                    value={introTitlePos}
+                    disabled={running || introHideTitle}
+                    onChange={(e) =>
+                      setVideoField({
+                        videoIntroTitlePos: e.target.value as IntroTitlePosition,
+                      })
+                    }
+                  >
+                    <option value="top">{t("video.introTitlePosTop")}</option>
+                    <option value="center">{t("video.introTitlePosCenter")}</option>
+                    <option value="bottom">{t("video.introTitlePosBottom")}</option>
+                  </select>
+                </label>
+                <div className="ambient-checks-row">
+                  <label className="ambient-check-item">
+                    <input
+                      type="checkbox"
+                      checked={introScrim}
+                      disabled={running || introHideTitle}
+                      onChange={(e) =>
+                        setVideoField({ videoIntroScrim: e.target.checked })
+                      }
+                    />
+                    <span>{t("video.introScrimLabel")}</span>
+                  </label>
+                  <label className="ambient-check-item">
+                    <input
+                      type="checkbox"
+                      checked={introHideTitle}
+                      disabled={running}
+                      onChange={(e) =>
+                        setVideoField({ videoIntroHideTitle: e.target.checked })
+                      }
+                    />
+                    <span>{t("video.introHideTitleLabel")}</span>
+                  </label>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       <div

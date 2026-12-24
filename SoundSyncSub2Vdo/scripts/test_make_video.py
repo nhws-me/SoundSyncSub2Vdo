@@ -1,17 +1,26 @@
 import random
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+import numpy as np
+from PIL import Image
 
 from make_video import (
     RANDOM_THEME_INTERVAL_MAX_SECS,
     RANDOM_THEME_INTERVAL_MIN_SECS,
     _theme_cycle_indices,
+    build_full_cover_frame,
     build_photo_cycle_sequence,
     build_theme_cycle_starts,
-    order_transition_layouts,
+    does_photo_match_aspect,
+    find_thai_font,
     order_photos_for_video,
+    order_transition_layouts,
     random_transition_motion,
+    resolve_intro_layout,
+    select_body_photos,
     transition_motion_shift,
 )
 
@@ -136,6 +145,105 @@ class ThemeCycleTests(unittest.TestCase):
         idx0, idx1, blend = _theme_cycle_indices({}, 35.0, 40.0, 2)
         self.assertEqual((idx0, idx1), (0, 1))
         self.assertAlmostEqual(blend, 0.5)
+
+
+class CoverIntroTests(unittest.TestCase):
+    def test_aspect_match_within_five_percent_tolerance(self):
+        self.assertTrue(does_photo_match_aspect(1920, 1080, 1920, 1080))
+        self.assertTrue(does_photo_match_aspect(1280, 720, 1920, 1080))
+        self.assertTrue(does_photo_match_aspect(1080, 1080, 1080, 1080))
+        self.assertTrue(does_photo_match_aspect(1080, 1920, 1080, 1920))
+        # +4% wider than 16:9 still matches within ±5%
+        self.assertTrue(does_photo_match_aspect(1996, 1080, 1920, 1080))
+        # +8% wider exceeds ±5%
+        self.assertFalse(does_photo_match_aspect(2074, 1080, 1920, 1080))
+        # 16:9 photo does not match 1:1 or 9:16
+        self.assertFalse(does_photo_match_aspect(1920, 1080, 1080, 1080))
+        self.assertFalse(does_photo_match_aspect(1920, 1080, 1080, 1920))
+        self.assertFalse(does_photo_match_aspect(0, 1080, 1920, 1080))
+
+    def test_resolve_intro_layout_auto_and_manual_overrides(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p_16x9 = Path(tmp) / "cover_16x9.png"
+            p_1x1 = Path(tmp) / "cover_1x1.png"
+            Image.new("RGB", (640, 360), (40, 80, 120)).save(p_16x9)
+            Image.new("RGB", (400, 400), (40, 80, 120)).save(p_1x1)
+
+            # Auto mode matches exact ratio and falls back to card otherwise
+            self.assertEqual(resolve_intro_layout("auto", p_16x9, 1920, 1080), "intro-full")
+            self.assertEqual(resolve_intro_layout("auto", p_16x9, 1080, 1080), "intro-card")
+            self.assertEqual(resolve_intro_layout("auto", p_16x9, 1080, 1920), "intro-card")
+            self.assertEqual(resolve_intro_layout("auto", p_1x1, 1080, 1080), "intro-full")
+
+            # Manual overrides force card or full regardless of ratio
+            self.assertEqual(resolve_intro_layout("card", p_16x9, 1920, 1080), "intro-card")
+            self.assertEqual(resolve_intro_layout("full", p_16x9, 1080, 1920), "intro-full")
+
+    def test_select_body_photos_keeps_full_cover_intro_only_when_multiple_photos(self):
+        photos = [Path("cover.jpg"), Path("p2.jpg"), Path("p3.jpg")]
+        # Full-frame cover with >1 photos excludes photos[0] across ALL body layouts
+        body_non_bg, bg_non_bg = select_body_photos(
+            photos, intro_card=True, is_full_cover_intro=True, has_full_bg=False
+        )
+        self.assertEqual(body_non_bg, photos[1:])
+        self.assertEqual(bg_non_bg, photos[1:])
+
+        body_bg, bg_bg = select_body_photos(
+            photos, intro_card=True, is_full_cover_intro=True, has_full_bg=True
+        )
+        self.assertEqual(body_bg, photos[1:])
+        self.assertEqual(bg_bg, photos[1:])
+
+        # Single photo is reused for the body
+        single = [Path("only.jpg")]
+        body_single, bg_single = select_body_photos(
+            single, intro_card=True, is_full_cover_intro=True, has_full_bg=False
+        )
+        self.assertEqual(body_single, single)
+        self.assertEqual(bg_single, single)
+
+        # Classic intro-card keeps photos[0] in non-full-bg body layouts
+        body_classic, bg_classic = select_body_photos(
+            photos, intro_card=True, is_full_cover_intro=False, has_full_bg=False
+        )
+        self.assertEqual(body_classic, photos)
+        self.assertEqual(bg_classic, photos)
+
+    def test_build_full_cover_frame_hide_title_scrim_and_positions(self):
+        font_path = find_thai_font(None, "sarabun")
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "cover.png"
+            # Uniform mid-bright canvas so scrim and text changes are unambiguous
+            Image.new("RGB", (640, 360), (180, 180, 180)).save(p)
+
+            hidden = build_full_cover_frame(
+                640, 360, p, mode="long", title="บททดสอบ", speaker="ผู้บรรยาย",
+                font_path=font_path, title_pos="bottom", scrim=True, hide_title=True,
+            )
+            self.assertEqual(hidden.shape, (360, 640, 3))
+            self.assertAlmostEqual(float(np.mean(hidden)), 180.0, delta=0.5)
+
+            with_scrim_bottom = build_full_cover_frame(
+                640, 360, p, mode="long", title="บททดสอบ", speaker="ผู้บรรยาย",
+                font_path=font_path, title_pos="bottom", scrim=True, hide_title=False,
+            )
+            no_scrim_bottom = build_full_cover_frame(
+                640, 360, p, mode="long", title="บททดสอบ", speaker="ผู้บรรยาย",
+                font_path=font_path, title_pos="bottom", scrim=False, hide_title=False,
+            )
+            with_scrim_top = build_full_cover_frame(
+                640, 360, p, mode="long", title="บททดสอบ", speaker="ผู้บรรยาย",
+                font_path=font_path, title_pos="top", scrim=True, hide_title=False,
+            )
+
+            # Bottom scrim darkens bottom quarter more than top quarter
+            self.assertLess(float(np.mean(with_scrim_bottom[-60:, :, :])), float(np.mean(with_scrim_bottom[:60, :, :])))
+            # Top scrim darkens top quarter more than bottom quarter
+            self.assertLess(float(np.mean(with_scrim_top[:60, :, :])), float(np.mean(with_scrim_top[-60:, :, :])))
+            # Scrim ON is darker in the bottom band than scrim OFF
+            self.assertLess(float(np.mean(with_scrim_bottom[-60:, :, :])), float(np.mean(no_scrim_bottom[-60:, :, :])))
+            # Even with scrim OFF, text + drop shadow modifies the frame compared to hidden
+            self.assertGreater(float(np.max(np.abs(no_scrim_bottom - hidden))), 20.0)
 
 
 if __name__ == "__main__":

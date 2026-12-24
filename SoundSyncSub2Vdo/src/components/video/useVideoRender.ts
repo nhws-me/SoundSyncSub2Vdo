@@ -67,6 +67,10 @@ export function useVideoRender({
   const subtitle9x16 = useAppStore((s) => s.videoSubtitle9x16);
   const introCard = useAppStore((s) => s.videoIntroCard);
   const introCue = useAppStore((s) => s.videoIntroCue);
+  const introCoverMode = useAppStore((s) => s.videoIntroCoverMode);
+  const introTitlePos = useAppStore((s) => s.videoIntroTitlePos);
+  const introScrim = useAppStore((s) => s.videoIntroScrim);
+  const introHideTitle = useAppStore((s) => s.videoIntroHideTitle);
   const font = useAppStore((s) => s.videoFont);
   const cycleSecs = useAppStore((s) => s.videoCycleSecs);
   const encoder = useAppStore((s) => s.videoEncoder);
@@ -217,6 +221,10 @@ export function useVideoRender({
                 encoder,
                 introCard,
                 introCue,
+                introCoverMode,
+                introTitlePos,
+                introScrim,
+                introHideTitle,
                 prevPhotoOrder: lastRenderedPhotoOrder,
               },
             );
@@ -321,6 +329,10 @@ export function useVideoRender({
               encoder,
               introCard,
               introCue,
+              introCoverMode,
+              introTitlePos,
+              introScrim,
+              introHideTitle,
               prevPhotoOrder: lastRenderedPhotoOrder,
             },
           );
@@ -395,6 +407,10 @@ export function useVideoRender({
         speaker,
         cycleSecs,
         introCard,
+        introCoverMode,
+        introTitlePos,
+        introScrim,
+        introHideTitle,
       });
       setPreviewDataUrl(dataUrl);
     } catch (e) {

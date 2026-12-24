@@ -23,6 +23,7 @@ import {
   type Settings,
 } from "./settings";
 import { INITIAL_VIDEO_STATE, type VideoSliceState } from "./videoDefaults";
+import { saveIntroCoverPrefs } from "../lib/ambient/coverIntro";
 import {
   createBlockActions,
   type BlockHistory,
@@ -248,7 +249,23 @@ export const useAppStore = create<AppState>((set) => ({
   setAlignProgress: (alignProgress) => set({ alignProgress }),
   setSubtitlePath: (subtitlePath) => set({ subtitlePath }),
   setBatchField: (patch) => set(patch),
-  setVideoField: (patch) => set(patch),
+  setVideoField: (patch) =>
+    set((s) => {
+      if (
+        patch.videoIntroCoverMode !== undefined ||
+        patch.videoIntroTitlePos !== undefined ||
+        patch.videoIntroScrim !== undefined ||
+        patch.videoIntroHideTitle !== undefined
+      ) {
+        saveIntroCoverPrefs({
+          coverMode: patch.videoIntroCoverMode ?? s.videoIntroCoverMode,
+          titlePos: patch.videoIntroTitlePos ?? s.videoIntroTitlePos,
+          scrim: patch.videoIntroScrim ?? s.videoIntroScrim,
+          hideTitle: patch.videoIntroHideTitle ?? s.videoIntroHideTitle,
+        });
+      }
+      return patch;
+    }),
   // Starting a run clears any stop left over from the previous one.
   setTranslating: (translating) =>
     set(
