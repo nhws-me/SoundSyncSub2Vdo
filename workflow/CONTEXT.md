@@ -50,7 +50,7 @@ src/
     updater/      semver & update status helpers
     youtube/      templates, upload queue, upload prefs
   state/
-    store.ts      Zustand store (media, blocks, settings, UI/video/batch state)
+    store.ts      Zustand store (composes settings.ts, videoDefaults.ts, blockActions.ts, settingsActions.ts)
     openFiles.ts  shared file-open handler
     toasts.ts     toast notifications store
     useT.ts       i18n hook
@@ -60,6 +60,13 @@ src/
                   SettingsDialog, ProviderLogo, BatchAlignDialog, BatchVideoDialog,
                   YouTubeUploadFloat, Toasts, AboutDialog, UpdateModal,
                   FfmpegSetupModal, TimeField, Splitter
+    align/        AlignPanel subcomponents & hooks: useAlignRunner, batchAlignRunner,
+                  AlignModals (transcript, saved SRT, vocab, inline status)
+    settings/     SettingsDialog subcomponents: ProviderFields, SettingsAdvancedTab,
+                  SettingsAccountsTab, SettingsGeneralTab, SettingsModelTabs
+    sound/        SoundSubTab subcomponents & hooks: useClipPreview,
+                  useSoundSidebarResize, SoundSubToolbar, SoundSubTable,
+                  SoundSubMediaPanel, SoundSubExportPanel
     video/        VideoTab subcomponents & hooks: constants, LayoutWireframe,
                   VideoTabToolbarActions, AspectConfigCard, AspectSubtitleSection,
                   VideoStylePresetsBar, VideoOutputColumn, VideoPreviewModal,

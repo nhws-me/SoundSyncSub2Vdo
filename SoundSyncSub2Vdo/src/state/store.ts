@@ -1,85 +1,10 @@
 import { create } from "zustand";
-import {
-  LEGACY_STORAGE_KEYS,
-  STORAGE_KEYS,
-  migrateLegacyStorage,
-} from "../lib/storage/migrate";
+import { LEGACY_STORAGE_KEYS } from "../lib/storage/migrate";
 import type { SubtitleBlock } from "../lib/blocks/types";
-import {
-  mergeWithPrevious,
-  mergeWithNext,
-  splitBlock,
-  cutBlockAtCaret,
-  setBlockTimes,
-  updateBlockText,
-  updateBlockTranslation,
-  removeBlock,
-  sameBlockList,
-} from "../lib/blocks/ops";
-import {
-  emptyHistory,
-  record,
-  redo as redoStep,
-  undo as undoStep,
-  type History,
-} from "../lib/history/stack";
-import { applyTranslations, stripLanguage } from "../lib/translate/batch";
-import {
-  DEFAULT_TRANSLATION,
-  type TranslationSettings,
-} from "../lib/translate/types";
-import {
-  DEFAULT_TRANSCRIPTION,
-  type TranscriptionSettings,
-} from "../lib/transcribe/types";
-import {
-  DEFAULT_BUDGET,
-  type BudgetSettings,
-} from "../lib/budget/usage";
-import {
-  DEFAULT_BATCH_OPTIONS,
-  type BatchItem,
-  type BatchOptions,
-} from "../lib/batch/queue";
-import {
-  DEFAULT_ALIGNMENT,
-  type AlignmentSettings,
-} from "../lib/align/types";
-import {
-  DEFAULT_LONG_STYLE,
-  DEFAULT_SHORT_STYLE,
-  type AmbientFontId,
-  type AmbientStyleConfig,
-} from "../lib/ambient/types";
-import { DEFAULT_LAYOUTS_BY_ASPECT } from "../lib/ambient/layouts";
-import {
-  defaultSubtitleConfigForAspect,
-  type SubtitleDisplayConfig,
-} from "../lib/ambient/subtitleMode";
-import type { BatchVideoItem } from "../lib/ambient/batch";
-import type { ModelProfile } from "../lib/profiles";
-import {
-  DEFAULT_CAPTION_LAYERS,
-  makeCaptionLayer,
-  nextLayerPosY,
-  normalizeLayer,
-  type CaptionLayer,
-} from "../lib/captions/types";
-import {
-  DEFAULT_EXPORT_PATTERN,
-  DEFAULT_EXPORT_PREFIX,
-} from "../lib/srt/naming";
-import { isUiLanguage, type TKey, type UiLanguage } from "../lib/i18n";
-import {
-  DEFAULT_UI_SCALE,
-  isThemeMode,
-  isUiFontId,
-  isUiScale,
-  type ThemeMode,
-  type UiFontId,
-  type UiScale,
-} from "../lib/theme";
-import { migrateLegacySettings } from "../lib/settings/legacy";
+import { emptyHistory } from "../lib/history/stack";
+import type { BatchItem } from "../lib/batch/queue";
+import type { BatchAlignItem } from "../lib/align/batch";
+import type { TKey } from "../lib/i18n";
 import { getSetting, setSetting } from "../lib/db/projects";
 import {
   createInitialUpdateState,
@@ -89,6 +14,29 @@ import type {
   FfmpegDownloadProgress,
   FfmpegStatus,
 } from "../lib/audio/tauri";
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_KEY,
+  loadSettings,
+  mergeSettings,
+  type Layout,
+  type Settings,
+} from "./settings";
+import { INITIAL_VIDEO_STATE, type VideoSliceState } from "./videoDefaults";
+import {
+  createBlockActions,
+  type BlockHistory,
+  type BlockSliceActions,
+  type BlockSliceState,
+} from "./blockActions";
+import {
+  createSettingsActions,
+  type SettingsSliceActions,
+  type SettingsSliceState,
+} from "./settingsActions";
+
+export { DEFAULT_SETTINGS, mergeSettings, type Layout, type Settings };
+export type { BlockHistory };
 
 export type LogStatus = "info" | "run" | "ok" | "err";
 
@@ -99,210 +47,20 @@ export interface LogEntry {
   status: LogStatus;
 }
 
-/** `top` stacks the player above the blocks; `side` puts it in a column, which suits 9:16 video. */
-export type Layout = "top" | "side";
-
-export interface Settings {
-  transcription: TranscriptionSettings;
-  layout: Layout;
-  /** Color theme; `system` follows the OS preference live. */
-  theme: ThemeMode;
-  /** UI font preset across the entire app. */
-  uiFont: UiFontId;
-  /** UI density / scale across the entire app (`compact` | `normal` | `large`). */
-  uiScale: UiScale;
-  /** Width of the player column in the `side` layout, pixels. */
-  sidebarWidth: number;
-  /** Width of the process log column, pixels. */
-  processWidth: number;
-  /** Max height of the video in the `top` layout, pixels. */
-  mediaHeight: number;
-  /** Language of the app's own interface. */
-  uiLanguage: UiLanguage;
-  /** Show the translated lines under each block's source text. */
-  showTranslations: boolean;
-  /** Languages stacked under the source line on the video overlay. */
-  overlayLanguages: string[];
-  /** Prepended verbatim to every exported file name. */
-  exportPrefix: string;
-  /** Token pattern for exported file names — see `lib/srt/naming.ts`. */
-  exportPattern: string;
-  translation: TranslationSettings;
-  /** Saved model/prompt bundles; local-only, never exported. */
-  profiles: ModelProfile[];
-  /** Stacked caption lines burned in by the Caption Studio. */
-  captionLayers: CaptionLayer[];
-  /** Monthly API budget cap and token pricing. */
-  budget: BudgetSettings;
-  /** Default options for the Batch Queue dialog. */
-  batchOptions: BatchOptions;
-  /** Local forced-alignment settings (faster-whisper / Whisper HTTP). */
-  alignment: AlignmentSettings;
-  /** Show or hide the audio waveform in PlayerPane. */
-  showWaveform: boolean;
-  /** Show or hide the right-side Process log panel. */
-  showProcessPanel: boolean;
-  /** Optional YouTube Data API v3 upload settings. */
-  youtube?: {
-    clientId: string;
-    clientSecret: string;
-    defaultPrivacy: "private" | "unlisted" | "public";
-    defaultTags: string;
-    defaultDescription: string;
-  };
-  /** Default caption & hashtags for TikTok uploads (separate from YouTube). */
-  tiktok?: {
-    defaultCaption: string;
-    defaultHashtags: string;
-  };
-}
-
-const SETTINGS_KEY = STORAGE_KEYS.SETTINGS;
-
-export const DEFAULT_SETTINGS: Settings = {
-  transcription: DEFAULT_TRANSCRIPTION,
-  layout: "top",
-  theme: "clean-sky",
-  uiFont: "leelawadee",
-  uiScale: DEFAULT_UI_SCALE,
-  sidebarWidth: 360,
-  processWidth: 320,
-  mediaHeight: 260,
-  uiLanguage: detectUiLanguage(),
-  showTranslations: true,
-  overlayLanguages: [],
-  exportPrefix: DEFAULT_EXPORT_PREFIX,
-  exportPattern: DEFAULT_EXPORT_PATTERN,
-  translation: DEFAULT_TRANSLATION,
-  profiles: [],
-  captionLayers: DEFAULT_CAPTION_LAYERS,
-  budget: DEFAULT_BUDGET,
-  batchOptions: DEFAULT_BATCH_OPTIONS,
-  alignment: DEFAULT_ALIGNMENT,
-  showWaveform: true,
-  showProcessPanel: true,
-  youtube: {
-    clientId: "",
-    clientSecret: "",
-    defaultPrivacy: "private",
-    defaultTags: "ธรรมะ, เคสสตั๊ดดี้",
-    defaultDescription: "",
-  },
-  tiktok: {
-    defaultCaption: "",
-    defaultHashtags: "#ธรรมะ #เคสสตั๊ดดี้",
-  },
-};
-
-/** First run follows the OS language when the app is available in it. */
-function detectUiLanguage(): UiLanguage {
-  const tag = (globalThis.navigator?.language ?? "en").slice(0, 2).toLowerCase();
-  return isUiLanguage(tag) ? tag : "en";
-}
-
-/**
- * Read caption layers out of a stored snapshot: the new array as-is (each
- * layer filled to the full shape), or the pre-0.4 single `captionStyle` object
- * wrapped in a one-element list, or the default.
- */
-function migrateCaptionLayers(
-  current: Partial<Settings> & Record<string, unknown>,
-  base: Settings,
-): CaptionLayer[] {
-  if (Array.isArray(current.captionLayers)) {
-    const layers = current.captionLayers.map(normalizeLayer);
-    return layers.length > 0 ? layers : base.captionLayers;
-  }
-  const legacy = current.captionStyle as Partial<CaptionLayer> | undefined;
-  if (legacy && typeof legacy === "object") return [normalizeLayer(legacy)];
-  return base.captionLayers;
-}
-
-/**
- * Shallow-merge would replace the whole `translation` object when a stored
- * snapshot predates a field, so nested settings are merged one level deeper.
- */
-export function mergeSettings(
-  base: Settings,
-  patch: Partial<Settings> | null | undefined,
-): Settings {
-  if (!patch) return base;
-  const current = migrateLegacySettings(
-    patch as Partial<Settings> & Record<string, unknown>,
-  );
-  const merged = {
-    ...base,
-    ...current,
-    transcription: { ...base.transcription, ...(current.transcription ?? {}) },
-    translation: { ...base.translation, ...(current.translation ?? {}) },
-    captionLayers: migrateCaptionLayers(current, base),
-    budget: {
-      ...base.budget,
-      ...(current.budget ?? {}),
-      pricing: {
-        ...base.budget.pricing,
-        ...(current.budget?.pricing ?? {}),
-      },
-    },
-    batchOptions: { ...base.batchOptions, ...(current.batchOptions ?? {}) },
-    alignment: { ...base.alignment, ...(current.alignment ?? {}) },
-    youtube: base.youtube
-      ? { ...base.youtube, ...(current.youtube ?? {}) }
-      : current.youtube,
-    tiktok: base.tiktok
-      ? { ...base.tiktok, ...(current.tiktok ?? {}) }
-      : current.tiktok,
-  };
-  // A stored snapshot could carry anything; the attribute ends up on <html>.
-  if (!isThemeMode(merged.theme)) merged.theme = base.theme;
-  if (!isUiFontId(merged.uiFont)) merged.uiFont = base.uiFont;
-  if (!isUiScale(merged.uiScale)) merged.uiScale = base.uiScale;
-  return merged;
-}
-
-/**
- * Synchronous first paint comes from `localStorage`; SQLite is the durable copy
- * and overrides it right after launch (see `hydrateSettings`).
- */
-function loadSettings(): Settings {
-  migrateLegacyStorage();
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    return raw
-      ? mergeSettings(DEFAULT_SETTINGS, JSON.parse(raw) as Partial<Settings>)
-      : DEFAULT_SETTINGS;
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-function persistSettings(settings: Settings) {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  } catch {
-    /* private mode — SQLite still has it */
-  }
-  // Fire-and-forget: outside Tauri (plain `bun run dev`) there is no backend.
-  void setSetting(SETTINGS_KEY, JSON.stringify(settings)).catch(() => {});
-}
-
 export type MediaKind = "video" | "audio";
-
-/**
- * Undo history over the block list. Labels are dictionary keys so the buttons
- * can name what they are about to undo in the interface's own language.
- */
-export type BlockHistory = History<SubtitleBlock[], TKey>;
 
 /** Which view fills the workspace zone: 1. Subtitles, 2. Audio Clips, 3. Video. */
 export type WorkspaceTab = "blocks" | "video";
 
-interface AppState {
+interface AppState
+  extends BlockSliceState,
+    BlockSliceActions,
+    SettingsSliceState,
+    SettingsSliceActions,
+    VideoSliceState {
   mediaPath: string | null;
   mediaUrl: string | null;
   mediaKind: MediaKind;
-  blocks: SubtitleBlock[];
-  selectedBlockIds: string[];
   log: LogEntry[];
   generating: boolean;
   progress: { done: number; total: number } | null;
@@ -315,63 +73,20 @@ interface AppState {
   batchRunning: boolean;
   batchStopping: boolean;
   batchStartRequested: boolean;
-  batchAlignItems: import("../lib/align/batch").BatchAlignItem[];
+  batchAlignItems: BatchAlignItem[];
   batchAlignMode: "txt2srt" | "mediaApi";
   batchAlignDelaySec: number;
   batchAlignRunning: boolean;
   batchAlignStopping: boolean;
-  videoAudioPath: string;
-  videoPhotoPath: string;
-  videoPhotoPaths: string[];
-  videoUse16x9: boolean;
-  videoUse1x1: boolean;
-  videoUse9x16: boolean;
-  videoLayouts16x9: string[];
-  videoLayouts1x1: string[];
-  videoLayouts9x16: string[];
-  videoThemes16x9: string[];
-  videoThemes1x1: string[];
-  videoThemes9x16: string[];
-  videoStyle16x9: AmbientStyleConfig;
-  videoStyle1x1: AmbientStyleConfig;
-  videoStyle9x16: AmbientStyleConfig;
-  videoSubtitle16x9: SubtitleDisplayConfig;
-  videoSubtitle1x1: SubtitleDisplayConfig;
-  videoSubtitle9x16: SubtitleDisplayConfig;
-  videoIntroCard: boolean;
-  videoIntroCue: 1 | 2 | 3;
-  videoFont: AmbientFontId;
-  videoCycleSecs: number;
-  videoEncoder: "auto" | "nvenc" | "cpu";
-  videoTitle: string;
-  videoSpeaker: string;
-  videoOutDir: string;
-  videoOutName: string;
-  videoStripEpisodePrefix: boolean;
-  videoTitleMode: import("../lib/ambient/title").TitleRuleMode;
-  videoTitleDelimiter: string;
-  videoNotifySound: boolean;
-  videoFps: number;
-  videoRunning: boolean;
-  videoStopping: boolean;
-  videoStopRequested: boolean;
-  videoProgress: { pct: number; label: string } | null;
-  videoBatchItems: BatchVideoItem[];
-  videoBatchDialogOpen: boolean;
   translating: boolean;
   translateProgress: { done: number; total: number } | null;
   workspaceTab: WorkspaceTab;
-  /** Caption layer being edited / highlighted in the studio, by id. */
-  captionSelectedLayer: string | null;
   exporting: boolean;
   /** Seconds done / total while ffmpeg burns captions. */
   exportProgress: { done: number; total: number } | null;
   /** Polled by the run between requests; see `requestStopTranslation`. */
   translateStopRequested: boolean;
   currentTime: number;
-  /** Snapshots of the block list, one per edit; see `lib/history/stack.ts`. */
-  history: BlockHistory;
-  settings: Settings;
   /** Row id of the open project, or null when nothing has been saved yet. */
   projectId: number | null;
   projectName: string;
@@ -415,97 +130,14 @@ interface AppState {
       >
     >,
   ) => void;
-  setVideoField: (
-    patch: Partial<
-      Pick<
-        AppState,
-        | "videoPhotoPath"
-        | "videoAudioPath"
-        | "videoPhotoPaths"
-        | "videoUse16x9"
-        | "videoUse1x1"
-        | "videoUse9x16"
-        | "videoLayouts16x9"
-        | "videoLayouts1x1"
-        | "videoLayouts9x16"
-        | "videoThemes16x9"
-        | "videoThemes1x1"
-        | "videoThemes9x16"
-        | "videoStyle16x9"
-        | "videoStyle1x1"
-        | "videoStyle9x16"
-        | "videoSubtitle16x9"
-        | "videoSubtitle1x1"
-        | "videoSubtitle9x16"
-        | "videoIntroCard"
-        | "videoIntroCue"
-        | "videoFont"
-        | "videoCycleSecs"
-        | "videoEncoder"
-        | "videoTitle"
-        | "videoSpeaker"
-        | "videoOutDir"
-        | "videoOutName"
-        | "videoStripEpisodePrefix"
-        | "videoTitleMode"
-        | "videoTitleDelimiter"
-        | "videoNotifySound"
-        | "videoFps"
-        | "videoRunning"
-        | "videoStopping"
-        | "videoStopRequested"
-        | "videoProgress"
-        | "videoBatchItems"
-        | "videoBatchDialogOpen"
-      >
-    >,
-  ) => void;
+  setVideoField: (patch: Partial<VideoSliceState>) => void;
   setTranslating: (v: boolean) => void;
   setTranslateProgress: (p: { done: number; total: number } | null) => void;
   setWorkspaceTab: (tab: WorkspaceTab) => void;
   setExporting: (v: boolean) => void;
   setExportProgress: (p: { done: number; total: number } | null) => void;
-  updateCaptionLayer: (id: string, patch: Partial<CaptionLayer>) => void;
-  addCaptionLayer: (language: string) => void;
-  removeCaptionLayer: (id: string) => void;
-  resetCaptionLayer: (id: string) => void;
-  selectCaptionLayer: (id: string) => void;
   requestStopTranslation: () => void;
   setCurrentTime: (t: number) => void;
-  setBlocks: (blocks: SubtitleBlock[]) => void;
-  toggleBlockSelected: (id: string) => void;
-  selectAllBlocks: () => void;
-  clearBlockSelection: () => void;
-  invertBlockSelection: () => void;
-  editText: (id: string, text: string) => void;
-  editTranslation: (id: string, lang: string, text: string) => void;
-  applyTranslationBatch: (
-    lang: string,
-    indices: number[],
-    results: Map<number, string>,
-  ) => void;
-  dropLanguage: (lang: string) => void;
-  mergePrev: (id: string) => void;
-  mergeNext: (id: string) => void;
-  split: (id: string, wordIndex?: number) => void;
-  cutAtCaret: (id: string, caret: number | null) => void;
-  setTimes: (id: string, start: number, end: number) => void;
-  remove: (id: string) => void;
-  /** Replace the whole list in one undoable step (replace-all, batch retiming). */
-  applyBulkEdit: (blocks: SubtitleBlock[], label?: TKey) => void;
-  undo: () => void;
-  redo: () => void;
-  saveSettings: (s: Settings) => void;
-  setLayout: (layout: Layout) => void;
-  setTheme: (theme: ThemeMode) => void;
-  setUiFont: (uiFont: UiFontId) => void;
-  setUiScale: (uiScale: UiScale) => void;
-  setShowWaveform: (v: boolean) => void;
-  setShowProcessPanel: (v: boolean) => void;
-  setPaneWidth: (
-    pane: "sidebarWidth" | "processWidth" | "mediaHeight",
-    px: number,
-  ) => void;
   setProject: (id: number | null, name: string) => void;
   setEnv: (env: Partial<AppState["env"]>) => void;
   setUpdateModalOpen: (open: boolean) => void;
@@ -520,25 +152,6 @@ interface AppState {
 }
 
 let logId = 0;
-
-/**
- * One undoable edit: record the list as it was, then swap in the new one.
- * A change that leaves every value where it was records nothing, so undo never
- * has a step that does nothing visible. `coalesce` groups a run of changes —
- * keystrokes in one block, a burst of arrow-key nudges — into a single step.
- */
-function edit(
-  state: Pick<AppState, "blocks" | "history">,
-  next: SubtitleBlock[],
-  label: TKey,
-  coalesce: string | null = null,
-): Partial<AppState> {
-  if (sameBlockList(state.blocks, next)) return {};
-  return {
-    blocks: next,
-    history: record(state.history, state.blocks, label, { coalesce }),
-  };
-}
 
 export const useAppStore = create<AppState>((set) => ({
   mediaPath: null,
@@ -563,44 +176,7 @@ export const useAppStore = create<AppState>((set) => ({
   batchAlignDelaySec: 45,
   batchAlignRunning: false,
   batchAlignStopping: false,
-  videoAudioPath: "",
-  videoPhotoPath: "",
-  videoPhotoPaths: [],
-  videoUse16x9: true,
-  videoUse1x1: true,
-  videoUse9x16: true,
-  videoLayouts16x9: [...DEFAULT_LAYOUTS_BY_ASPECT["16:9"]],
-  videoLayouts1x1: [...DEFAULT_LAYOUTS_BY_ASPECT["1:1"]],
-  videoLayouts9x16: [...DEFAULT_LAYOUTS_BY_ASPECT["9:16"]],
-  videoThemes16x9: ["procedural"],
-  videoThemes1x1: ["procedural"],
-  videoThemes9x16: ["procedural"],
-  videoStyle16x9: DEFAULT_LONG_STYLE,
-  videoStyle1x1: DEFAULT_SHORT_STYLE,
-  videoStyle9x16: DEFAULT_SHORT_STYLE,
-  videoSubtitle16x9: defaultSubtitleConfigForAspect("16:9"),
-  videoSubtitle1x1: defaultSubtitleConfigForAspect("1:1"),
-  videoSubtitle9x16: defaultSubtitleConfigForAspect("9:16"),
-  videoIntroCard: true,
-  videoIntroCue: 1,
-  videoFont: "sarabun",
-  videoCycleSecs: 45,
-  videoEncoder: "auto",
-  videoTitle: "",
-  videoSpeaker: "",
-  videoOutDir: "",
-  videoOutName: "",
-  videoStripEpisodePrefix: false,
-  videoTitleMode: "full",
-  videoTitleDelimiter: "",
-  videoNotifySound: true,
-  videoFps: 30,
-  videoRunning: false,
-  videoStopping: false,
-  videoStopRequested: false,
-  videoProgress: null,
-  videoBatchItems: [],
-  videoBatchDialogOpen: false,
+  ...INITIAL_VIDEO_STATE,
   translating: false,
   translateProgress: null,
   workspaceTab: "blocks",
@@ -621,6 +197,9 @@ export const useAppStore = create<AppState>((set) => ({
   ffmpegDownloading: false,
   ffmpegDownloadProgress: null,
   ffmpegDownloadError: null,
+
+  ...createBlockActions(set),
+  ...createSettingsActions(set),
 
   setMedia: (path, url, kind) =>
     set({
@@ -672,187 +251,17 @@ export const useAppStore = create<AppState>((set) => ({
   setVideoField: (patch) => set(patch),
   // Starting a run clears any stop left over from the previous one.
   setTranslating: (translating) =>
-    set(translating ? { translating, translateStopRequested: false } : { translating }),
+    set(
+      translating
+        ? { translating, translateStopRequested: false }
+        : { translating },
+    ),
   setTranslateProgress: (translateProgress) => set({ translateProgress }),
   setWorkspaceTab: (workspaceTab) => set({ workspaceTab }),
   setExporting: (exporting) => set({ exporting }),
   setExportProgress: (exportProgress) => set({ exportProgress }),
-  updateCaptionLayer: (id, patch) =>
-    set((s) => {
-      const settings = {
-        ...s.settings,
-        captionLayers: s.settings.captionLayers.map((l) =>
-          l.id === id ? { ...l, ...patch } : l,
-        ),
-      };
-      persistSettings(settings);
-      return { settings };
-    }),
-  addCaptionLayer: (language) =>
-    set((s) => {
-      const layer = makeCaptionLayer({
-        language,
-        posY: nextLayerPosY(s.settings.captionLayers),
-      });
-      const settings = {
-        ...s.settings,
-        captionLayers: [...s.settings.captionLayers, layer],
-      };
-      persistSettings(settings);
-      return { settings, captionSelectedLayer: layer.id };
-    }),
-  removeCaptionLayer: (id) =>
-    set((s) => {
-      // Never leave the studio with nothing to style.
-      const rest = s.settings.captionLayers.filter((l) => l.id !== id);
-      const captionLayers = rest.length > 0 ? rest : [makeCaptionLayer()];
-      const settings = { ...s.settings, captionLayers };
-      persistSettings(settings);
-      return {
-        settings,
-        captionSelectedLayer:
-          s.captionSelectedLayer === id ? captionLayers[0].id : s.captionSelectedLayer,
-      };
-    }),
-  selectCaptionLayer: (captionSelectedLayer) => set({ captionSelectedLayer }),
-  resetCaptionLayer: (id) =>
-    set((s) => {
-      const settings = {
-        ...s.settings,
-        captionLayers: s.settings.captionLayers.map((l) =>
-          l.id === id
-            ? makeCaptionLayer({ id: l.id, language: l.language, posY: l.posY })
-            : l,
-        ),
-      };
-      persistSettings(settings);
-      return { settings };
-    }),
   requestStopTranslation: () => set({ translateStopRequested: true }),
   setCurrentTime: (currentTime) => set({ currentTime }),
-  // A fresh list (open, generate) belongs to another document: nothing before
-  // it is worth stepping back into.
-  setBlocks: (blocks) =>
-    set({
-      blocks,
-      selectedBlockIds: [],
-      history: emptyHistory<SubtitleBlock[], TKey>(),
-    }),
-  toggleBlockSelected: (id) =>
-    set((s) => ({
-      selectedBlockIds: s.selectedBlockIds.includes(id)
-        ? s.selectedBlockIds.filter((x) => x !== id)
-        : [...s.selectedBlockIds, id],
-    })),
-  selectAllBlocks: () =>
-    set((s) => ({ selectedBlockIds: s.blocks.map((b) => b.id) })),
-  clearBlockSelection: () => set({ selectedBlockIds: [] }),
-  invertBlockSelection: () =>
-    set((s) => {
-      const sel = new Set(s.selectedBlockIds);
-      return {
-        selectedBlockIds: s.blocks.filter((b) => !sel.has(b.id)).map((b) => b.id),
-      };
-    }),
-  applyBulkEdit: (blocks, label = "history.bulk") =>
-    set((s) => edit(s, blocks, label)),
-  undo: () =>
-    set((s) => {
-      const step = undoStep(s.history, s.blocks);
-      return step ? { blocks: step.state, history: step.history } : {};
-    }),
-  redo: () =>
-    set((s) => {
-      const step = redoStep(s.history, s.blocks);
-      return step ? { blocks: step.state, history: step.history } : {};
-    }),
-  editText: (id, text) =>
-    set((s) =>
-      edit(s, updateBlockText(s.blocks, id, text), "history.text", `text:${id}`),
-    ),
-  editTranslation: (id, lang, text) =>
-    set((s) =>
-      edit(
-        s,
-        updateBlockTranslation(s.blocks, id, lang, text),
-        "history.translationText",
-        `translation:${id}:${lang}`,
-      ),
-    ),
-  applyTranslationBatch: (lang, indices, results) =>
-    set((s) =>
-      edit(
-        s,
-        applyTranslations(s.blocks, lang, indices, results),
-        "history.translate",
-      ),
-    ),
-  dropLanguage: (lang) =>
-    set((s) => edit(s, stripLanguage(s.blocks, lang), "history.dropLanguage")),
-  mergePrev: (id) =>
-    set((s) => edit(s, mergeWithPrevious(s.blocks, id), "history.merge")),
-  mergeNext: (id) =>
-    set((s) => edit(s, mergeWithNext(s.blocks, id), "history.merge")),
-  split: (id, wordIndex) =>
-    set((s) => edit(s, splitBlock(s.blocks, id, wordIndex), "history.cut")),
-  cutAtCaret: (id, caret) =>
-    set((s) => edit(s, cutBlockAtCaret(s.blocks, id, caret), "history.cut")),
-  setTimes: (id, start, end) =>
-    set((s) =>
-      edit(
-        s,
-        setBlockTimes(s.blocks, id, start, end),
-        "history.times",
-        `times:${id}`,
-      ),
-    ),
-  remove: (id) => set((s) => edit(s, removeBlock(s.blocks, id), "history.delete")),
-  saveSettings: (settings) => {
-    persistSettings(settings);
-    set({ settings });
-  },
-  setLayout: (layout) =>
-    set((s) => {
-      const settings = { ...s.settings, layout };
-      persistSettings(settings);
-      return { settings };
-    }),
-  setTheme: (theme) =>
-    set((s) => {
-      const settings = { ...s.settings, theme };
-      persistSettings(settings);
-      return { settings };
-    }),
-  setUiFont: (uiFont) =>
-    set((s) => {
-      const settings = { ...s.settings, uiFont };
-      persistSettings(settings);
-      return { settings };
-    }),
-  setUiScale: (uiScale) =>
-    set((s) => {
-      const settings = { ...s.settings, uiScale };
-      persistSettings(settings);
-      return { settings };
-    }),
-  setShowWaveform: (showWaveform) =>
-    set((s) => {
-      const settings = { ...s.settings, showWaveform };
-      persistSettings(settings);
-      return { settings };
-    }),
-  setShowProcessPanel: (showProcessPanel) =>
-    set((s) => {
-      const settings = { ...s.settings, showProcessPanel };
-      persistSettings(settings);
-      return { settings };
-    }),
-  setPaneWidth: (pane, px) =>
-    set((s) => {
-      const settings = { ...s.settings, [pane]: Math.round(px) };
-      persistSettings(settings);
-      return { settings };
-    }),
   setProject: (projectId, projectName) => set({ projectId, projectName }),
   setEnv: (env) => set((s) => ({ env: { ...s.env, ...env } })),
   setUpdateModalOpen: (updateModalOpen) => set({ updateModalOpen }),
@@ -863,7 +272,9 @@ export const useAppStore = create<AppState>((set) => ({
       ffmpegDownloading:
         patch.downloading !== undefined ? patch.downloading : s.ffmpegDownloading,
       ffmpegDownloadProgress:
-        patch.progress !== undefined ? patch.progress : s.ffmpegDownloadProgress,
+        patch.progress !== undefined
+          ? patch.progress
+          : s.ffmpegDownloadProgress,
       ffmpegDownloadError:
         patch.error !== undefined ? patch.error : s.ffmpegDownloadError,
     })),
