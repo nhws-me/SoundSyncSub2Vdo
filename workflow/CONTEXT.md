@@ -73,12 +73,18 @@ src/
                   RenderCompleteModal, YouTubeUploadModal, useVideoRender,
                   useYouTubeUpload
 scripts/
-  make_video.py        ambient/lyric/subtitle video renderer (CUDA/CPU)
+  make_video.py        CLI entrypoint + T-079/T-080 rollback switches (`RANDOMIZE_*`)
+  video_render/        ambient/lyric/subtitle video renderer modules:
+                       runtime, text, themes, transitions, backdrop,
+                       lyrics_layout, lyrics_compositor, cinema, pipeline
   test_make_video.py   Python unit tests for make_video.py
 src-tauri/src/
   lib.rs          Tauri setup, updater/process plugins & command registration
   acp.rs          Agent Client Protocol subprocess bridge
-  align.rs        faster-whisper / CUDA DLL discovery & forced alignment
+  align/          alignment & transcription modules: mod (types/cancel/wav),
+                  env (CTC/Whisper env & model download), whisper (local/HTTP),
+                  ctc (MMS-300M local), silence (volumedetect/silencedetect/chunks),
+                  gemini_transcribe (+ gemini_transcribe_script.py)
   ambient.rs      ambient video Python check & render_ambient_video
   audio.rs        ffmpeg sidecar downloader/check, audio chunk extraction
   batch.rs        batch folder discovery
