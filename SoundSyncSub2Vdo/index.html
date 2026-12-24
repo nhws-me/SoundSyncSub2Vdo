@@ -4,10 +4,60 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
-    />
+    <script>
+      (function () {
+        var THEME_MODES = {
+          "clean-sky": 1,
+          "tactile-teal": 1,
+          "mint-sage": 1,
+          "cozy-planner": 1,
+          "sakura": 1,
+          "dhamma": 1,
+          "indigo": 1,
+          "studio-dark": 1,
+          "eva-01": 1,
+          "crimson-obsidian": 1,
+          "calm": 1,
+          "light": 1,
+          "dark": 1,
+          "system": 1
+        };
+        var UI_SCALES = { compact: 1, normal: 1, large: 1 };
+        var UI_FONTS = {
+          "tahoma": '"Tahoma", "Segoe UI", sans-serif',
+          "leelawadee": '"Leelawadee UI", "Segoe UI", "Tahoma", sans-serif',
+          "ibm-plex": '"IBM Plex Sans Thai", "Leelawadee UI", "Tahoma", sans-serif',
+          "noto-sans": '"Noto Sans Thai", "Leelawadee UI", "Tahoma", sans-serif',
+          "serif-sarabun": '"Sarabun", "TH Sarabun New", "Cordia New", "Leelawadee UI", sans-serif'
+        };
+        var theme = "clean-sky";
+        var scale = "normal";
+        var fontCss = UI_FONTS.leelawadee;
+        try {
+          var raw =
+            localStorage.getItem("soundsyncsub2vdo.settings") ||
+            localStorage.getItem("srt-editor.settings");
+          if (raw) {
+            var s = JSON.parse(raw);
+            if (s && THEME_MODES[s.theme]) theme = s.theme;
+            if (s && UI_SCALES[s.uiScale]) scale = s.uiScale;
+            if (s && UI_FONTS[s.uiFont]) fontCss = UI_FONTS[s.uiFont];
+          }
+        } catch (e) {}
+        if (theme === "system") {
+          theme =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark";
+        }
+        var root = document.documentElement;
+        root.dataset.theme = theme;
+        root.dataset.uiScale = scale;
+        root.style.setProperty("--ui-font", fontCss);
+        root.style.fontFamily = fontCss;
+      })();
+    </script>
     <title>SoundSyncSub2Vdo</title>
   </head>
 

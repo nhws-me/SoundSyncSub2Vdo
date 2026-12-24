@@ -1,7 +1,13 @@
+import { useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { Download, Upload } from "lucide-react";
 import { readTextFile, saveTextFile } from "../../lib/audio/tauri";
-import { DEFAULT_SETTINGS, mergeSettings, type Settings } from "../../state/store";
+import {
+  countGlossaryTerms,
+  parseSettingsBackup,
+  serializeSettingsBackup,
+} from "../../lib/settings/backup";
+import { DEFAULT_SETTINGS, type Settings } from "../../state/store";
 import { toast } from "../../state/toasts";
 import { useT } from "../../state/useT";
 import { isThemeMode } from "../../lib/theme";
@@ -23,6 +29,8 @@ export function SettingsGeneralTab({
   onReplaceDraft,
 }: SettingsGeneralTabProps) {
   const t = useT();
+  const [excludeApiKeys, setExcludeApiKeys] = useState(true);
+  const vocabCount = countGlossaryTerms(draft.transcription.vocabulary);
 
   const toggleOverlay = (code: string) =>
     onPatch({
@@ -34,18 +42,20 @@ export function SettingsGeneralTab({
   const handleExportSettings = async () => {
     try {
       const path = await save({
-        defaultPath: "soundsync-settings-backup.json",
+        defaultPath: excludeApiKeys
+          ? "soundsync-settings-backup-safe.json"
+          : "soundsync-settings-backup.json",
         filters: [{ name: "JSON", extensions: ["json"] }],
       });
       if (!path) return;
-      const payload = {
-        app: "SoundSyncSub2Vdo",
+      const content = serializeSettingsBackup(draft, {
+        includeApiKeys: !excludeApiKeys,
         version: APP_VERSION,
-        exportedAt: new Date().toISOString(),
-        settings: draft,
-      };
-      await saveTextFile(path, JSON.stringify(payload, null, 2));
-      toast.ok(t("settings.exportOk"));
+      });
+      await saveTextFile(path, content);
+      toast.ok(
+        excludeApiKeys ? t("settings.exportOkNoKeys") : t("settings.exportOk"),
+      );
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
     }
@@ -59,21 +69,15 @@ export function SettingsGeneralTab({
       });
       if (typeof path !== "string") return;
       const raw = await readTextFile(path);
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      const incoming =
-        parsed &&
-        typeof parsed === "object" &&
-        parsed.settings &&
-        typeof parsed.settings === "object"
-          ? (parsed.settings as Partial<Settings>)
-          : (parsed as Partial<Settings>);
-      if (!incoming || typeof incoming !== "object") {
-        throw new Error(t("settings.importBadJson"));
-      }
-      onReplaceDraft(mergeSettings(DEFAULT_SETTINGS, incoming));
-      toast.ok(t("settings.importOk"));
+      const result = parseSettingsBackup(raw, DEFAULT_SETTINGS, draft);
+      onReplaceDraft(result.settings);
+      toast.ok(
+        result.preservedExistingApiKeys
+          ? t("settings.importOkKeptKeys")
+          : t("settings.importOk"),
+      );
     } catch (e) {
-      toast.err(e instanceof Error ? e.message : String(e));
+      toast.err(e instanceof Error ? e.message : t("settings.importBadJson"));
     }
   };
 
@@ -168,8 +172,16 @@ export function SettingsGeneralTab({
       >
         <strong>{t("settings.backupTitle")}</strong>
         <div className="muted" style={{ fontSize: "var(--fs-sm)", lineHeight: 1.5 }}>
-          {t("settings.backupHelp")}
+          {t("settings.backupHelp", { count: vocabCount })}
         </div>
+        <label className="check" style={{ fontSize: "var(--fs-sm)" }}>
+          <input
+            type="checkbox"
+            checked={excludeApiKeys}
+            onChange={(e) => setExcludeApiKeys(e.target.checked)}
+          />
+          {t("settings.backupExcludeKeys")}
+        </label>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" onClick={() => void handleExportSettings()}>
             <Download size={14} /> {t("settings.backupExport")}
