@@ -47,6 +47,12 @@ import {
   type YouTubeUploadHistoryEntry,
 } from "../lib/youtube/history";
 import { buildScheduleIso } from "../lib/youtube/schedule";
+import {
+  loadYouTubeUploadPrefs,
+  resolveYouTubeUploadPrefs,
+  saveYouTubeUploadPrefs,
+  type YouTubePrivacyStatus,
+} from "../lib/youtube/prefs";
 import { useYouTubeQueueStore } from "../state/youtubeQueue";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
@@ -1185,21 +1191,25 @@ export function VideoTab() {
   const isBatchMode = selectedBatch.length > 0;
 
   const t = useT();
+  const initialYtPrefs = resolveYouTubeUploadPrefs(loadYouTubeUploadPrefs(), {
+    privacyStatus: settings.youtube?.defaultPrivacy,
+    tags: settings.youtube?.defaultTags,
+  });
   const [ytUploadFile, setYtUploadFile] = useState<string | null>(null);
   const [ytTitle, setYtTitle] = useState("");
   const [ytDesc, setYtDesc] = useState("");
-  const [ytTags, setYtTags] = useState("");
-  const [ytPrivacy, setYtPrivacy] = useState<"private" | "unlisted" | "public">("private");
-  const [ytCategory, setYtCategory] = useState("22");
-  const [ytAutoThumbnail, setYtAutoThumbnail] = useState(true);
+  const [ytTags, setYtTags] = useState(initialYtPrefs.tags);
+  const [ytPrivacy, setYtPrivacy] = useState<YouTubePrivacyStatus>(
+    initialYtPrefs.privacyStatus,
+  );
+  const [ytCategory, setYtCategory] = useState(initialYtPrefs.categoryId);
+  const [ytAutoThumbnail, setYtAutoThumbnail] = useState(
+    initialYtPrefs.autoThumbnail,
+  );
   const [ytPlaylists, setYtPlaylists] = useState<YouTubePlaylist[]>([]);
-  const [ytPlaylistId, setYtPlaylistId] = useState<string>(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.YT_LAST_PLAYLIST) ?? "";
-    } catch {
-      return "";
-    }
-  });
+  const [ytPlaylistId, setYtPlaylistId] = useState<string>(
+    initialYtPrefs.playlistId,
+  );
   const [ytUploading, setYtUploading] = useState(false);
   const [ytProgress, setYtProgress] = useState<YouTubeUploadProgress | null>(null);
   const [ytUploadedUrl, setYtUploadedUrl] = useState<string | null>(null);
@@ -1213,6 +1223,44 @@ export function VideoTab() {
   const [batchScheduleDays, setBatchScheduleDays] = useState(1);
   const enqueueYouTube = useYouTubeQueueStore((s) => s.enqueue);
   const ytQueueItems = useYouTubeQueueStore((s) => s.items);
+  const setMinimizedSingle = useYouTubeQueueStore((s) => s.setMinimizedSingle);
+
+  useEffect(() => {
+    if (!ytUploadFile || !ytMinimized) {
+      setMinimizedSingle(null);
+      return;
+    }
+    setMinimizedSingle({
+      filePath: ytUploadFile,
+      title: ytTitle.trim() || fileStem(ytUploadFile),
+      uploading: ytUploading,
+      pct: ytProgress?.pct ?? 0,
+      label: ytProgress?.label,
+      uploadedUrl: ytUploadedUrl,
+      onRestore: () => {
+        useAppStore.getState().setWorkspaceTab("video");
+        setYtMinimized(false);
+      },
+      onCancel: ytUploading ? () => void youtubeCancelUpload() : undefined,
+      onClose: !ytUploading
+        ? () => {
+            setYtUploadFile(null);
+            setYtMinimized(false);
+          }
+        : undefined,
+    });
+    return () => {
+      setMinimizedSingle(null);
+    };
+  }, [
+    ytUploadFile,
+    ytMinimized,
+    ytTitle,
+    ytUploading,
+    ytProgress,
+    ytUploadedUrl,
+    setMinimizedSingle,
+  ]);
 
   const openYouTubeModal = (filePath: string) => {
     const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");
@@ -1229,26 +1277,38 @@ export function VideoTab() {
           : stemWithoutOrig || stem;
     const ytCfg = settings.youtube;
     const batchLines = completedTranscripts[filePath];
-    const baseDesc =
-      ytCfg?.defaultDescription?.trim() ||
-      buildTranscriptDescription(
-        batchLines ? "" : alignTranscript,
-        batchLines ?? blocks.map((b) => b.text),
-        "",
-      );
+    const hasScopedLines = Boolean(batchLines && batchLines.length > 0);
+    const baseDesc = hasScopedLines
+      ? buildTranscriptDescription(
+          "",
+          batchLines!,
+          ytCfg?.defaultDescription?.trim() ?? "",
+        )
+      : ytCfg?.defaultDescription?.trim() ||
+        buildTranscriptDescription(
+          alignTranscript,
+          blocks.map((b) => b.text),
+          "",
+        );
+    const resolvedPrefs = resolveYouTubeUploadPrefs(loadYouTubeUploadPrefs(), {
+      privacyStatus: ytCfg?.defaultPrivacy,
+      tags: ytCfg?.defaultTags,
+    });
     const tpl = buildYouTubeTemplate(
       filePath,
       preferredTitle,
       baseDesc,
-      ytCfg?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้",
+      resolvedPrefs.tags,
     );
     setYtUploadFile(filePath);
     setYtMinimized(false);
     setYtTitle(preferredTitle);
     setYtDesc(tpl.description);
     setYtTags(tpl.tags);
-    setYtPrivacy(ytCfg?.defaultPrivacy ?? "private");
-    setYtCategory("22");
+    setYtPrivacy(resolvedPrefs.privacyStatus);
+    setYtCategory(resolvedPrefs.categoryId);
+    setYtPlaylistId(resolvedPrefs.playlistId);
+    setYtAutoThumbnail(resolvedPrefs.autoThumbnail);
     setYtPublishAt("");
     setYtProgress(null);
     setYtUploadedUrl(null);
@@ -1269,6 +1329,13 @@ export function VideoTab() {
 
   const enqueueSingleYouTubeUpload = () => {
     if (!ytUploadFile) return;
+    saveYouTubeUploadPrefs({
+      categoryId: ytCategory,
+      privacyStatus: ytPrivacy,
+      playlistId: ytPlaylistId,
+      autoThumbnail: ytAutoThumbnail,
+      tags: ytTags,
+    });
     const tags = ytTags
       .split(/[\n,;]+/)
       .map((s) => s.trim())
@@ -1294,13 +1361,26 @@ export function VideoTab() {
   const enqueueAllCompletedYouTube = () => {
     if (completedFiles.length === 0) return;
     const ytCfg = settings.youtube;
+    const resolvedPrefs = resolveYouTubeUploadPrefs(loadYouTubeUploadPrefs(), {
+      privacyStatus: ytCfg?.defaultPrivacy,
+      tags: ytCfg?.defaultTags,
+    });
     const items = completedFiles.map((filePath, idx) => {
       const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");
+      const batchLines = completedTranscripts[filePath];
+      const hasScopedLines = Boolean(batchLines && batchLines.length > 0);
+      const baseDesc = hasScopedLines
+        ? buildTranscriptDescription(
+            "",
+            batchLines!,
+            ytCfg?.defaultDescription?.trim() ?? "",
+          )
+        : ytCfg?.defaultDescription?.trim() ?? "";
       const tpl = buildYouTubeTemplate(
         filePath,
         stem,
-        ytCfg?.defaultDescription ?? "",
-        ytCfg?.defaultTags ?? "ธรรมะ, เคสสตั๊ดดี้",
+        baseDesc,
+        resolvedPrefs.tags,
       );
       const tags = tpl.tags
         .split(/[\n,;]+/)
@@ -1312,10 +1392,10 @@ export function VideoTab() {
         title: stem,
         description: tpl.description,
         tags,
-        privacyStatus: ytCfg?.defaultPrivacy ?? "private",
-        categoryId: ytCategory,
-        autoThumbnail: ytAutoThumbnail,
-        playlistId: ytPlaylistId || undefined,
+        privacyStatus: resolvedPrefs.privacyStatus,
+        categoryId: resolvedPrefs.categoryId,
+        autoThumbnail: resolvedPrefs.autoThumbnail,
+        playlistId: resolvedPrefs.playlistId || undefined,
         publishAt: publishIso,
       };
     });
@@ -1325,6 +1405,13 @@ export function VideoTab() {
 
   const runYouTubeUpload = async () => {
     if (!ytUploadFile || ytUploading) return;
+    saveYouTubeUploadPrefs({
+      categoryId: ytCategory,
+      privacyStatus: ytPrivacy,
+      playlistId: ytPlaylistId,
+      autoThumbnail: ytAutoThumbnail,
+      tags: ytTags,
+    });
     setYtUploading(true);
     setYtProgress({ pct: 0, label: t("ytFloat.connecting") });
     setYtUploadedUrl(null);
@@ -1673,6 +1760,7 @@ export function VideoTab() {
       } else {
         let targetAudio = effectiveAudio;
         let srtContent = blocksToSrt(blocks);
+        let selectedLines: string[] | null = null;
         const origBase = outName.trim() || fileStem(effectiveAudio);
         let finalOutName = buildVideoOutputName(origBase, renderedTitle, title);
 
@@ -1706,6 +1794,9 @@ export function VideoTab() {
               0.2,
             );
             srtContent = blocksToSrt(shiftedBlocks);
+            selectedLines = shiftedBlocks
+              .map((b) => b.text.trim())
+              .filter(Boolean);
           }
 
           const jobs = buildJobs();
@@ -1742,7 +1833,15 @@ export function VideoTab() {
           );
           if (res.files.length > 0) {
             setCompletedFiles(res.files);
-            setCompletedTranscripts({});
+            if (selectedLines && selectedLines.length > 0) {
+              const scopedTranscripts: Record<string, string[]> = {};
+              for (const f of res.files) {
+                scopedTranscripts[f] = selectedLines;
+              }
+              setCompletedTranscripts(scopedTranscripts);
+            } else {
+              setCompletedTranscripts({});
+            }
           }
           toast.ok(t("toast.ambientDone", { count: res.files.length }));
         } finally {
@@ -2941,9 +3040,11 @@ export function VideoTab() {
                       const batchLines = ytUploadFile
                         ? completedTranscripts[ytUploadFile]
                         : undefined;
-                      const sourceTranscript = batchLines ? "" : alignTranscript;
-                      const sourceLines =
-                        batchLines ?? blocks.map((b) => b.text);
+                      const hasScopedLines = Boolean(batchLines && batchLines.length > 0);
+                      const sourceTranscript = hasScopedLines ? "" : alignTranscript;
+                      const sourceLines = hasScopedLines
+                        ? batchLines!
+                        : blocks.map((b) => b.text);
                       const rawLen = (
                         sourceTranscript.trim() ||
                         sourceLines
@@ -2992,7 +3093,11 @@ export function VideoTab() {
                   <input
                     type="text"
                     value={ytTags}
-                    onChange={(e) => setYtTags(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setYtTags(val);
+                      saveYouTubeUploadPrefs({ tags: val });
+                    }}
                     disabled={ytUploading}
                   />
                 </label>
@@ -3000,9 +3105,11 @@ export function VideoTab() {
                   <span>{t("video.ytPrivacyField")}</span>
                   <select
                     value={ytPrivacy}
-                    onChange={(e) =>
-                      setYtPrivacy(e.target.value as "private" | "unlisted" | "public")
-                    }
+                    onChange={(e) => {
+                      const val = e.target.value as YouTubePrivacyStatus;
+                      setYtPrivacy(val);
+                      saveYouTubeUploadPrefs({ privacyStatus: val });
+                    }}
                     disabled={ytUploading}
                   >
                     <option value="private">{t("settings.accPrivacyPrivate")}</option>
@@ -3016,7 +3123,11 @@ export function VideoTab() {
                   <span>{t("video.ytCategoryField")}</span>
                   <select
                     value={ytCategory}
-                    onChange={(e) => setYtCategory(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setYtCategory(val);
+                      saveYouTubeUploadPrefs({ categoryId: val });
+                    }}
                     disabled={ytUploading}
                   >
                     <option value="22">{t("video.ytCatPeople")}</option>
@@ -3036,11 +3147,7 @@ export function VideoTab() {
                   onChange={(e) => {
                     const val = e.target.value;
                     setYtPlaylistId(val);
-                    try {
-                      localStorage.setItem(STORAGE_KEYS.YT_LAST_PLAYLIST, val);
-                    } catch {
-                      // ignore
-                    }
+                    saveYouTubeUploadPrefs({ playlistId: val });
                   }}
                   disabled={ytUploading}
                 >
@@ -3066,7 +3173,11 @@ export function VideoTab() {
                   type="checkbox"
                   checked={ytAutoThumbnail}
                   disabled={ytUploading}
-                  onChange={(e) => setYtAutoThumbnail(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setYtAutoThumbnail(checked);
+                    saveYouTubeUploadPrefs({ autoThumbnail: checked });
+                  }}
                 />
                 <span>{t("video.ytAutoThumb")}</span>
               </label>

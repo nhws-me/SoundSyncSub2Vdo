@@ -31,6 +31,18 @@ export interface YouTubeQueueItem {
   error?: string;
 }
 
+export interface MinimizedSingleUpload {
+  filePath: string;
+  title: string;
+  uploading: boolean;
+  pct: number;
+  label?: string;
+  uploadedUrl?: string | null;
+  onRestore: () => void;
+  onCancel?: () => void;
+  onClose?: () => void;
+}
+
 interface YouTubeQueueState {
   items: YouTubeQueueItem[];
   activeId: string | null;
@@ -38,9 +50,15 @@ interface YouTubeQueueState {
   startedAt: number | null;
   running: boolean;
   cancelRequested: boolean;
+  minimizedSingle: MinimizedSingleUpload | null;
+  floatHeight: number;
   enqueue: (items: Omit<YouTubeQueueItem, "id" | "status">[]) => void;
   cancelActiveOrAll: () => Promise<void>;
+  cancelItem: (id: string) => void;
+  removeItem: (id: string) => void;
   clearFinished: () => void;
+  setMinimizedSingle: (info: MinimizedSingleUpload | null) => void;
+  setFloatHeight: (height: number) => void;
 }
 
 let seq = 0;
@@ -52,6 +70,8 @@ export const useYouTubeQueueStore = create<YouTubeQueueState>((set, get) => ({
   startedAt: null,
   running: false,
   cancelRequested: false,
+  minimizedSingle: null,
+  floatHeight: 0,
 
   enqueue: (newItems) => {
     const wrapped: YouTubeQueueItem[] = newItems.map((it) => ({
@@ -78,12 +98,38 @@ export const useYouTubeQueueStore = create<YouTubeQueueState>((set, get) => ({
     await youtubeCancelUpload().catch(() => {});
   },
 
+  cancelItem: (id) => {
+    set((s) => ({
+      items: s.items.map((it) =>
+        it.id === id && it.status === "queued"
+          ? { ...it, status: "cancelled" }
+          : it,
+      ),
+    }));
+  },
+
+  removeItem: (id) => {
+    set((s) => ({
+      items: s.items.filter((it) => it.id !== id || it.status === "uploading"),
+    }));
+  },
+
   clearFinished: () => {
     set((s) => ({
       items: s.items.filter(
         (it) => it.status === "queued" || it.status === "uploading",
       ),
     }));
+  },
+
+  setMinimizedSingle: (info) => {
+    set({ minimizedSingle: info });
+  },
+
+  setFloatHeight: (height) => {
+    if (get().floatHeight !== height) {
+      set({ floatHeight: height });
+    }
   },
 }));
 

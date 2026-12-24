@@ -1788,11 +1788,178 @@ button.tab.current {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 50;
+  z-index: 1500;
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-width: 360px;
+  transition: bottom 0.18s ease;
+}
+
+.toasts.toasts-above-float {
+  bottom: min(calc(16px + var(--yt-float-offset, 120px)), calc(100vh - 96px));
+}
+
+/* YouTube background upload float & expandable queue panel */
+.yt-float-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1300;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+}
+
+.yt-float-card {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.yt-float-card:hover {
+  border-color: var(--accent);
+}
+
+.yt-float-card.is-running {
+  border-color: var(--accent);
+}
+
+.yt-float-card.is-done {
+  border-color: var(--ok);
+}
+
+.yt-float-card.has-error {
+  border-color: var(--err);
+}
+
+.yt-float-panel {
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  max-height: 70vh;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+}
+
+.yt-float-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.yt-float-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.yt-float-list {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  max-height: 46vh;
+}
+
+.yt-float-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.yt-float-item:last-child {
+  border-bottom: none;
+}
+
+.yt-float-item-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.yt-float-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.yt-float-item-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yt-float-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  margin-top: 2px;
+}
+
+.yt-float-item-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yt-float-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.yt-float-item-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 22px;
+}
+
+.yt-float-error {
+  margin-left: 22px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--err) 12%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--err) 40%, transparent);
+  color: var(--err);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.yt-float-panel-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
 }
 
 .toast {
@@ -3506,6 +3673,59 @@ button.needs-input {
   box-shadow: none;
 }
 
+/* Inline seam merge button between adjacent subtitle rows (T-133) */
+.sermon-merge-seam-row {
+  height: 0;
+  cursor: default;
+}
+
+.sermon-table tbody tr.sermon-merge-seam-row:hover {
+  background: transparent;
+}
+
+.sermon-table td.sermon-merge-seam-cell {
+  position: relative;
+  height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sermon-merge-seam-btn {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%) scale(0.88);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--muted);
+  box-shadow: var(--shadow-sm, 0 1px 4px rgba(0, 0, 0, 0.18));
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 0.14s ease, transform 0.14s ease, border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.sermon-table tbody tr:hover + tr.sermon-merge-seam-row .sermon-merge-seam-btn,
+.sermon-merge-seam-row:hover .sermon-merge-seam-btn,
+.sermon-merge-seam-btn:focus-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.sermon-merge-seam-btn:hover,
+.sermon-merge-seam-btn:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .sermon-inline-text:hover {
   border-color: var(--border);
 }
@@ -3690,16 +3910,19 @@ button.needs-input {
 
 .sermon-export-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .sermon-export-row .sermon-export-btn {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
 }
 
-.sermon-export-srt-btn {
+.sermon-export-srt-btn,
+.sermon-export-txt-btn {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3708,6 +3931,16 @@ button.needs-input {
   padding: 6px 12px;
   font-size: var(--fs-md);
   white-space: nowrap;
+}
+
+.sermon-export-copy-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ctrl-h-md);
+  min-height: var(--ctrl-h-md);
+  padding: 0 var(--space-2);
 }
 
 .sermon-export-btn {
@@ -4832,10 +5065,16 @@ textarea {
   padding-top: var(--space-1);
 }
 
-.dock-panel .sermon-export-srt-btn {
+.dock-panel .sermon-export-srt-btn,
+.dock-panel .sermon-export-txt-btn {
   min-height: var(--ctrl-h-md);
   padding: 0 var(--space-3);
   font-size: var(--fs-sm);
+}
+
+.dock-panel .sermon-export-copy-btn {
+  min-height: var(--ctrl-h-md);
+  min-width: var(--ctrl-h-md);
 }
 
 .dock-panel .sermon-transport-bar {

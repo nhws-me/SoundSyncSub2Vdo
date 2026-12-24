@@ -3,6 +3,7 @@ export const STORAGE_KEYS = {
   VIDEO_STYLE_PRESETS: "soundsyncsub2vdo.video-style-presets",
   YT_LAST_PLAYLIST: "soundsyncsub2vdo.yt-last-playlist",
   YOUTUBE_UPLOAD_HISTORY: "soundsyncsub2vdo.youtube-upload-history",
+  YOUTUBE_UPLOAD_PREFS: "soundsyncsub2vdo.youtube-upload-prefs",
 } as const;
 
 export const LEGACY_STORAGE_KEYS = {
