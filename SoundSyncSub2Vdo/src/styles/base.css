@@ -1,0 +1,225 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui-font, "Leelawadee UI", "Segoe UI", "Tahoma", sans-serif);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-2) var(--space-4);
+  box-shadow: var(--neu-btn, none);
+  transition: border-color 0.15s ease, transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+  /* Thai labels are longer than the English ones and used to wrap a button
+     onto three lines; the toolbar wraps as a whole instead. */
+  white-space: nowrap;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+/* One consistent focus ring; the browser default is invisible on this palette. */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent-strong);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+/* Square button holding a single icon. */
+button.icon-only {
+  padding: 5px 7px;
+}
+
+/* Continuous spin for the in-progress icon. */
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Input with a trailing affordance (the API-key reveal). */
+.input-with-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-with-button input {
+  padding-right: 36px;
+}
+
+.input-with-button .reveal {
+  position: absolute;
+  right: 4px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  padding: 4px 5px;
+}
+
+.input-with-button .reveal:hover {
+  color: var(--accent);
+}
+
+button.danger:hover:not(:disabled) {
+  border-color: var(--err);
+  color: var(--err);
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Free-drag resize lets a textarea grow past the dialog or collapse to nothing;
+   keep width locked to the field and only allow vertical resizing. */
+textarea {
+  resize: vertical;
+  max-width: 100%;
+  min-width: 0;
+}
+
+input:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Toolbar */
+.toolbar {
+  position: relative; /* anchors the .op-progress strip */
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+/* Run progress: a strip along the toolbar's bottom edge. */
+.op-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.op-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+
+/* No counts yet — sweep until the pipeline reports numbers. */
+.op-fill.indeterminate {
+  width: 30%;
+  animation: sweep 1.2s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(440%);
+  }
+}
+
+/* The spacer only pushes things apart while everything fits on one row. */
+.toolbar .spacer {
+  min-width: 8px;
+}
+
+/* Divides the media→generate→translate action group from the rest of the nav.
+   Collapses on a wrapped row so it never dangles at a line start/end. */
+.toolbar-sep {
+  align-self: stretch;
+  width: 1px;
+  min-height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.app-version {
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.project-badge {
+  font-size: var(--fs-xs);
+  max-width: 220px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+

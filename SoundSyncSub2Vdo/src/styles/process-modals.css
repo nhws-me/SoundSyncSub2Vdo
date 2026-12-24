@@ -1,0 +1,450 @@
+/* Process panel */
+.process-panel {
+  width: var(--process-w);
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.process-panel h3 {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: var(--fs-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.process-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-sm);
+  font-family: var(--ui-font);
+  line-height: 1.45;
+}
+
+.log-entry {
+  display: flex;
+  gap: var(--space-2);
+  padding: 2px 0;
+  align-items: baseline;
+}
+
+.log-time {
+  color: var(--muted);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-icon {
+  flex-shrink: 0;
+}
+
+.log-entry.ok .log-icon {
+  color: var(--ok);
+}
+
+.log-entry.err .log-icon,
+.log-entry.err .log-msg {
+  color: var(--err);
+}
+
+.log-entry.run .log-icon {
+  color: var(--accent);
+}
+
+.log-msg {
+  word-break: break-word;
+}
+
+/* Settings modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.modal {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  width: 520px;
+  max-width: 92vw;
+  max-height: 88vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Resizable panes */
+.splitter {
+  flex: 0 0 6px;
+  cursor: col-resize;
+  background: transparent;
+  border-left: 1px solid var(--border);
+  touch-action: none;
+}
+
+/* Only the sidebar layout has a player column to resize. */
+.splitter-sidebar {
+  display: none;
+}
+
+/* Horizontal handle under the player: resizes the video height. */
+.splitter-player {
+  flex: 0 0 6px;
+  cursor: row-resize;
+  border-left: none;
+  border-top: 1px solid var(--border);
+}
+
+.splitter:hover,
+.splitter.dragging {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+}
+
+.splitter-player:hover,
+.splitter-player.dragging {
+  border-top-color: var(--accent);
+}
+
+/* Projects dialog */
+.modal > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.project.current {
+  border-color: var(--accent);
+}
+
+.project-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.project-main span {
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--err);
+  font-size: var(--fs-sm);
+}
+
+.form-ok {
+  margin: 0;
+  color: var(--ok);
+  font-size: var(--fs-sm);
+}
+
+/* Settings tabs */
+.modal.modal-wide {
+  width: 620px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+button.tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 6px 10px;
+  color: var(--muted);
+}
+
+button.tab:hover:not(:disabled) {
+  color: var(--text);
+}
+
+button.tab.current {
+  color: var(--tab-active);
+  border-bottom-color: var(--tab-active);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 320px;
+  /* Keep the panel at its content height inside the flex-column modal; without
+     this it shrinks and its overflow spills over the footer (tall tabs). */
+  flex-shrink: 0;
+}
+
+.modal select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  width: 100%;
+}
+
+.modal small {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+/* Checkbox rows read left to right, unlike the stacked field labels. */
+.modal label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.modal label.check input {
+  width: auto;
+}
+
+/* Input with a button beside it (model + Detect). */
+.field-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.field-row button {
+  flex-shrink: 0;
+}
+
+/* Detected-agent chips. Only the chosen one (its command in the field) shows
+   the accent fill; hover still previews with a border, so the selected chip
+   is never confused with the one the pointer or focus last touched. */
+.agent-picker {
+  flex-wrap: wrap;
+}
+
+.agent-choice.current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, var(--bg-raised));
+  color: var(--text);
+}
+
+.agent-choice.current:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-raised));
+}
+
+.language-picker {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.language-picker legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.language-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 10px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.language-grid label {
+  font-size: var(--fs-sm);
+}
+
+/* Drop-down menu (export) */
+.menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  min-width: 240px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.menu button {
+  justify-content: flex-start;
+  background: transparent;
+  border-color: transparent;
+  white-space: nowrap;
+}
+
+.menu button:hover:not(:disabled) {
+  background: var(--bg-raised);
+}
+
+.menu-note {
+  padding: 6px 12px;
+  font-size: var(--fs-xs);
+}
+
+/* Segmented SRT/VTT switch pinned to the top of the export menu. */
+.menu-format {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-format button {
+  flex: 1;
+  justify-content: center;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.menu-format button.active {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+
+/* Translations under the source text. Deliberately tight: a block with four
+   languages should still read as one block, not as five stacked fields. */
+.block-translation {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding-left: 5px;
+  border-left: 2px solid var(--accent-soft);
+}
+
+.block-translation + .block-translation {
+  margin-top: 1px;
+}
+
+.lang-tag {
+  flex-shrink: 0;
+  min-width: 38px;
+  font-size: var(--fs-2xs);
+  line-height: 1.2;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+
+.block-translation textarea {
+  min-height: 0;
+  height: auto;
+  padding: 1px 4px;
+  font-size: var(--fs-md);
+  line-height: 1.35;
+  color: var(--muted);
+  resize: none;
+  overflow: hidden;
+}
+
+.block-translation textarea:focus {
+  color: var(--text);
+  resize: vertical;
+  overflow: auto;
+}
+
+/* Second overlay line for the translated subtitle. */
+.subtitle-overlay {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.subtitle-overlay span.translated {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: #f4dcc6;
+}
+

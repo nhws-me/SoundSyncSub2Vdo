@@ -1,0 +1,405 @@
+/* ==========================================================================
+   Compact Docked Panels (T-121 — SoundSubTab 3-Frame Right Sidebar)
+   Unified headers, status badges, paired controls, and clear CTA hierarchy.
+   ========================================================================== */
+.dock-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--neu-card, none);
+  overflow: hidden;
+}
+
+.dock-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--ctrl-h-md);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--bg-raised) 70%, var(--bg-panel));
+  border-bottom: 1px solid var(--border);
+}
+
+.dock-panel-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.dock-panel-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.dock-panel-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px var(--space-2) 2px var(--space-1);
+  min-height: var(--ctrl-h-xs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dock-title-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.dock-panel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.dock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--ctrl-h-xs);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dock-badge.is-ready {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+}
+
+.dock-badge.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.dock-badge-truncate {
+  max-width: 150px;
+}
+
+.dock-badge-truncate > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: var(--ctrl-h-xs);
+  min-width: var(--ctrl-h-xs);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.dock-icon-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.dock-icon-btn.is-active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+}
+
+.dock-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: var(--ctrl-h-xs);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dock-chip-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dock-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.dock-panel-body .sound-sub-sidebar-player {
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+}
+
+.dock-cta-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.dock-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--ctrl-h-md);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  min-width: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: filter 0.15s ease, transform 0.08s ease, box-shadow 0.15s ease;
+}
+
+.dock-cta-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-cta-btn.primary {
+  background: var(--accent);
+  border: 1px solid var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.dock-cta-btn.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  filter: brightness(1.04);
+}
+
+.dock-cta-btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.dock-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--ctrl-h-md);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  min-width: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dock-secondary-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-secondary-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-raised));
+}
+
+.dock-inline-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.dock-export-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.dock-seg-group {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-raised);
+  min-width: 0;
+}
+
+.dock-seg-pill {
+  position: relative;
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ctrl-h-sm);
+  padding: 0 var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dock-seg-pill + .dock-seg-pill {
+  border-left: 1px solid var(--border);
+}
+
+.dock-seg-pill input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.dock-seg-pill:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+
+.dock-seg-pill.checked {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.dock-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.dock-field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.dock-field-label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dock-text-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--ctrl-h-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.dock-text-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.dock-folder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.dock-folder-btn {
+  min-height: var(--ctrl-h-sm);
+  padding: 0 var(--space-3);
+  flex-shrink: 0;
+}
+
+.dock-path-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.dock-panel .sermon-export-row {
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.dock-panel .sermon-export-srt-btn,
+.dock-panel .sermon-export-txt-btn {
+  min-height: var(--ctrl-h-md);
+  padding: 0 var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+.dock-panel .sermon-export-copy-btn {
+  min-height: var(--ctrl-h-md);
+  min-width: var(--ctrl-h-md);
+}
+
+.dock-panel .sermon-transport-bar {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+.dock-panel .sermon-transport-btns button {
+  min-height: var(--ctrl-h-xs);
+  padding: 0 var(--space-2);
+  font-size: var(--fs-xs);
+}
+
+.dock-panel .sermon-transport-status {
+  font-size: var(--fs-xs);
+}
+

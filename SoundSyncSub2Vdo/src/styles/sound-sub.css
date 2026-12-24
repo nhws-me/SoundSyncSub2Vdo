@@ -1,0 +1,431 @@
+/* ── Unified Sound | Sub Tab (T-087 / T-091) ── */
+.sound-sub-tab {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  overflow: hidden;
+}
+
+.sound-sub-tab .block-list-toolbar {
+  position: static;
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.sound-sub-sidebar-player {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-panel);
+}
+
+.sound-sub-sidebar-player .player-pane {
+  padding: 8px;
+  border-bottom: none;
+}
+
+.sound-sub-sidebar-player .player-pane.empty {
+  padding: 14px 10px;
+  font-size: var(--fs-md);
+}
+
+.sound-sub-sidebar-player .media {
+  max-height: min(190px, 28vh);
+}
+
+.sound-sub-sidebar-player .transport {
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 6px;
+}
+
+.sound-sub-sidebar-player .transport-seek {
+  min-width: 72px;
+}
+
+.sound-sub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12px var(--sermon-right-width, clamp(305px, 35%, 440px));
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sound-sub-grid.right-collapsed {
+  grid-template-columns: minmax(0, 1fr) 12px;
+}
+
+.sermon-resizer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  cursor: col-resize;
+  border-radius: 6px;
+  background: transparent;
+  transition: background-color 0.15s ease;
+  touch-action: none;
+  user-select: none;
+}
+
+.sermon-resizer.is-collapsed {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--border) 35%, transparent);
+}
+
+.sermon-resizer-grip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  box-shadow: var(--neu-btn, none);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.sermon-resizer-grip::before,
+.sermon-resizer-grip::after {
+  content: "";
+  width: 1.5px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--muted);
+  opacity: 0.75;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.sermon-resizer-grip::before {
+  margin-right: 2px;
+}
+
+.sermon-resizer:hover,
+.sermon-resizer:active {
+  background: var(--accent-soft);
+}
+
+.sermon-resizer:hover .sermon-resizer-grip,
+.sermon-resizer:active .sermon-resizer-grip {
+  border-color: var(--accent);
+  background: var(--bg-panel);
+  transform: scaleY(1.06);
+}
+
+.sermon-resizer:hover .sermon-resizer-grip::before,
+.sermon-resizer:hover .sermon-resizer-grip::after,
+.sermon-resizer:active .sermon-resizer-grip::before,
+.sermon-resizer:active .sermon-resizer-grip::after {
+  background: var(--accent);
+  opacity: 1;
+}
+
+@container (max-width: 760px) {
+  .sound-sub-grid,
+  .sound-sub-grid.right-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, 1fr) auto;
+    overflow-y: auto;
+  }
+
+  .sermon-resizer {
+    display: none;
+  }
+
+  .sound-sub-grid .sermon-right {
+    overflow-y: visible;
+    padding-right: 0;
+  }
+
+  .sound-sub-grid.right-collapsed .sermon-right {
+    display: flex !important;
+  }
+}
+
+@media (max-width: 960px) {
+  .sound-sub-grid,
+  .sound-sub-grid.right-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, 1fr) auto;
+    overflow-y: auto;
+  }
+
+  .sermon-resizer {
+    display: none;
+  }
+
+  .sound-sub-grid .sermon-right {
+    overflow-y: visible;
+    padding-right: 0;
+  }
+
+  .sound-sub-grid.right-collapsed .sermon-right {
+    display: flex !important;
+  }
+}
+
+.sermon-right .align-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  padding: 0;
+  gap: 0;
+  box-shadow: var(--neu-card, none);
+}
+
+.align-sidebar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  box-shadow: var(--neu-card, none);
+}
+
+.align-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.align-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.align-status-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--ctrl-h-md);
+  min-width: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.align-status-icon-btn:hover {
+  border-color: var(--accent);
+}
+
+.align-segmented-control {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-raised);
+}
+
+.align-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  min-height: var(--ctrl-h-sm);
+  padding: 0 var(--space-3);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.align-seg-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.align-seg-btn + .align-seg-btn {
+  border-left: 1px solid var(--border);
+}
+
+.align-seg-btn:hover:not(:disabled):not(.active) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+
+.align-seg-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.align-row-top .align-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  min-height: var(--ctrl-h-md);
+  font-size: var(--fs-md);
+  min-width: 0;
+}
+
+.align-notify-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.align-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.align-grid-2 > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  min-height: var(--ctrl-h-md);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.align-vocab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 13px;
+  min-height: var(--ctrl-h-md);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+.sermon-right .align-panel .status-dot-btn {
+  max-width: 100%;
+  justify-content: center;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.sermon-right .align-api-key-row {
+  flex-wrap: wrap;
+}
+
+.sound-sub-unified-row {
+  padding: 6px 10px;
+  gap: 8px;
+  font-size: var(--fs-md);
+}
+
+.sound-sub-unified-row .sermon-segmented {
+  padding: 2px;
+}
+
+.sound-sub-unified-row .sermon-pill {
+  padding: 4px 11px;
+  min-height: var(--ctrl-h-sm);
+  font-size: var(--fs-md);
+}
+
+.sound-sub-unified-row .qc-filter-group {
+  gap: 4px;
+}
+
+.sound-sub-row-tail {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sound-sub-font-btn {
+  padding: 6px 10px;
+  min-height: var(--ctrl-h-md);
+  font-size: var(--fs-md);
+}
+
+.sermon-actions-compact {
+  padding: 4px 8px;
+  gap: 5px;
+  min-height: 0;
+  font-size: var(--fs-md);
+}
+
+.sermon-actions-compact button {
+  padding: 6px 10px;
+  min-height: var(--ctrl-h-md);
+  font-size: var(--fs-md);
+}
+
+.sermon-ctx-accent {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.sermon-selection-summary {
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+.sermon-qc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.sermon-tools-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sermon-tools-stack button {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+}
+
+.sound-sub-cards {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px;
+}
+

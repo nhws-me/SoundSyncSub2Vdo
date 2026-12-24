@@ -1,0 +1,260 @@
+/* ==========================================================================
+   Auto-Updater Badge, Update Modal & First-Run FFmpeg Setup Modal (T-123)
+   ========================================================================== */
+
+.toolbar-update-badge,
+.toolbar-ffmpeg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--ctrl-h-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toolbar-update-badge {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.toolbar-update-badge:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.toolbar-ffmpeg-badge {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-text);
+}
+
+.toolbar-ffmpeg-badge:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+:root[data-theme="cozy-planner"] .toolbar-update-badge {
+  background: #ecc4bc;
+  border-color: #c98a7e;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .toolbar-update-badge:hover:not(:disabled) {
+  background: #e4b1a6;
+  border-color: #b8776b;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .toolbar-ffmpeg-badge {
+  background: #f3e4b8;
+  border-color: #d0b26a;
+  color: #463628;
+}
+
+.update-version-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.update-version-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-family: var(--mono);
+}
+
+:root[data-theme="cozy-planner"] .update-version-pill {
+  background: #f3cdc5;
+  border-color: #c98a7e;
+  color: #463628;
+}
+
+.update-release-date {
+  font-size: var(--fs-xs);
+}
+
+.update-notes-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.update-notes-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.update-notes-body {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.update-notes-body ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.update-notes-body p {
+  margin: 0;
+}
+
+.update-progress-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.update-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+}
+
+.update-progress-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.update-progress-stats {
+  color: var(--muted);
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.setup-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  position: relative;
+}
+
+.setup-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+  transition: width 0.16s ease;
+}
+
+.setup-progress-fill.is-indeterminate {
+  width: 38%;
+  position: absolute;
+  animation: setup-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes setup-progress-slide {
+  0% {
+    left: -40%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+.ffmpeg-setup-desc {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+.ffmpeg-done-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.ffmpeg-done-banner svg {
+  color: var(--ok);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ffmpeg-done-ver {
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  word-break: break-word;
+}
+
+.about-update-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.about-update-box:empty {
+  display: none;
+}
+
+.about-update-available {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.about-update-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.about-update-status.is-ok {
+  color: var(--ok);
+}
+
+.about-update-status.is-accent {
+  color: var(--accent);
+}
+
+:root[data-theme="cozy-planner"] .about-update-available {
+  background: #f3cdc5;
+  border-color: #c98a7e;
+}
+
+:root[data-theme="cozy-planner"] .about-update-status.is-accent {
+  color: #463628;
+}

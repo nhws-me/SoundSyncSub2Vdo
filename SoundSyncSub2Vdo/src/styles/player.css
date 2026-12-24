@@ -1,0 +1,296 @@
+/* Player + waveform */
+.player-pane {
+  background: var(--bg-panel);
+  padding: 10px 14px;
+}
+
+/* The sidebar layout has no player splitter, so it keeps its own border. */
+.layout-side .player-pane,
+.player-pane.empty {
+  border-bottom: 1px solid var(--border);
+}
+
+.player-pane.empty {
+  padding: 40px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Shrink-wraps the video so the subtitle overlay lines up with the picture
+   rather than with the pane, which matters for portrait clips. */
+.media-frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.media {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: var(--media-h, 260px);
+  background: #000;
+  border-radius: 6px;
+}
+
+.media.audio-only {
+  width: 100%;
+}
+
+.media.audio-only {
+  height: 34px;
+  background: transparent;
+}
+
+/* Preview of the block under the playhead, positioned over the video. */
+.subtitle-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12%;
+  padding: 0 8%;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.subtitle-overlay span {
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  padding: 3px 10px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+}
+
+/* Sidebar layout — player in its own column, which suits 9:16 video. */
+.app.layout-side {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 6px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.layout-side .toolbar {
+  grid-column: 1 / -1;
+}
+
+.layout-side .player-pane {
+  grid-column: 1;
+  grid-row: 2;
+  overflow-y: auto;
+  border-bottom: none;
+  border-right: 1px solid var(--border);
+}
+
+.layout-side .media {
+  width: 100%;
+  max-height: none;
+}
+
+.layout-side .splitter-sidebar {
+  display: block;
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.layout-side .body {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.layout-side .subtitle-overlay span {
+  font-size: var(--fs-md);
+}
+
+/* Custom transport: replaces the native video controls, so nothing dark
+   overlays the picture while captions are being placed. */
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.transport button {
+  padding: 6px 10px;
+  font-size: var(--fs-md);
+  min-height: var(--ctrl-h-md);
+  line-height: 1.25;
+}
+
+.transport .transport-play {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.transport button.loop-on {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.transport button.follow-playhead-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  font-size: var(--fs-sm);
+  min-height: var(--ctrl-h-sm);
+  white-space: nowrap;
+}
+
+.transport-seek {
+  flex: 1;
+  min-width: 60px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.transport-time {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  min-width: 34px;
+  text-align: center;
+}
+
+.wave-wrap {
+  position: relative;
+  margin-top: 6px;
+}
+
+.waveform {
+  margin-top: 0;
+}
+
+.wave-controls {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  opacity: 0.92;
+  backdrop-filter: blur(6px);
+}
+
+.wave-controls button {
+  padding: 1px 7px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.zoom-hint {
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Playback rate: a compact select that reads like the zoom buttons. */
+.rate-select {
+  width: auto;
+  padding: 1px 4px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.wave-controls .loop-on {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Body: blocks + process log */
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Left column of the body: the Subtitles / Caption Studio switcher + content. */
+.workspace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.workspace-tabs {
+  padding: 0 14px;
+  background: var(--bg-panel);
+  align-items: center;
+}
+
+.workspace-tabs button.icon-only {
+  margin: 2px 0;
+}
+
+/* Find & replace bar, between the tabs and the block list. */
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.find-bar input[type="text"] {
+  flex: 1;
+  min-width: 120px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.find-bar label.check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.find-bar .find-count {
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+/* Brand/model logo beside a select or input. */
+.brand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  flex-shrink: 0;
+  color: var(--text);
+}
+
+/* Profile rows: logos inline with the model names. */
+.profile-models {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+

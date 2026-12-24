@@ -1,0 +1,316 @@
+/* Theme tokens & design scale live in ./styles/tokens.css */
+
+/* Theme-specific component polish */
+:root[data-theme="crimson-obsidian"] button.primary,
+:root[data-theme="crimson-obsidian"] .folder-tab.current {
+  background: linear-gradient(180deg, #e03131 0%, #a61e1e 100%);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.12) 100%);
+  box-shadow: 0 0 12px rgba(224, 49, 49, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+:root[data-theme="eva-01"] button:hover:not(:disabled),
+:root[data-theme="eva-01"] select:hover:not(:disabled),
+:root[data-theme="eva-01"] input:hover:not(:disabled),
+:root[data-theme="eva-01"] .toolbar-picker-option:hover,
+:root[data-theme="eva-01"] .appearance-swatch-btn:hover,
+:root[data-theme="crimson-obsidian"] button:hover:not(:disabled),
+:root[data-theme="crimson-obsidian"] select:hover:not(:disabled),
+:root[data-theme="crimson-obsidian"] input:hover:not(:disabled),
+:root[data-theme="crimson-obsidian"] .toolbar-picker-option:hover,
+:root[data-theme="crimson-obsidian"] .appearance-swatch-btn:hover {
+  border-color: var(--warn);
+}
+
+/* Cozy Planner: idle/secondary buttons & controls */
+:root[data-theme="cozy-planner"] button,
+:root[data-theme="cozy-planner"] .qc-pill,
+:root[data-theme="cozy-planner"] .sermon-pill,
+:root[data-theme="cozy-planner"] .folder-tab {
+  background: #f5ece0;
+  border-color: #e3d3bf;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .qc-pill:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-pill:hover,
+:root[data-theme="cozy-planner"] .folder-tab:hover {
+  background: #efe3d3;
+  border-color: #c98a7e;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] button.active-toggle,
+:root[data-theme="cozy-planner"] .sermon-pill.checked,
+:root[data-theme="cozy-planner"] .qc-pill.active,
+:root[data-theme="cozy-planner"] .qc-pill.warn.active {
+  background: #ecc4bc;
+  border-color: #c98a7e;
+  color: #463628;
+  font-weight: 600;
+}
+
+/* Cozy Planner: 5-color pastel cycling for sibling buttons in a row */
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 1),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 1) {
+  background: #c3d3ea;
+  border-color: #a8bddc;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 2),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 2) {
+  background: #c4dcdb;
+  border-color: #a6c5c4;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 3),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 3) {
+  background: #f3cdc5;
+  border-color: #dfb0a6;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 4),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 4) {
+  background: #ddd4ec;
+  border-color: #bfb1d6;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:nth-of-type(5n + 5),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:nth-of-type(5n + 5) {
+  background: #f3e4b8;
+  border-color: #dac588;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ui-card-group > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-actions-compact > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-btn-row > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-export-row > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .align-grid-2 > button:hover:not(:disabled) {
+  filter: brightness(0.96);
+  border-color: #8f7b68;
+}
+
+/* Cozy Planner: workspace tabs in warm cookie-brown */
+:root[data-theme="cozy-planner"] .folder-tabs .folder-tab {
+  background: #e8d4bc;
+  border-color: #d2b695;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .folder-tabs .folder-tab:hover {
+  background: #dfc6a8;
+  border-color: #b89872;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .folder-tabs .folder-tab[aria-selected="true"] {
+  background: #dfc6a8;
+  border-color: #463628;
+  color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+/* Cozy Planner: Transcript & Alignment / VideoTab segmented controls */
+:root[data-theme="cozy-planner"] .align-segmented-control > button,
+:root[data-theme="cozy-planner"] .ambient-segmented > button,
+:root[data-theme="cozy-planner"] .appearance-scale-seg > button {
+  background: #f5ece0;
+  border-color: #e3d3bf;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .align-segmented-control > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .ambient-segmented > button:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .appearance-scale-seg > button:hover:not(:disabled) {
+  background: #efe3d3;
+  border-color: #c98a7e;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .align-segmented-control > button.active,
+:root[data-theme="cozy-planner"] .ambient-segmented > button.is-active,
+:root[data-theme="cozy-planner"] .appearance-scale-seg > button.is-active,
+:root[data-theme="cozy-planner"] .video-aspect-tab.is-active {
+  background: #c3d3ea;
+  border-color: #463628;
+  color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] .video-aspect-tabs {
+  background: #f5ece0;
+  border-color: #e3d3bf;
+}
+
+:root[data-theme="cozy-planner"] .video-aspect-tab {
+  color: #7a6756;
+}
+
+:root[data-theme="cozy-planner"] .video-aspect-tab:hover:not(.is-active) {
+  background: #efe3d3;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ambient-size-stepper {
+  background: #f5ece0;
+  border-color: #e3d3bf;
+}
+
+:root[data-theme="cozy-planner"] .ambient-size-stepper.is-custom {
+  border-color: #463628;
+  background: #fffdf9;
+}
+
+:root[data-theme="cozy-planner"] .ambient-size-btn,
+:root[data-theme="cozy-planner"] .ambient-size-value {
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .ambient-size-btn:hover:not(:disabled) {
+  background: #efe3d3;
+}
+
+:root[data-theme="cozy-planner"] .ambient-size-stepper.is-custom .ambient-size-value {
+  color: #463628;
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] .qc-filter-group .qc-pill.active {
+  border-color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] .appearance-swatch-btn,
+:root[data-theme="cozy-planner"] .appearance-swatch-btn:hover:not(:disabled) {
+  background: var(--swatch-bg);
+  border-color: rgba(70, 54, 40, 0.28);
+}
+
+:root[data-theme="cozy-planner"] .appearance-swatch-btn:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .appearance-swatch-btn.is-selected {
+  border-color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .appearance-swatch-check {
+  background: #463628;
+  color: #fffdf9;
+}
+
+/* Cozy Planner: Sound | Sub timecode readability */
+:root[data-theme="cozy-planner"] .sermon-table .time-field {
+  color: #463628;
+}
+
+/* Cozy Planner: Primary CTA */
+:root[data-theme="cozy-planner"] button.primary,
+:root[data-theme="cozy-planner"] .sermon-export-btn.primary,
+:root[data-theme="cozy-planner"] .sermon-export-row > button.dock-cta-btn.primary,
+:root[data-theme="cozy-planner"] .dock-cta-grid-2 > button.dock-cta-btn.primary {
+  background: #ecc4bc;
+  border-color: #c98a7e;
+  color: #463628;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(130, 86, 76, 0.2);
+}
+
+:root[data-theme="cozy-planner"] button.primary:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-export-btn.primary:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .sermon-export-row > button.dock-cta-btn.primary:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .dock-cta-grid-2 > button.dock-cta-btn.primary:hover:not(:disabled) {
+  background: #e4b1a6;
+  border-color: #b8776b;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .sermon-export-row > button.dock-secondary-btn,
+:root[data-theme="cozy-planner"] .dock-cta-grid-2 > button.dock-secondary-btn,
+:root[data-theme="cozy-planner"] button.dock-secondary-btn {
+  background: #f5ece0;
+  border-color: #dfd0bc;
+  color: #463628;
+  font-weight: 500;
+}
+
+:root[data-theme="cozy-planner"] .sermon-export-row > button.dock-secondary-btn:hover:not(:disabled),
+:root[data-theme="cozy-planner"] .dock-cta-grid-2 > button.dock-secondary-btn:hover:not(:disabled),
+:root[data-theme="cozy-planner"] button.dock-secondary-btn:hover:not(:disabled) {
+  background: #efe3d3;
+  border-color: #c98a7e;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .dock-panel-head {
+  background: #f6eee3;
+  border-bottom-color: #e5d7c6;
+}
+
+:root[data-theme="cozy-planner"] .dock-title-btn,
+:root[data-theme="cozy-planner"] .dock-title-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: #463628;
+  box-shadow: none;
+}
+
+:root[data-theme="cozy-planner"] .dock-title-btn:hover:not(:disabled) {
+  background: rgba(201, 138, 126, 0.14);
+}
+
+:root[data-theme="cozy-planner"] .dock-icon-btn.is-active {
+  background: #c3d3ea;
+  border-color: #8fa9cf;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .dock-seg-group {
+  background: #f5ece0;
+  border-color: #e3d3bf;
+}
+
+:root[data-theme="cozy-planner"] .dock-seg-pill {
+  background: transparent;
+  color: #7a6756;
+}
+
+:root[data-theme="cozy-planner"] .dock-seg-pill:hover {
+  background: #efe3d3;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .dock-seg-pill.checked {
+  background: #c3d3ea;
+  border-color: #463628;
+  color: #463628;
+  box-shadow: inset 0 0 0 1px #463628;
+  font-weight: 600;
+}
+

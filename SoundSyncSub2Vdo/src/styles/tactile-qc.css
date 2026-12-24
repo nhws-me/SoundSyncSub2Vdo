@@ -1,0 +1,257 @@
+/* Soft Tactile / Neumorphism polish across Audio, Video, Modals, and Inputs */
+.sermon-card,
+.sermon-left,
+.video-section,
+.modal {
+  border-radius: 14px;
+  box-shadow: var(--neu-card, var(--shadow));
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+select,
+textarea {
+  border-radius: 9px;
+  box-shadow: var(--neu-inset, none);
+}
+
+.sermon-toolbar-row {
+  padding: 6px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  box-shadow: var(--neu-card, none);
+}
+
+.video-photo-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  min-width: 300px;
+  max-width: 420px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg-panel, #1e1e24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.video-photo-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ui-file-chip-clear {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  margin-left: 4px;
+  font-size: var(--fs-md);
+  line-height: 1;
+  opacity: 0.7;
+}
+.ui-file-chip-clear:hover {
+  opacity: 1;
+}
+
+.video-step2-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.video-preset-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.video-preset-bar select {
+  width: auto;
+  min-width: 0;
+  max-width: 145px;
+  height: var(--ctrl-h-sm);
+  font-size: var(--fs-sm);
+}
+
+.video-preset-bar button,
+.video-preset-bar input {
+  height: var(--ctrl-h-sm);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.video-aspect-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-input, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.video-aspect-tab {
+  padding: 4px 10px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #aaa);
+  cursor: pointer;
+}
+
+.video-aspect-tab.is-active {
+  background: var(--accent, #e86f2c);
+  color: var(--on-accent, #fff);
+}
+
+/* ── Subtitles QC Filter & Block Toolbar ── */
+.block-list-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+
+.qc-filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qc-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.qc-pill {
+  padding: 6px 12px;
+  min-height: var(--ctrl-h-md);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.qc-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.qc-pill.warn:not(:disabled) {
+  border-color: rgba(232, 111, 44, 0.55);
+  color: #f59e0b;
+}
+
+.qc-pill.warn.active {
+  background: #d97706;
+  border-color: #d97706;
+  color: #fff;
+}
+
+.block.block-qc-warn {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.qc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.block-list-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  min-height: var(--ctrl-h-md);
+  font-size: var(--fs-md);
+  border-radius: 10px;
+}
+
+/* ── Readiness Status Dots (CTC / Gemini) ── */
+.status-dot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  min-height: var(--ctrl-h-md);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.status-dot.ready {
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.65);
+}
+
+.status-dot.warn {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
+}
+
+.status-dot.pending {
+  background: var(--muted);
+}
+

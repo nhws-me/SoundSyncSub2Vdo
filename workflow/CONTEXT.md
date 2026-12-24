@@ -19,7 +19,7 @@
   - Translation provider config via Rust (`translate_chat` / `list_models`) supporting OpenAI-compatible, Anthropic, Gemini, and ACP
   - Audio/video processing via `ffmpeg`/`ffprobe` (first-run Windows sidecar download via Rust `reqwest` + `zip`, or system `PATH`) + `scripts/make_video.py` (CUDA/CPU)
 - **Auto-updater:** `@tauri-apps/plugin-updater` + `@tauri-apps/plugin-process` (GitHub Releases `latest.json`, Ed25519 signed)
-- **Styling:** Central design tokens in `src/styles/tokens.css` (`--fs-*`, `--ctrl-h-*`, themes, `data-ui-scale`) + `src/App.css`
+- **Styling:** Central design tokens in `src/styles/tokens.css` (`--fs-*`, `--ctrl-h-*`, themes, `data-ui-scale`) + feature-scoped CSS files in `src/styles/*.css` imported in cascade order from `src/App.css`
 - **i18n:** Flat dictionaries in `src/lib/i18n/` (`en.ts`, `th.ts`)
 - **Tests:** `vitest` (pure TS in `src/lib/**`), `cargo test --lib` (Rust/SQLite), `scripts/test_make_video.py` (Python)
 
@@ -27,7 +27,10 @@
 
 ```text
 src/
-  styles/tokens.css  single source of truth for typography, sizes, themes, UI scale
+  styles/            tokens.css + 15 feature-scoped CSS modules imported in cascade order by App.css:
+                     themes, base, player, caption-studio, process-modals, overlays-toasts,
+                     batch-align, clips-video, video-ambient, tabs-layout, sound-sub-legacy,
+                     tactile-qc, sound-sub, dock-panels, updater-setup
   lib/
     align/        forced alignment logic, glossary replacements, end-timing helpers
     ambient/      video title/output-name, layouts, subtitle mode/font helpers
