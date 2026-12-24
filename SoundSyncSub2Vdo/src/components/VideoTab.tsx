@@ -116,6 +116,7 @@ import { STORAGE_KEYS } from "../lib/storage/migrate";
 
 const PHOTO_EXT = ["jpg", "jpeg", "png", "webp"];
 const VIDEO_PRESETS_KEY = STORAGE_KEYS.VIDEO_STYLE_PRESETS;
+let lastRenderedPhotoOrder: string[] = [];
 
 type VideoStylePreset = {
   name: string;
@@ -1707,23 +1708,30 @@ export function VideoTab() {
 
           try {
             const srtContent = await readTextFile(cur.srtPath);
-            const res = await invoke<{ files: string[] }>("render_ambient_video", {
-              pythonPath,
-              mediaPath: cur.path,
-              photoPath: chosenPhoto,
-              srtContent,
-              outDir,
-              outName: batchOutName,
-              jobs,
-              fontFamily: font,
-              title: batchTitle,
-              speaker,
-              fps,
-              cycleSecs,
-              encoder,
-              introCard,
-              introCue,
-            });
+            const res = await invoke<{ files: string[]; lastPhotoOrder?: string[] }>(
+              "render_ambient_video",
+              {
+                pythonPath,
+                mediaPath: cur.path,
+                photoPath: chosenPhoto,
+                srtContent,
+                outDir,
+                outName: batchOutName,
+                jobs,
+                fontFamily: font,
+                title: batchTitle,
+                speaker,
+                fps,
+                cycleSecs,
+                encoder,
+                introCard,
+                introCue,
+                prevPhotoOrder: lastRenderedPhotoOrder,
+              },
+            );
+            if (res.lastPhotoOrder && res.lastPhotoOrder.length > 0) {
+              lastRenderedPhotoOrder = res.lastPhotoOrder;
+            }
             doneCount++;
             batchCreated.push(...res.files);
             const cueLines = parseSrt(srtContent).map((b) => b.text);
@@ -1804,23 +1812,30 @@ export function VideoTab() {
             t("video.renderingLog", { modes: jobs.map((j) => j.mode).join(" + "), font, encoder }),
             "run",
           );
-          const res = await invoke<{ files: string[] }>("render_ambient_video", {
-            pythonPath,
-            mediaPath: targetAudio,
-            photoPath: effectivePhotos.join("|"),
-            srtContent,
-            outDir,
-            outName: finalOutName,
-            jobs,
-            fontFamily: font,
-            title: renderedTitle,
-            speaker,
-            fps,
-            cycleSecs,
-            encoder,
-            introCard,
-            introCue,
-          });
+          const res = await invoke<{ files: string[]; lastPhotoOrder?: string[] }>(
+            "render_ambient_video",
+            {
+              pythonPath,
+              mediaPath: targetAudio,
+              photoPath: effectivePhotos.join("|"),
+              srtContent,
+              outDir,
+              outName: finalOutName,
+              jobs,
+              fontFamily: font,
+              title: renderedTitle,
+              speaker,
+              fps,
+              cycleSecs,
+              encoder,
+              introCard,
+              introCue,
+              prevPhotoOrder: lastRenderedPhotoOrder,
+            },
+          );
+          if (res.lastPhotoOrder && res.lastPhotoOrder.length > 0) {
+            lastRenderedPhotoOrder = res.lastPhotoOrder;
+          }
           setVideoField({
             videoProgress: { pct: 100, label: t("video.renderDone") },
           });

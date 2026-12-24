@@ -27,7 +27,7 @@ import unicodedata
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
@@ -655,16 +655,87 @@ def random_transition_motion(width: int, height: int) -> Tuple[float, float]:
     )
 
 
+def _photo_identity(photo: Union[Path, str], name_only: bool = False) -> str:
+    if name_only:
+        return os.path.normcase(Path(photo).name)
+    return os.path.normcase(os.path.normpath(str(photo)))
+
+
 def order_photos_for_video(
     photos: List[Path],
     rng: Optional[random.Random] = None,
+    previous_order: Optional[Sequence[Union[Path, str]]] = None,
 ) -> List[Path]:
     ordered = list(photos)
     if RANDOMIZE_PHOTO_SEQUENCE and len(ordered) > 1:
+        rand = rng or random
         rest = ordered[1:]
-        (rng or random).shuffle(rest)
+        prev_rest_keys: Optional[List[str]] = None
+        use_name_only = False
+        if previous_order is not None and len(previous_order) == len(ordered):
+            use_name_only = all(
+                ("/" not in str(p) and "\\" not in str(p)) for p in previous_order
+            )
+            prev_rest_keys = [
+                _photo_identity(p, use_name_only) for p in previous_order[1:]
+            ]
+        distinct_rest = len({_photo_identity(p, use_name_only) for p in rest}) >= 2
+
+        rand.shuffle(rest)
+        if prev_rest_keys is not None and len(rest) >= 2 and distinct_rest:
+            for _ in range(24):
+                if [_photo_identity(p, use_name_only) for p in rest] != prev_rest_keys:
+                    break
+                rand.shuffle(rest)
+            if [_photo_identity(p, use_name_only) for p in rest] == prev_rest_keys:
+                first_key = _photo_identity(rest[0], use_name_only)
+                for idx in range(1, len(rest)):
+                    if _photo_identity(rest[idx], use_name_only) != first_key:
+                        rest[0], rest[idx] = rest[idx], rest[0]
+                        break
         ordered = [ordered[0], *rest]
     return ordered
+
+
+def build_photo_cycle_sequence(
+    photos: Sequence[Path],
+    total_slots: int,
+    rng: Optional[random.Random] = None,
+) -> List[Path]:
+    """Build a multi-cycle photo sequence, reshuffling each new round without adjacent duplicates."""
+    items = list(photos)
+    if total_slots <= 0 or not items:
+        return []
+    if len(items) == 1:
+        return [items[0]] * total_slots
+    if not RANDOMIZE_PHOTO_SEQUENCE:
+        return [items[i % len(items)] for i in range(total_slots)]
+
+    rand = rng or random
+    seq: List[Path] = list(items)
+    distinct_count = len({_photo_identity(p) for p in items})
+    prev_round_keys = [_photo_identity(p) for p in items]
+
+    while len(seq) < total_slots:
+        next_round = list(items)
+        last_key = _photo_identity(seq[-1])
+        if distinct_count >= 2:
+            for _ in range(16):
+                rand.shuffle(next_round)
+                cand_keys = [_photo_identity(p) for p in next_round]
+                if cand_keys[0] != last_key and (
+                    len(items) <= 2 or cand_keys != prev_round_keys
+                ):
+                    break
+            if _photo_identity(next_round[0]) == last_key:
+                for idx in range(1, len(next_round)):
+                    if _photo_identity(next_round[idx]) != last_key:
+                        next_round[0], next_round[idx] = next_round[idx], next_round[0]
+                        break
+        seq.extend(next_round)
+        prev_round_keys = [_photo_identity(p) for p in next_round]
+
+    return seq[:total_slots]
 
 
 def _cycle_blend(frac: float) -> float:
@@ -2882,33 +2953,12 @@ def generate_video(
     theme = resolve_theme(theme_name, first_photo)
     if RANDOMIZE_THEME_TIMING:
         theme["cycle_starts"] = build_theme_cycle_starts(theme, duration)
+    photo_order_label = " -> ".join(p.name for p in photos_list)
+    print(f"[{mode}] Photos order: {photo_order_label}", flush=True)
     print(f"[{mode}] Initializing animated fluid backdrop (theme={theme['label']}, font={Path(font_path).name}, photos={len(photos_list)})...")
     has_full_bg = any(is_full_bg_layout(lay) for lay in layout_pool)
     bg_photos = photos_list[1:] if (intro_card and len(photos_list) > 1 and has_full_bg) else photos_list
-    slot_count = max(len(layout_pool), len(bg_photos))
-    slots = []
-    for idx in range(slot_count):
-        lay_name = layout_pool[idx % len(layout_pool)]
-        pool = bg_photos if is_full_bg_layout(lay_name) else photos_list
-        cur_photo = pool[idx % len(pool)]
-        _, _, px, py, pw, ph, fy = layout_geometry(mode, lay_name)
-        bd = AnimatedBackdrop(
-            width, height, cur_photo,
-            mode=mode, theme=theme, layout=lay_name,
-            title=final_title, speaker=final_speaker, font_path=font_path,
-            portrait_opacity=portrait_opacity,
-        )
-        slots.append((lay_name, bd, px, py, pw, ph, fy))
 
-    transition_motions = [random_transition_motion(width, height) for _ in slots]
-    intro_motion = random_transition_motion(width, height)
-
-    # The first photo is the cover; move to the next photo when the intro reaches its cue.
-    if intro_card and len(photos_list) > 1 and has_full_bg:
-        intro_slot_idx = 0
-    else:
-        intro_slot_idx = 1 if len(slots) > 1 else 0
-    intro_bd: Optional[AnimatedBackdrop] = None
     intro_end = 0.0
     intro_trans_start = 0.0
     cue_idx = max(0, min(2, intro_cue - 1))
@@ -2918,6 +2968,52 @@ def generate_video(
             intro_end = target_start
         elif cue_idx == 0:
             intro_end = min(3.0, max(0.8, cues[0].end))
+
+    period = max(5.0, cycle_secs)
+    cycle_start = intro_end if intro_end > 0.4 else 0.0
+    base_slot_count = max(len(layout_pool), len(bg_photos))
+    if intro_card and len(photos_list) > 1 and has_full_bg:
+        intro_slot_idx = 0
+    else:
+        intro_slot_idx = 1 if base_slot_count > 1 else 0
+    first_slot_idx = intro_slot_idx if intro_end > 0.4 else 0
+
+    if base_slot_count > 1:
+        total_cycles = max(1, int(math.ceil(max(0.0, duration - cycle_start) / period)))
+        needed_slots = max(base_slot_count, first_slot_idx + total_cycles + 1)
+    else:
+        needed_slots = 1
+
+    photos_schedule = build_photo_cycle_sequence(photos_list, needed_slots)
+    bg_photos_schedule = (
+        build_photo_cycle_sequence(bg_photos, needed_slots)
+        if bg_photos is not photos_list
+        else photos_schedule
+    )
+
+    backdrop_cache: Dict[Tuple[str, str], AnimatedBackdrop] = {}
+    slots = []
+    for idx in range(needed_slots):
+        lay_name = layout_pool[idx % len(layout_pool)]
+        cur_photo = bg_photos_schedule[idx] if is_full_bg_layout(lay_name) else photos_schedule[idx]
+        _, _, px, py, pw, ph, fy = layout_geometry(mode, lay_name)
+        bd_key = (lay_name, str(cur_photo))
+        bd = backdrop_cache.get(bd_key)
+        if bd is None:
+            bd = AnimatedBackdrop(
+                width, height, cur_photo,
+                mode=mode, theme=theme, layout=lay_name,
+                title=final_title, speaker=final_speaker, font_path=font_path,
+                portrait_opacity=portrait_opacity,
+            )
+            backdrop_cache[bd_key] = bd
+        slots.append((lay_name, bd, px, py, pw, ph, fy))
+
+    transition_motions = [random_transition_motion(width, height) for _ in slots]
+    intro_motion = random_transition_motion(width, height)
+
+    # The first photo is the cover; move to the next photo when the intro reaches its cue.
+    intro_bd: Optional[AnimatedBackdrop] = None
     if intro_end > 0.4:
         trans_dur = min(2.2, max(1.0, intro_end * 0.45))
         intro_trans_start = max(0.0, intro_end - trans_dur)
@@ -3156,7 +3252,10 @@ def generate_video(
                 cycle_idx = int(cycle_elapsed // period)
                 slot_idx = (first_slot_idx + cycle_idx) % len(slots)
                 if last_gpu_slot_idx is not None and last_gpu_slot_idx != slot_idx:
-                    slots[last_gpu_slot_idx][1].release_gpu_overlay()
+                    prev_bd = slots[last_gpu_slot_idx][1]
+                    cur_bd = slots[slot_idx][1]
+                    if prev_bd is not cur_bd:
+                        prev_bd.release_gpu_overlay()
                 last_gpu_slot_idx = slot_idx
                 within = cycle_elapsed - cycle_idx * period
                 lay_a, bd_a, px_a, py_a, pw_a, ph_a, fy_a = slots[slot_idx]
@@ -3319,6 +3418,7 @@ def main():
     parser.add_argument("--suffix", default="", help="Optional filename suffix (e.g. _v3)")
     parser.add_argument("--intro-card", action="store_true", help="Show centered intro title card before target cue, then morph into content layout")
     parser.add_argument("--intro-cue", type=int, default=1, choices=[1, 2, 3], help="Cue number (1, 2, or 3) to transition from intro card into content")
+    parser.add_argument("--prev-photo-order", default="", help="Pipe-separated photo names/paths from the previous render to avoid repeating the same shuffle")
     args = parser.parse_args()
 
     if not args.preview_frame and not args.audio:
@@ -3327,8 +3427,8 @@ def main():
     base_dir = SCRIPT_DIR
 
     if args.photo:
-        photo_paths = [Path(p.strip()) for p in args.photo.split("|") if p.strip()]
-        photo_path = photo_paths[0]
+        base_photo_paths = [Path(p.strip()) for p in args.photo.split("|") if p.strip()]
+        photo_path = base_photo_paths[0]
     else:
         photos = sorted(
             p for p in (base_dir / "02_luangpu_photos").iterdir()
@@ -3337,8 +3437,13 @@ def main():
         if not photos:
             raise FileNotFoundError("No photos found in 02_luangpu_photos")
         photo_path = random.choice(photos)
-        photo_paths = [photo_path]
-    photo_paths = order_photos_for_video(photo_paths)
+        base_photo_paths = [photo_path]
+    prev_photo_order: Optional[List[str]] = (
+        [p.strip() for p in args.prev_photo_order.split("|") if p.strip()]
+        if args.prev_photo_order
+        else None
+    )
+    photo_paths = order_photos_for_video(base_photo_paths, previous_order=prev_photo_order)
     photo_path = photo_paths[0]
 
     font_path = find_thai_font(args.font, args.font_family)
@@ -3387,7 +3492,11 @@ def main():
 
     out_stem = sanitize_filename_stem(args.out_name.strip() or audio_path.stem)
     modes = ["long", "short"] if args.mode == "both" else [args.mode]
-    for m in modes:
+    for mode_idx, m in enumerate(modes):
+        if mode_idx > 0:
+            photo_paths = order_photos_for_video(base_photo_paths, previous_order=prev_photo_order)
+            photo_path = photo_paths[0]
+        prev_photo_order = [str(p) for p in photo_paths]
         aspect = {"long": "16x9", "short": "1x1", "vertical": "9x16"}[m]
         out_path = unique_output_path(out_dir / f"{out_stem}{args.suffix}_{aspect}.mp4")
         generate_video(

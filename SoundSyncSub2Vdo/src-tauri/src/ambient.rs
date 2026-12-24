@@ -5,11 +5,17 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
 static AMBIENT_CHILD_PID: AtomicU32 = AtomicU32::new(0);
 static AMBIENT_CANCELLED: AtomicBool = AtomicBool::new(false);
+static LAST_PHOTO_ORDER: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+
+fn last_photo_order_lock() -> &'static Mutex<Vec<String>> {
+    LAST_PHOTO_ORDER.get_or_init(|| Mutex::new(Vec::new()))
+}
 
 struct TempDirGuard(PathBuf);
 
@@ -87,6 +93,7 @@ pub struct AmbientCheckResult {
 #[serde(rename_all = "camelCase")]
 pub struct AmbientRenderResult {
     pub files: Vec<String>,
+    pub last_photo_order: Vec<String>,
 }
 
 fn resolve_make_video_script(app: &AppHandle) -> Result<PathBuf, String> {
@@ -198,6 +205,7 @@ pub async fn render_ambient_video(
     encoder: String,
     intro_card: Option<bool>,
     intro_cue: Option<u32>,
+    prev_photo_order: Option<Vec<String>>,
 ) -> Result<AmbientRenderResult, String> {
     if jobs.is_empty() {
         return Err("No video aspect ratio selected".to_string());
@@ -226,6 +234,17 @@ pub async fn render_ambient_video(
             .map_err(|e| format!("cannot write temp srt: {e}"))?;
 
         let mut all_files = Vec::new();
+        let mut current_prev_order: Vec<String> = prev_photo_order
+            .unwrap_or_default()
+            .into_iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if current_prev_order.is_empty() {
+            if let Ok(guard) = last_photo_order_lock().lock() {
+                current_prev_order = guard.clone();
+            }
+        }
         for job in &jobs {
             if AMBIENT_CANCELLED.load(Ordering::SeqCst) {
                 let _ = std::fs::remove_dir_all(&temp_dir);
@@ -275,6 +294,9 @@ pub async fn render_ambient_video(
                 let cue = intro_cue.unwrap_or(1).clamp(1, 3);
                 cmd.args(["--intro-cue", &cue.to_string()]);
             }
+            if !current_prev_order.is_empty() {
+                cmd.args(["--prev-photo-order", &current_prev_order.join("|")]);
+            }
 
             // Ensure bundled ffmpeg/ffprobe directory is on PATH for make_video.py
             if let Some(ff_dir) = Path::new(&audio::resolve_bin("ffmpeg")).parent() {
@@ -303,6 +325,7 @@ pub async fn render_ambient_video(
                 let app_clone = app.clone();
                 std::thread::spawn(move || {
                     let mut saved_files = Vec::new();
+                    let mut job_photo_order = Vec::new();
                     for line in BufReader::new(out).lines().map_while(Result::ok) {
                         let trimmed = line.trim().to_string();
                         if !trimmed.is_empty() {
@@ -310,9 +333,19 @@ pub async fn render_ambient_video(
                             if let Some(rest) = trimmed.split("Saved to: ").nth(1) {
                                 saved_files.push(rest.trim().to_string());
                             }
+                            if let Some(rest) = trimmed.split("Photos order: ").nth(1) {
+                                let names: Vec<String> = rest
+                                    .split(" -> ")
+                                    .map(|s| s.trim().to_string())
+                                    .filter(|s| !s.is_empty())
+                                    .collect();
+                                if !names.is_empty() {
+                                    job_photo_order = names;
+                                }
+                            }
                         }
                     }
-                    saved_files
+                    (saved_files, job_photo_order)
                 })
             });
 
@@ -330,7 +363,9 @@ pub async fn render_ambient_video(
                 .map_err(|e| format!("make_video.py failed: {e}"))?;
             AMBIENT_CHILD_PID.store(0, Ordering::SeqCst);
 
-            let files = stdout_handle.and_then(|h| h.join().ok()).unwrap_or_default();
+            let (files, job_photo_order) = stdout_handle
+                .and_then(|h| h.join().ok())
+                .unwrap_or_default();
             let stderr_lines = stderr_handle.and_then(|h| h.join().ok()).unwrap_or_default();
 
             if AMBIENT_CANCELLED.load(Ordering::SeqCst) {
@@ -351,11 +386,20 @@ pub async fn render_ambient_video(
                     .join("\n");
                 return Err(format!("make_video.py exited with error:\n{tail}"));
             }
+            if !job_photo_order.is_empty() {
+                current_prev_order = job_photo_order;
+                if let Ok(mut guard) = last_photo_order_lock().lock() {
+                    *guard = current_prev_order.clone();
+                }
+            }
             all_files.extend(files);
         }
 
         let _ = std::fs::remove_dir_all(&temp_dir);
-        Ok(AmbientRenderResult { files: all_files })
+        Ok(AmbientRenderResult {
+            files: all_files,
+            last_photo_order: current_prev_order,
+        })
     })
     .await
     .map_err(|e| format!("ambient render task failed: {e}"))?

@@ -7,6 +7,7 @@ from make_video import (
     RANDOM_THEME_INTERVAL_MAX_SECS,
     RANDOM_THEME_INTERVAL_MIN_SECS,
     _theme_cycle_indices,
+    build_photo_cycle_sequence,
     build_theme_cycle_starts,
     order_transition_layouts,
     order_photos_for_video,
@@ -51,6 +52,67 @@ class ThemeCycleTests(unittest.TestCase):
         selected = [Path("cover.jpg"), Path("second.jpg"), Path("third.jpg")]
         with patch("make_video.RANDOMIZE_PHOTO_SEQUENCE", False):
             self.assertEqual(order_photos_for_video(selected), selected)
+
+    def test_photo_order_never_repeats_previous_order_when_rest_has_two_or_more(self):
+        for selected in (
+            [Path("dir/cover.jpg"), Path("dir/a.jpg"), Path("dir/b.jpg")],
+            [
+                Path("dir/cover.jpg"),
+                Path("dir/a.jpg"),
+                Path("dir/b.jpg"),
+                Path("dir/c.jpg"),
+            ],
+        ):
+            prev = list(selected)
+            rng = random.Random(7)
+            for _ in range(25):
+                nxt = order_photos_for_video(selected, rng, previous_order=prev)
+                self.assertEqual(nxt[0], selected[0])
+                self.assertCountEqual(nxt, selected)
+                self.assertNotEqual(nxt[1:], prev[1:])
+                prev = nxt
+
+    def test_photo_order_matches_basename_previous_order_and_fallback_swap(self):
+        selected = [Path("C:/photos/cover.jpg"), Path("C:/photos/a.jpg"), Path("C:/photos/b.jpg")]
+        prev_names = ["cover.jpg", "a.jpg", "b.jpg"]
+
+        class NoOpRandom(random.Random):
+            def shuffle(self, x):
+                return None
+
+        ordered = order_photos_for_video(selected, NoOpRandom(), previous_order=prev_names)
+        self.assertEqual(ordered[0], selected[0])
+        self.assertEqual(ordered[1:], [Path("C:/photos/b.jpg"), Path("C:/photos/a.jpg")])
+
+    def test_photo_order_handles_single_and_two_photo_lists_safely(self):
+        single = [Path("cover.jpg")]
+        pair = [Path("cover.jpg"), Path("second.jpg")]
+        self.assertEqual(order_photos_for_video(single, previous_order=single), single)
+        self.assertEqual(order_photos_for_video(pair, previous_order=pair), pair)
+
+    def test_multi_cycle_photo_sequence_reshuffles_without_adjacent_duplicates(self):
+        for photos in (
+            [Path("cover.jpg"), Path("a.jpg")],
+            [Path("cover.jpg"), Path("a.jpg"), Path("b.jpg")],
+            [Path("cover.jpg"), Path("a.jpg"), Path("b.jpg"), Path("c.jpg"), Path("d.jpg")],
+        ):
+            seq = build_photo_cycle_sequence(photos, len(photos) * 5, random.Random(11))
+            self.assertEqual(len(seq), len(photos) * 5)
+            # First round preserves cover and initial order
+            self.assertEqual(seq[: len(photos)], photos)
+            # Every round contains the exact same set of photos
+            for round_idx in range(5):
+                chunk = seq[round_idx * len(photos) : (round_idx + 1) * len(photos)]
+                self.assertCountEqual(chunk, photos)
+            # No adjacent duplicates across round boundaries or within rounds
+            for a, b in zip(seq, seq[1:]):
+                self.assertNotEqual(a, b)
+
+    def test_multi_cycle_photo_sequence_rollback_repeats_fixed_order(self):
+        photos = [Path("cover.jpg"), Path("a.jpg"), Path("b.jpg")]
+        with patch("make_video.RANDOMIZE_PHOTO_SEQUENCE", False):
+            seq = build_photo_cycle_sequence(photos, 7)
+        self.assertEqual(seq, [photos[i % 3] for i in range(7)])
 
     def test_random_cycle_starts_are_independent_and_bounded(self):
         starts = build_theme_cycle_starts({"cycle_palettes": [{}, {}]}, 120.0)
