@@ -29,6 +29,7 @@ import {
   type YouTubePrivacyStatus,
 } from "../../lib/youtube/prefs";
 import { fileStem } from "../../lib/ambient/types";
+import { flattenSingleLineTitle } from "../../lib/ambient/title";
 import { useYouTubeQueueStore } from "../../state/youtubeQueue";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
@@ -135,12 +136,13 @@ export function useYouTubeUpload({
     const stemWithoutOrig = origStem
       ? stem.replace(new RegExp(`\\s*\\(${escapedOrig}\\)$`), "").trim()
       : stem;
-    const preferredTitle =
+    const preferredTitle = flattenSingleLineTitle(
       renderedTitle && renderedTitle !== origStem
         ? renderedTitle
         : title && title !== origStem
           ? title
-          : stemWithoutOrig || stem;
+          : stemWithoutOrig || stem,
+    );
     const ytCfg = settings.youtube;
     const batchLines = completedTranscripts[filePath];
     const hasScopedLines = Boolean(batchLines && batchLines.length > 0);
@@ -340,7 +342,7 @@ export function useYouTubeUpload({
   };
 
   const openTikTokHelper = async (filePath: string) => {
-    const stem = renderedTitle || fileStem(filePath);
+    const stem = flattenSingleLineTitle(renderedTitle) || fileStem(filePath);
     const defaultCaption = (settings.tiktok?.defaultCaption ?? "").trim();
     const rawHashtags = settings.tiktok?.defaultHashtags ?? "#ธรรมะ #เคสสตั๊ดดี้";
     const tagText = rawHashtags

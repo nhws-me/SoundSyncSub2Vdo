@@ -64,6 +64,15 @@ export function VideoTab() {
   const subtitle1x1 = useAppStore((s) => s.videoSubtitle1x1);
   const subtitle9x16 = useAppStore((s) => s.videoSubtitle9x16);
   const introCard = useAppStore((s) => s.videoIntroCard);
+  const introCover16x9 = useAppStore((s) => s.videoIntroCover16x9);
+  const introCover1x1 = useAppStore((s) => s.videoIntroCover1x1);
+  const introCover9x16 = useAppStore((s) => s.videoIntroCover9x16);
+  const coverPhoto16x9 = useAppStore((s) => s.videoCoverPhoto16x9);
+  const coverPhoto1x1 = useAppStore((s) => s.videoCoverPhoto1x1);
+  const coverPhoto9x16 = useAppStore((s) => s.videoCoverPhoto9x16);
+  const titleOverride16x9 = useAppStore((s) => s.videoTitleOverride16x9);
+  const titleOverride1x1 = useAppStore((s) => s.videoTitleOverride1x1);
+  const titleOverride9x16 = useAppStore((s) => s.videoTitleOverride9x16);
   const font = useAppStore((s) => s.videoFont);
   const cycleSecs = useAppStore((s) => s.videoCycleSecs);
   const title = useAppStore((s) => s.videoTitle);
@@ -185,6 +194,73 @@ export function VideoTab() {
   const currentAspect = enabledAspects.includes(activeAspectTab)
     ? activeAspectTab
     : enabledAspects[0];
+
+  const aspectConfigMap = {
+    "16:9": {
+      label: t("video.ratio16x9Label"),
+      selectedLayouts: layouts16x9,
+      onChangeLayouts: (next: string[]) => setVideoField({ videoLayouts16x9: next }),
+      selectedThemes: themes16x9,
+      onChangeThemes: (next: string[]) => setVideoField({ videoThemes16x9: next }),
+      style: style16x9,
+      defaultStyle: DEFAULT_LONG_STYLE,
+      onChangeStyle: (next: typeof style16x9) => setVideoField({ videoStyle16x9: next }),
+      subtitleConfig: subtitle16x9,
+      onChangeSubtitleConfig: (next: typeof subtitle16x9) =>
+        setVideoField({ videoSubtitle16x9: next }),
+      coverPhoto: coverPhoto16x9,
+      onChangeCoverPhoto: (next: string) => setVideoField({ videoCoverPhoto16x9: next }),
+      introCover: introCover16x9,
+      onChangeIntroCover: (next: typeof introCover16x9) =>
+        setVideoField({ videoIntroCover16x9: next }),
+      titleOverride: titleOverride16x9,
+      onChangeTitleOverride: (next: string) =>
+        setVideoField({ videoTitleOverride16x9: next }),
+    },
+    "1:1": {
+      label: t("video.ratio1x1Label"),
+      selectedLayouts: layouts1x1,
+      onChangeLayouts: (next: string[]) => setVideoField({ videoLayouts1x1: next }),
+      selectedThemes: themes1x1,
+      onChangeThemes: (next: string[]) => setVideoField({ videoThemes1x1: next }),
+      style: style1x1,
+      defaultStyle: DEFAULT_SHORT_STYLE,
+      onChangeStyle: (next: typeof style1x1) => setVideoField({ videoStyle1x1: next }),
+      subtitleConfig: subtitle1x1,
+      onChangeSubtitleConfig: (next: typeof subtitle1x1) =>
+        setVideoField({ videoSubtitle1x1: next }),
+      coverPhoto: coverPhoto1x1,
+      onChangeCoverPhoto: (next: string) => setVideoField({ videoCoverPhoto1x1: next }),
+      introCover: introCover1x1,
+      onChangeIntroCover: (next: typeof introCover1x1) =>
+        setVideoField({ videoIntroCover1x1: next }),
+      titleOverride: titleOverride1x1,
+      onChangeTitleOverride: (next: string) =>
+        setVideoField({ videoTitleOverride1x1: next }),
+    },
+    "9:16": {
+      label: t("video.ratio9x16Label"),
+      selectedLayouts: layouts9x16,
+      onChangeLayouts: (next: string[]) => setVideoField({ videoLayouts9x16: next }),
+      selectedThemes: themes9x16,
+      onChangeThemes: (next: string[]) => setVideoField({ videoThemes9x16: next }),
+      style: style9x16,
+      defaultStyle: DEFAULT_SHORT_STYLE,
+      onChangeStyle: (next: typeof style9x16) => setVideoField({ videoStyle9x16: next }),
+      subtitleConfig: subtitle9x16,
+      onChangeSubtitleConfig: (next: typeof subtitle9x16) =>
+        setVideoField({ videoSubtitle9x16: next }),
+      coverPhoto: coverPhoto9x16,
+      onChangeCoverPhoto: (next: string) => setVideoField({ videoCoverPhoto9x16: next }),
+      introCover: introCover9x16,
+      onChangeIntroCover: (next: typeof introCover9x16) =>
+        setVideoField({ videoIntroCover9x16: next }),
+      titleOverride: titleOverride9x16,
+      onChangeTitleOverride: (next: string) =>
+        setVideoField({ videoTitleOverride9x16: next }),
+    },
+  } as const;
+  const activeAspectCfg = currentAspect ? aspectConfigMap[currentAspect] : null;
 
   const copyStyleFrom = (source: AspectRatioKey) => {
     const srcStyle =
@@ -334,76 +410,21 @@ export function VideoTab() {
                 disabled={running}
               />
 
-              {currentAspect === "16:9" && (
+              {activeAspectCfg && (
                 <AspectConfigCard
-                  aspect="16:9"
-                  label={t("video.ratio16x9Label")}
-                  selectedLayouts={layouts16x9}
-                  onChangeLayouts={(next) => setVideoField({ videoLayouts16x9: next })}
-                  selectedThemes={themes16x9}
-                  onChangeThemes={(next) => setVideoField({ videoThemes16x9: next })}
-                  style={style16x9}
-                  defaultStyle={DEFAULT_LONG_STYLE}
-                  onChangeStyle={(next) => setVideoField({ videoStyle16x9: next })}
-                  subtitleConfig={subtitle16x9}
-                  onChangeSubtitleConfig={(next) => setVideoField({ videoSubtitle16x9: next })}
+                  aspect={currentAspect}
+                  {...activeAspectCfg}
+                  introCard={introCard}
+                  mainRenderedTitle={renderedTitle}
                   font={font}
                   onChangeFont={(next) => setVideoField({ videoFont: next })}
                   needsCycle={needsCycle}
                   cycleSecs={cycleSecs}
                   onChangeCycleSecs={(next) => setVideoField({ videoCycleSecs: next })}
                   onCopyStyleToOthers={
-                    enabledAspects.length > 1 ? () => copyStyleFrom("16:9") : undefined
-                  }
-                  disabled={running}
-                />
-              )}
-
-              {currentAspect === "1:1" && (
-                <AspectConfigCard
-                  aspect="1:1"
-                  label={t("video.ratio1x1Label")}
-                  selectedLayouts={layouts1x1}
-                  onChangeLayouts={(next) => setVideoField({ videoLayouts1x1: next })}
-                  selectedThemes={themes1x1}
-                  onChangeThemes={(next) => setVideoField({ videoThemes1x1: next })}
-                  style={style1x1}
-                  defaultStyle={DEFAULT_SHORT_STYLE}
-                  onChangeStyle={(next) => setVideoField({ videoStyle1x1: next })}
-                  subtitleConfig={subtitle1x1}
-                  onChangeSubtitleConfig={(next) => setVideoField({ videoSubtitle1x1: next })}
-                  font={font}
-                  onChangeFont={(next) => setVideoField({ videoFont: next })}
-                  needsCycle={needsCycle}
-                  cycleSecs={cycleSecs}
-                  onChangeCycleSecs={(next) => setVideoField({ videoCycleSecs: next })}
-                  onCopyStyleToOthers={
-                    enabledAspects.length > 1 ? () => copyStyleFrom("1:1") : undefined
-                  }
-                  disabled={running}
-                />
-              )}
-
-              {currentAspect === "9:16" && (
-                <AspectConfigCard
-                  aspect="9:16"
-                  label={t("video.ratio9x16Label")}
-                  selectedLayouts={layouts9x16}
-                  onChangeLayouts={(next) => setVideoField({ videoLayouts9x16: next })}
-                  selectedThemes={themes9x16}
-                  onChangeThemes={(next) => setVideoField({ videoThemes9x16: next })}
-                  style={style9x16}
-                  defaultStyle={DEFAULT_SHORT_STYLE}
-                  onChangeStyle={(next) => setVideoField({ videoStyle9x16: next })}
-                  subtitleConfig={subtitle9x16}
-                  onChangeSubtitleConfig={(next) => setVideoField({ videoSubtitle9x16: next })}
-                  font={font}
-                  onChangeFont={(next) => setVideoField({ videoFont: next })}
-                  needsCycle={needsCycle}
-                  cycleSecs={cycleSecs}
-                  onChangeCycleSecs={(next) => setVideoField({ videoCycleSecs: next })}
-                  onCopyStyleToOthers={
-                    enabledAspects.length > 1 ? () => copyStyleFrom("9:16") : undefined
+                    enabledAspects.length > 1
+                      ? () => copyStyleFrom(currentAspect)
+                      : undefined
                   }
                   disabled={running}
                 />

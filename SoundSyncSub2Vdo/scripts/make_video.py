@@ -35,6 +35,7 @@ from video_render.cinema import CinemaSubtitleRenderer
 from video_render.cover_intro import (
     build_full_cover_frame,
     does_photo_match_aspect,
+    fit_title_lines,
     resolve_intro_layout,
     select_body_photos,
 )
@@ -105,6 +106,7 @@ __all__ = [
     "AnimatedBackdrop",
     "CinemaSubtitleRenderer",
     "does_photo_match_aspect",
+    "fit_title_lines",
     "resolve_intro_layout",
     "select_body_photos",
     "build_full_cover_frame",
@@ -221,6 +223,7 @@ def main():
     parser.add_argument("--intro-title-pos", default="bottom", choices=["top", "center", "bottom"], help="Title + speaker position on full-frame cover intro")
     parser.add_argument("--no-intro-scrim", action="store_true", help="Disable gradient scrim behind text on full-frame cover intro")
     parser.add_argument("--intro-hide-title", action="store_true", help="Hide title and speaker on full-frame cover intro (for pre-lettered covers)")
+    parser.add_argument("--intro-photo", default="", help="Dedicated cover photo used only for the intro card/cover (body keeps using --photo)")
     parser.add_argument("--prev-photo-order", default="", help="Pipe-separated photo names/paths from the previous render to avoid repeating the same shuffle")
     args = parser.parse_args()
 
@@ -251,6 +254,10 @@ def main():
 
     font_path = find_thai_font(args.font, args.font_family)
 
+    intro_photo_path: Optional[Path] = (
+        Path(args.intro_photo.strip()) if args.intro_photo and args.intro_photo.strip() else None
+    )
+
     if args.preview_frame:
         preview_mode = "long" if args.mode == "both" else args.mode
         parts = [p.strip() for p in args.layout.split(",") if p.strip()]
@@ -261,16 +268,21 @@ def main():
             preview_mode,
             base_layout,
         )
+        preview_photo = (
+            intro_photo_path
+            if (args.intro_card and intro_photo_path is not None)
+            else photo_path
+        )
         preview_layout = (
-            resolve_intro_layout(args.intro_cover_mode, photo_path, width, height)
+            resolve_intro_layout(args.intro_cover_mode, preview_photo, width, height)
             if args.intro_card
             else base_layout
         )
-        theme = resolve_theme(args.theme, photo_path)
+        theme = resolve_theme(args.theme, preview_photo)
         bd = AnimatedBackdrop(
             width,
             height,
-            photo_path,
+            preview_photo,
             mode=preview_mode,
             theme=theme,
             layout=preview_layout,
@@ -335,6 +347,7 @@ def main():
             intro_title_pos=args.intro_title_pos,
             intro_scrim=not args.no_intro_scrim,
             intro_hide_title=args.intro_hide_title,
+            intro_photo_path=intro_photo_path,
             photo_paths=photo_paths,
             subtitle_mode=args.subtitle_mode,
             text_align=args.text_align,

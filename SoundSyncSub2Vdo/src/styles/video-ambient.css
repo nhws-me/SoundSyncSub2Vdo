@@ -316,8 +316,65 @@
 
 .video-tab .ambient-step button,
 .video-tab .ambient-step select,
-.video-tab .ambient-step input[type="text"] {
+.video-tab .ambient-step input[type="text"],
+.video-tab .ambient-step textarea {
   font-size: var(--fs-sm);
+}
+
+.video-title-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 52px;
+  line-height: 1.4;
+  font-family: inherit;
+  padding: var(--space-2);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.video-title-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.video-title-preview-text {
+  white-space: pre-line;
+  display: inline-block;
+  vertical-align: top;
+}
+
+.ambient-cover-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ambient-cover-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--bg-raised);
+  font-size: var(--fs-xs);
+  max-width: 100%;
+}
+
+.ambient-cover-badge-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 190px;
+}
+
+.ambient-cover-tag {
+  font-size: var(--fs-2xs);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .video-hint-xs {

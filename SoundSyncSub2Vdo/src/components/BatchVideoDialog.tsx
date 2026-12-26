@@ -263,8 +263,9 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
                       : t("batchVideo.missingSrt")}
                   </div>
                   {it.hasSrt && (
-                    <input
-                      type="text"
+                    <textarea
+                      className="video-title-textarea"
+                      rows={2}
                       value={it.customTitle ?? ""}
                       placeholder={t("batchVideo.titlePlaceholder", { title: formatEpisodeTitle(fileStem(it.path), titleMode, titleDelimiter) })}
                       onChange={(e) =>
@@ -278,8 +279,8 @@ export function BatchVideoDialog({ onClose }: { onClose: () => void }) {
                       }
                       style={{
                         marginTop: "var(--space-1)",
-                        width: "100%",
                         fontSize: "var(--fs-sm)",
+                        minHeight: 44,
                         padding: "var(--space-1) var(--space-2)",
                       }}
                     />

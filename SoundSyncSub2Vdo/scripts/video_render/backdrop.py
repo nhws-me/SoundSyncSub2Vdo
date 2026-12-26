@@ -14,7 +14,7 @@ from .runtime import (
     _get_shared_grids,
     torch,
 )
-from .cover_intro import build_full_cover_frame
+from .cover_intro import build_full_cover_frame, fit_title_lines
 from .text import draw_lines_rgba, make_qt_font, wrap_text
 from .themes import FLUID_ORBS_CONFIG, theme_at_time
 from .transitions import is_full_bg_layout, make_rounded_card
@@ -214,18 +214,16 @@ class AnimatedBackdrop:
 
                 chosen_px = intro_t_px
                 if title:
-                    chosen_lines: List[str] = [title]
-                    while chosen_px >= min_t_px:
-                        it_font = ImageFont.truetype(font_path, chosen_px)
-                        it_qfont = make_qt_font(font_path, chosen_px)
-                        lines = wrap_text(title, it_font, max_w, qfont=it_qfont)
-                        # Thai below-base vowels + above tone marks need ~1.38x line height
-                        step = int(round(chosen_px * 1.38))
-                        if len(lines) * step <= avail_h and len(lines) <= 3:
-                            chosen_lines = lines
-                            break
-                        chosen_px -= 6
-                    step = int(round(chosen_px * 1.38))
+                    chosen_lines, chosen_px, step = fit_title_lines(
+                        title,
+                        font_path,
+                        max_w,
+                        avail_h,
+                        start_px=intro_t_px,
+                        min_px=min_t_px,
+                        line_height_mult=1.38,
+                        max_auto_lines=3,
+                    )
                     t_img = draw_lines_rgba(
                         width, height, chosen_lines, (width - max_w) // 2, ty, step,
                         font_path, chosen_px, (255, 255, 255, 250), center_x=center_x,

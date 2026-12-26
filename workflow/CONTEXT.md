@@ -69,9 +69,9 @@ src/
                   SoundSubMediaPanel, SoundSubExportPanel
     video/        VideoTab subcomponents & hooks: constants, LayoutWireframe,
                   VideoTabToolbarActions, AspectConfigCard, AspectSubtitleSection,
-                  VideoStylePresetsBar, VideoOutputColumn, VideoPreviewModal,
-                  RenderCompleteModal, YouTubeUploadModal, useVideoRender,
-                  useYouTubeUpload
+                  AspectCoverSection, VideoStylePresetsBar, VideoOutputColumn,
+                  VideoPreviewModal, RenderCompleteModal, YouTubeUploadModal,
+                  useVideoRender, useYouTubeUpload
 scripts/
   make_video.py        CLI entrypoint + T-079/T-080 rollback switches (`RANDOMIZE_*`)
   video_render/        ambient/lyric/subtitle video renderer modules:
@@ -85,7 +85,8 @@ src-tauri/src/
                   env (CTC/Whisper env & model download), whisper (local/HTTP),
                   ctc (MMS-300M local), silence (volumedetect/silencedetect/chunks),
                   gemini_transcribe (+ gemini_transcribe_script.py)
-  ambient.rs      ambient video Python check & render_ambient_video
+  ambient/        ambient video Python check & render/preview commands:
+                  mod (commands, process lifecycle, cancellation), args (AmbientJobSpec & CLI args)
   audio.rs        ffmpeg sidecar downloader/check, audio chunk extraction
   batch.rs        batch folder discovery
   clips.rs        export_audio_clips

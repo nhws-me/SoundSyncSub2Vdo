@@ -76,6 +76,7 @@ def generate_video(
     intro_title_pos: str = "bottom",
     intro_scrim: bool = True,
     intro_hide_title: bool = False,
+    intro_photo_path: Optional[Path] = None,
     photo_paths: Optional[List[Path]] = None,
     subtitle_mode: str = "lyrics",
     text_align: str = "",
@@ -119,14 +120,20 @@ def generate_video(
     print(f"[{mode}] Photos order: {photo_order_label}", flush=True)
     print(f"[{mode}] Initializing animated fluid backdrop (theme={theme['label']}, font={Path(font_path).name}, photos={len(photos_list)})...")
     has_full_bg = any(is_full_bg_layout(lay) for lay in layout_pool)
+    has_dedicated_cover = intro_photo_path is not None
+    cover_photo = intro_photo_path if intro_photo_path is not None else first_photo
     eff_intro_layout = (
-        resolve_intro_layout(intro_cover_mode, first_photo, width, height)
+        resolve_intro_layout(intro_cover_mode, cover_photo, width, height)
         if intro_card
         else ""
     )
     is_full_cover_intro = eff_intro_layout == "intro-full"
     body_photos, bg_photos = select_body_photos(
-        photos_list, intro_card, is_full_cover_intro, has_full_bg
+        photos_list,
+        intro_card,
+        is_full_cover_intro,
+        has_full_bg,
+        has_dedicated_cover=has_dedicated_cover,
     )
 
     intro_end = 0.0
@@ -142,7 +149,7 @@ def generate_video(
     period = max(5.0, cycle_secs)
     cycle_start = intro_end if intro_end > 0.4 else 0.0
     base_slot_count = max(len(layout_pool), len(bg_photos), len(body_photos))
-    if intro_card and len(photos_list) > 1 and (is_full_cover_intro or has_full_bg):
+    if has_dedicated_cover or (intro_card and len(photos_list) > 1 and (is_full_cover_intro or has_full_bg)):
         intro_slot_idx = 0
     else:
         intro_slot_idx = 1 if base_slot_count > 1 else 0
@@ -188,7 +195,7 @@ def generate_video(
         trans_dur = min(2.2, max(1.0, intro_end * 0.45))
         intro_trans_start = max(0.0, intro_end - trans_dur)
         intro_bd = AnimatedBackdrop(
-            width, height, first_photo,
+            width, height, cover_photo,
             mode=mode, theme=theme, layout=eff_intro_layout or "intro-card",
             title=final_title, speaker=final_speaker, font_path=font_path,
             portrait_opacity=portrait_opacity,

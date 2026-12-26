@@ -23,7 +23,7 @@ import {
   type Settings,
 } from "./settings";
 import { INITIAL_VIDEO_STATE, type VideoSliceState } from "./videoDefaults";
-import { saveIntroCoverPrefs } from "../lib/ambient/coverIntro";
+import { savePerAspectIntroCoverPrefs } from "../lib/ambient/coverIntro";
 import {
   createBlockActions,
   type BlockHistory,
@@ -252,16 +252,14 @@ export const useAppStore = create<AppState>((set) => ({
   setVideoField: (patch) =>
     set((s) => {
       if (
-        patch.videoIntroCoverMode !== undefined ||
-        patch.videoIntroTitlePos !== undefined ||
-        patch.videoIntroScrim !== undefined ||
-        patch.videoIntroHideTitle !== undefined
+        patch.videoIntroCover16x9 !== undefined ||
+        patch.videoIntroCover1x1 !== undefined ||
+        patch.videoIntroCover9x16 !== undefined
       ) {
-        saveIntroCoverPrefs({
-          coverMode: patch.videoIntroCoverMode ?? s.videoIntroCoverMode,
-          titlePos: patch.videoIntroTitlePos ?? s.videoIntroTitlePos,
-          scrim: patch.videoIntroScrim ?? s.videoIntroScrim,
-          hideTitle: patch.videoIntroHideTitle ?? s.videoIntroHideTitle,
+        savePerAspectIntroCoverPrefs({
+          "16:9": patch.videoIntroCover16x9 ?? s.videoIntroCover16x9,
+          "1:1": patch.videoIntroCover1x1 ?? s.videoIntroCover1x1,
+          "9:16": patch.videoIntroCover9x16 ?? s.videoIntroCover9x16,
         });
       }
       return patch;

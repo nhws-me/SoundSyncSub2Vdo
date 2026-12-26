@@ -1,13 +1,20 @@
+mod args;
+
+pub use args::AmbientJobSpec;
+
+use args::{
+    append_intro_args, append_job_style_args, prepend_ffmpeg_path, resolve_job_title,
+    resolve_make_video_script,
+};
 use base64::Engine;
-use crate::audio;
 use serde::Serialize;
 use std::io::{BufRead, BufReader};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 static AMBIENT_CHILD_PID: AtomicU32 = AtomicU32::new(0);
 static AMBIENT_CANCELLED: AtomicBool = AtomicBool::new(false);
@@ -34,10 +41,8 @@ pub fn cleanup_temp_files(paths: Vec<String>) -> usize {
             if std::fs::remove_file(&path).is_ok() {
                 removed += 1;
             }
-        } else if path.is_dir() {
-            if std::fs::remove_dir_all(&path).is_ok() {
-                removed += 1;
-            }
+        } else if path.is_dir() && std::fs::remove_dir_all(&path).is_ok() {
+            removed += 1;
         }
     }
     removed
@@ -96,28 +101,6 @@ pub struct AmbientRenderResult {
     pub last_photo_order: Vec<String>,
 }
 
-fn resolve_make_video_script(app: &AppHandle) -> Result<PathBuf, String> {
-    if let Ok(res_dir) = app.path().resource_dir() {
-        let candidates = [
-            res_dir.join("scripts").join("make_video.py"),
-            res_dir.join("_up_").join("scripts").join("make_video.py"),
-        ];
-        for candidate in candidates {
-            if candidate.exists() {
-                return Ok(candidate);
-            }
-        }
-    }
-    let dev_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("scripts")
-        .join("make_video.py");
-    if dev_candidate.exists() {
-        return Ok(dev_candidate);
-    }
-    Err("scripts/make_video.py not found".to_string())
-}
-
 #[tauri::command]
 pub async fn check_ambient_python(python_path: String) -> Result<AmbientCheckResult, String> {
     let py = if python_path.trim().is_empty() {
@@ -168,63 +151,7 @@ except Exception as e:
     .map_err(|e| format!("ambient check failed: {e}"))
 }
 
-#[derive(serde::Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct AmbientJobSpec {
-    pub mode: String,
-    pub layout: String,
-    pub theme: String,
-    #[serde(default)]
-    pub subtitle_mode: Option<String>,
-    #[serde(default)]
-    pub text_align: Option<String>,
-    #[serde(default)]
-    pub font_size: Option<u32>,
-    pub active_color: String,
-    pub active_opacity: f64,
-    pub inactive_color: String,
-    pub inactive_opacity: f64,
-    pub portrait_opacity: f64,
-}
-
-fn append_intro_args(
-    cmd: &mut Command,
-    intro_card: Option<bool>,
-    intro_cue: Option<u32>,
-    intro_cover_mode: Option<&str>,
-    intro_title_pos: Option<&str>,
-    intro_scrim: Option<bool>,
-    intro_hide_title: Option<bool>,
-    include_cue: bool,
-) {
-    if !intro_card.unwrap_or(false) {
-        return;
-    }
-    cmd.arg("--intro-card");
-    if include_cue {
-        let cue = intro_cue.unwrap_or(1).clamp(1, 3);
-        cmd.args(["--intro-cue", &cue.to_string()]);
-    }
-    let cover_mode = match intro_cover_mode.map(str::trim) {
-        Some("card") => "card",
-        Some("full") => "full",
-        _ => "auto",
-    };
-    cmd.args(["--intro-cover-mode", cover_mode]);
-    let title_pos = match intro_title_pos.map(str::trim) {
-        Some("top") => "top",
-        Some("center") => "center",
-        _ => "bottom",
-    };
-    cmd.args(["--intro-title-pos", title_pos]);
-    if intro_scrim == Some(false) {
-        cmd.arg("--no-intro-scrim");
-    }
-    if intro_hide_title.unwrap_or(false) {
-        cmd.arg("--intro-hide-title");
-    }
-}
-
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn render_ambient_video(
     app: AppHandle,
@@ -299,40 +226,23 @@ pub async fn render_ambient_video(
                 .args(["--photo", &photo_path])
                 .args(["--srt", &temp_srt.to_string_lossy()])
                 .args(["--out-dir", &out_dir])
-                .args(["--mode", &job.mode])
-                .args(["--layout", &job.layout])
-                .args(["--theme", &job.theme])
-                .args(["--font-family", &font_family])
-                .args(["--active-color", &job.active_color])
-                .args(["--active-opacity", &format!("{:.2}", job.active_opacity)])
-                .args(["--inactive-color", &job.inactive_color])
-                .args(["--inactive-opacity", &format!("{:.2}", job.inactive_opacity)])
-                .args(["--portrait-opacity", &format!("{:.2}", job.portrait_opacity)])
                 .args(["--fps", &fps.max(15).to_string()])
-                .args(["--cycle-secs", &cycle_secs.max(5).to_string()])
                 .args(["--encoder", &encoder]);
-
-            if let Some(sub_mode) = job.subtitle_mode.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-                cmd.args(["--subtitle-mode", sub_mode]);
-            }
-            if let Some(align) = job.text_align.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-                cmd.args(["--text-align", align]);
-            }
-            if let Some(fs) = job.font_size.filter(|&v| v > 0) {
-                cmd.args(["--font-size", &fs.clamp(32, 96).to_string()]);
-            }
+            append_job_style_args(&mut cmd, job, &font_family, cycle_secs);
 
             if !out_name.trim().is_empty() {
                 cmd.args(["--out-name", out_name.trim()]);
             }
-            if !title.trim().is_empty() {
-                cmd.args(["--title", title.trim()]);
+            let effective_title = resolve_job_title(job, &title);
+            if !effective_title.is_empty() {
+                cmd.args(["--title", effective_title]);
             }
             if !speaker.trim().is_empty() {
                 cmd.args(["--speaker", speaker.trim()]);
             }
             append_intro_args(
                 &mut cmd,
+                job,
                 intro_card,
                 intro_cue,
                 intro_cover_mode.as_deref(),
@@ -344,18 +254,7 @@ pub async fn render_ambient_video(
             if !current_prev_order.is_empty() {
                 cmd.args(["--prev-photo-order", &current_prev_order.join("|")]);
             }
-
-            // Ensure bundled ffmpeg/ffprobe directory is on PATH for make_video.py
-            if let Some(ff_dir) = Path::new(&audio::resolve_bin("ffmpeg")).parent() {
-                if !ff_dir.as_os_str().is_empty() {
-                    let current_path = std::env::var_os("PATH").unwrap_or_default();
-                    let mut paths = std::env::split_paths(&current_path).collect::<Vec<_>>();
-                    paths.insert(0, ff_dir.to_path_buf());
-                    if let Ok(joined) = std::env::join_paths(paths) {
-                        cmd.env("PATH", joined);
-                    }
-                }
-            }
+            prepend_ffmpeg_path(&mut cmd);
 
             cmd.env("PYTHONUNBUFFERED", "1")
                 .env("PYTHONUTF8", "1")
@@ -452,6 +351,7 @@ pub async fn render_ambient_video(
     .map_err(|e| format!("ambient render task failed: {e}"))?
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn preview_ambient_frame(
     app: AppHandle,
@@ -492,36 +392,19 @@ pub async fn preview_ambient_frame(
         crate::no_window(&mut cmd);
         cmd.arg(&script_path)
             .args(["--photo", &photo_path])
-            .args(["--mode", &job.mode])
-            .args(["--layout", &job.layout])
-            .args(["--theme", &job.theme])
-            .args(["--font-family", &font_family])
-            .args(["--active-color", &job.active_color])
-            .args(["--active-opacity", &format!("{:.2}", job.active_opacity)])
-            .args(["--inactive-color", &job.inactive_color])
-            .args(["--inactive-opacity", &format!("{:.2}", job.inactive_opacity)])
-            .args(["--portrait-opacity", &format!("{:.2}", job.portrait_opacity)])
-            .args(["--cycle-secs", &cycle_secs.max(5).to_string()])
             .args(["--preview-frame", &out_png.to_string_lossy()]);
+        append_job_style_args(&mut cmd, &job, &font_family, cycle_secs);
 
-        if let Some(sub_mode) = job.subtitle_mode.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            cmd.args(["--subtitle-mode", sub_mode]);
-        }
-        if let Some(align) = job.text_align.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            cmd.args(["--text-align", align]);
-        }
-        if let Some(fs) = job.font_size.filter(|&v| v > 0) {
-            cmd.args(["--font-size", &fs.clamp(32, 96).to_string()]);
-        }
-
-        if !title.trim().is_empty() {
-            cmd.args(["--title", title.trim()]);
+        let effective_title = resolve_job_title(&job, &title);
+        if !effective_title.is_empty() {
+            cmd.args(["--title", effective_title]);
         }
         if !speaker.trim().is_empty() {
             cmd.args(["--speaker", speaker.trim()]);
         }
         append_intro_args(
             &mut cmd,
+            &job,
             intro_card,
             None,
             intro_cover_mode.as_deref(),

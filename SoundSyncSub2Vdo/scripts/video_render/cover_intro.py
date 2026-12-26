@@ -6,7 +6,7 @@ from typing import List, Tuple
 import numpy as np
 from PIL import Image, ImageFilter, ImageFont, ImageOps
 
-from .text import draw_lines_rgba, make_qt_font, wrap_text
+from .text import draw_lines_rgba, make_qt_font, measure_text_width, wrap_text
 
 COVER_ASPECT_TOLERANCE = 0.05
 VALID_COVER_MODES = ("auto", "card", "full")
@@ -72,15 +72,20 @@ def select_body_photos(
     intro_card: bool,
     is_full_cover_intro: bool,
     has_full_bg: bool,
+    has_dedicated_cover: bool = False,
 ) -> Tuple[List[Path], List[Path]]:
     """
     Choose (body_photos, bg_photos) for post-intro body slots.
 
-    - When intro uses full-frame cover and len(photos) > 1, keep photos[0] intro-only
-      across all body layouts (full-bg, card, blend).
+    - When a dedicated cover photo was explicitly picked (`has_dedicated_cover=True`),
+      `photos_list` contains pure body photos so all of them remain in the body pool.
+    - When intro uses full-frame cover (from shared pool) and len(photos) > 1, keep
+      photos[0] intro-only across all body layouts (full-bg, card, blend).
     - When only 1 photo is selected, reuse it for the body.
     - Otherwise preserve classic behavior (exclude cover only on full-bg layouts).
     """
+    if has_dedicated_cover:
+        return photos_list, photos_list
     if is_full_cover_intro and len(photos_list) > 1:
         rest = photos_list[1:]
         return rest, rest
@@ -90,6 +95,89 @@ def select_body_photos(
         else photos_list
     )
     return photos_list, bg_photos
+
+
+def fit_title_lines(
+    title: str,
+    font_path: str,
+    max_w: int,
+    avail_h: int,
+    start_px: int,
+    min_px: int,
+    line_height_mult: float = 1.35,
+    max_auto_lines: int = 3,
+    min_manual_px: int = 28,
+) -> Tuple[List[str], int, int]:
+    """
+    Fit title text into (max_w, avail_h) returning (lines, chosen_px, line_step).
+
+    - When the user explicitly entered line breaks (`\\n`), first shrink the font
+      size down to `min_manual_px` so every manual line fits without unexpected
+      mid-line wrapping (supporting >3 lines). Only fall back to `wrap_text` if a
+      manual line still overflows `max_w` or total height at `min_manual_px`.
+    - When the title has no manual line breaks, preserve the classic auto-wrap
+      fitting loop (shrinking until lines <= max_auto_lines and height <= avail_h).
+    """
+    clean = (title or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not clean:
+        step = int(round(start_px * line_height_mult))
+        return [], start_px, step
+
+    raw_lines = [ln.strip() for ln in clean.split("\n")]
+    # Drop leading/trailing blank lines while preserving intentional inner lines
+    while raw_lines and not raw_lines[0]:
+        raw_lines.pop(0)
+    while raw_lines and not raw_lines[-1]:
+        raw_lines.pop()
+
+    has_manual_breaks = len(raw_lines) > 1
+    if has_manual_breaks:
+        floor_px = min(min_px, min_manual_px)
+        px = start_px
+        while px >= floor_px:
+            pil_font = ImageFont.truetype(font_path, px)
+            qfont = make_qt_font(font_path, px)
+            step = int(round(px * line_height_mult))
+            all_fit_w = all(
+                measure_text_width(ln, pil_font, qfont) <= max_w
+                for ln in raw_lines
+                if ln
+            )
+            if all_fit_w and len(raw_lines) * step <= avail_h:
+                return raw_lines, px, step
+            px -= 4
+
+        # Fallback: wrap overly long manual lines while still allowing >3 lines
+        px = min_px
+        last_lines = raw_lines
+        last_px = floor_px
+        last_step = int(round(floor_px * line_height_mult))
+        while px >= floor_px:
+            pil_font = ImageFont.truetype(font_path, px)
+            qfont = make_qt_font(font_path, px)
+            wrapped = wrap_text("\n".join(raw_lines), pil_font, max_w, qfont=qfont)
+            step = int(round(px * line_height_mult))
+            last_lines, last_px, last_step = wrapped, px, step
+            if len(wrapped) * step <= avail_h:
+                return wrapped, px, step
+            px -= 4
+        return last_lines, last_px, last_step
+
+    # Single-line input: auto-wrap with classic max_auto_lines cap
+    px = start_px
+    fallback_lines = [clean]
+    fallback_px = min_px
+    fallback_step = int(round(min_px * line_height_mult))
+    while px >= min_px:
+        pil_font = ImageFont.truetype(font_path, px)
+        qfont = make_qt_font(font_path, px)
+        lines = wrap_text(clean, pil_font, max_w, qfont=qfont)
+        step = int(round(px * line_height_mult))
+        fallback_lines, fallback_px, fallback_step = lines, px, step
+        if len(lines) * step <= avail_h and len(lines) <= max_auto_lines:
+            return lines, px, step
+        px -= 6
+    return fallback_lines, fallback_px, fallback_step
 
 
 def _build_gradient_scrim(
@@ -172,19 +260,16 @@ def build_full_cover_frame(
     t_lines: List[str] = []
     t_step = int(round(chosen_px * 1.35))
     if clean_title:
-        t_lines = [clean_title]
-        while chosen_px >= min_t_px:
-            it_font = ImageFont.truetype(font_path, chosen_px)
-            it_qfont = make_qt_font(font_path, chosen_px)
-            lines = wrap_text(clean_title, it_font, max_w, qfont=it_qfont)
-            step = int(round(chosen_px * 1.35))
-            if len(lines) * step <= avail_h and len(lines) <= 3:
-                t_lines = lines
-                t_step = step
-                break
-            chosen_px -= 6
-        else:
-            t_step = int(round(chosen_px * 1.35))
+        t_lines, chosen_px, t_step = fit_title_lines(
+            clean_title,
+            font_path,
+            max_w,
+            avail_h,
+            start_px=intro_t_px,
+            min_px=min_t_px,
+            line_height_mult=1.35,
+            max_auto_lines=3,
+        )
 
     s_px = max(24, int(round(chosen_px * 0.58)))
     s_step = int(round(s_px * 1.35))

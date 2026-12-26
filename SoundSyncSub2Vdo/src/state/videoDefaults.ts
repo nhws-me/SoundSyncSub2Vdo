@@ -10,9 +10,8 @@ import {
   type SubtitleDisplayConfig,
 } from "../lib/ambient/subtitleMode";
 import {
-  loadIntroCoverPrefs,
-  type IntroCoverMode,
-  type IntroTitlePosition,
+  loadPerAspectIntroCoverPrefs,
+  type IntroCoverConfig,
 } from "../lib/ambient/coverIntro";
 import type { BatchVideoItem } from "../lib/ambient/batch";
 import type { TitleRuleMode } from "../lib/ambient/title";
@@ -38,10 +37,15 @@ export interface VideoSliceState {
   videoSubtitle9x16: SubtitleDisplayConfig;
   videoIntroCard: boolean;
   videoIntroCue: 1 | 2 | 3;
-  videoIntroCoverMode: IntroCoverMode;
-  videoIntroTitlePos: IntroTitlePosition;
-  videoIntroScrim: boolean;
-  videoIntroHideTitle: boolean;
+  videoIntroCover16x9: IntroCoverConfig;
+  videoIntroCover1x1: IntroCoverConfig;
+  videoIntroCover9x16: IntroCoverConfig;
+  videoCoverPhoto16x9: string;
+  videoCoverPhoto1x1: string;
+  videoCoverPhoto9x16: string;
+  videoTitleOverride16x9: string;
+  videoTitleOverride1x1: string;
+  videoTitleOverride9x16: string;
   videoFont: AmbientFontId;
   videoCycleSecs: number;
   videoEncoder: "auto" | "nvenc" | "cpu";
@@ -62,7 +66,7 @@ export interface VideoSliceState {
   videoBatchDialogOpen: boolean;
 }
 
-const initialIntroCover = loadIntroCoverPrefs();
+const initialIntroCover = loadPerAspectIntroCoverPrefs();
 
 export const INITIAL_VIDEO_STATE: VideoSliceState = {
   videoAudioPath: "",
@@ -85,10 +89,15 @@ export const INITIAL_VIDEO_STATE: VideoSliceState = {
   videoSubtitle9x16: defaultSubtitleConfigForAspect("9:16"),
   videoIntroCard: true,
   videoIntroCue: 1,
-  videoIntroCoverMode: initialIntroCover.coverMode,
-  videoIntroTitlePos: initialIntroCover.titlePos,
-  videoIntroScrim: initialIntroCover.scrim,
-  videoIntroHideTitle: initialIntroCover.hideTitle,
+  videoIntroCover16x9: initialIntroCover["16:9"],
+  videoIntroCover1x1: initialIntroCover["1:1"],
+  videoIntroCover9x16: initialIntroCover["9:16"],
+  videoCoverPhoto16x9: "",
+  videoCoverPhoto1x1: "",
+  videoCoverPhoto9x16: "",
+  videoTitleOverride16x9: "",
+  videoTitleOverride1x1: "",
+  videoTitleOverride9x16: "",
   videoFont: "sarabun",
   videoCycleSecs: 45,
   videoEncoder: "auto",

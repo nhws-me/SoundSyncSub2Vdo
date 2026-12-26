@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildVideoOutputName,
+  flattenSingleLineTitle,
   formatEpisodeTitle,
+  resolveAspectEpisodeTitle,
   sanitizeOutputBaseName,
   stripEpisodePrefix,
 } from "./title";
@@ -56,6 +58,38 @@ describe("buildVideoOutputName", () => {
   it("uses fallbackTitle when formattedTitle is empty", () => {
     expect(buildVideoOutputName("raw-name", "", "Custom: Title")).toBe(
       "Custom_ Title (raw-name)",
+    );
+  });
+
+  it("flattens newlines in output filenames while preserving them in formatted titles", () => {
+    const raw = "EP.01 - บรรทัดที่หนึ่ง\nบรรทัดที่สอง\r\nบรรทัดที่สาม";
+    const formatted = formatEpisodeTitle(raw, "strip-prefix");
+    expect(formatted).toBe("บรรทัดที่หนึ่ง\nบรรทัดที่สอง\nบรรทัดที่สาม");
+    expect(flattenSingleLineTitle(formatted)).toBe(
+      "บรรทัดที่หนึ่ง บรรทัดที่สอง บรรทัดที่สาม",
+    );
+    expect(sanitizeOutputBaseName(formatted)).toBe(
+      "บรรทัดที่หนึ่ง บรรทัดที่สอง บรรทัดที่สาม",
+    );
+    expect(buildVideoOutputName("ep01", formatted, raw)).toBe(
+      "บรรทัดที่หนึ่ง บรรทัดที่สอง บรรทัดที่สาม (ep01)",
+    );
+  });
+
+  it("preserves newlines in strip-parentheses and after-delimiter modes", () => {
+    expect(
+      formatEpisodeTitle("EP.01 (part 1) บรรทัดหนึ่ง\nบรรทัดสอง", "strip-parentheses"),
+    ).toBe("บรรทัดหนึ่ง\nบรรทัดสอง");
+    expect(
+      formatEpisodeTitle("prefix :: บรรทัดหนึ่ง\nบรรทัดสอง", "after-delimiter", "::"),
+    ).toBe("บรรทัดหนึ่ง\nบรรทัดสอง");
+  });
+
+  it("resolves per-aspect title override or falls back to main formatted title", () => {
+    expect(resolveAspectEpisodeTitle("หลัก 1\nหลัก 2", "")).toBe("หลัก 1\nหลัก 2");
+    expect(resolveAspectEpisodeTitle("หลัก 1\nหลัก 2", "  ")).toBe("หลัก 1\nหลัก 2");
+    expect(resolveAspectEpisodeTitle("หลัก 1\nหลัก 2", "เฉพาะ 9:16\nบรรทัด 2\nบรรทัด 3")).toBe(
+      "เฉพาะ 9:16\nบรรทัด 2\nบรรทัด 3",
     );
   });
 });

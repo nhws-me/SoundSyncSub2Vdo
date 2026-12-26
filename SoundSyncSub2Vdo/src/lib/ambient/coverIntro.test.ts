@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_INTRO_COVER_CONFIG,
+  createDefaultPerAspectIntroCover,
   doesPhotoMatchAspect,
   loadIntroCoverPrefs,
+  loadPerAspectIntroCoverPrefs,
   normalizeIntroCoverConfig,
+  normalizePerAspectIntroCover,
   resolveIntroCoverLayout,
+  resolveJobCoverPhoto,
   saveIntroCoverPrefs,
+  savePerAspectIntroCoverPrefs,
 } from "./coverIntro";
-import type { StorageLike } from "../storage/migrate";
+import { STORAGE_KEYS, type StorageLike } from "../storage/migrate";
 
 function makeMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -91,6 +96,91 @@ describe("coverIntro", () => {
       titlePos: "center",
       scrim: false,
       hideTitle: true,
+    });
+  });
+
+  it("migrates legacy flat cover prefs into per-aspect storage", () => {
+    const storage = makeMemoryStorage();
+    storage.setItem(
+      STORAGE_KEYS.VIDEO_INTRO_COVER_PREFS,
+      JSON.stringify({
+        coverMode: "full",
+        titlePos: "top",
+        scrim: false,
+        hideTitle: true,
+      }),
+    );
+
+    const loaded = loadPerAspectIntroCoverPrefs(storage);
+    expect(loaded["16:9"]).toEqual({
+      coverMode: "full",
+      titlePos: "top",
+      scrim: false,
+      hideTitle: true,
+    });
+    expect(loaded["1:1"]).toEqual(loaded["16:9"]);
+    expect(loaded["9:16"]).toEqual(loaded["16:9"]);
+  });
+
+  it("persists cover intro preferences independently per aspect ratio", () => {
+    const storage = makeMemoryStorage();
+    expect(loadPerAspectIntroCoverPrefs(storage)).toEqual(
+      createDefaultPerAspectIntroCover(),
+    );
+
+    savePerAspectIntroCoverPrefs(
+      {
+        "16:9": { coverMode: "full", titlePos: "bottom", scrim: true },
+        "9:16": { coverMode: "full", titlePos: "top", hideTitle: true },
+        "1:1": { coverMode: "card" },
+      },
+      storage,
+    );
+
+    const reloaded = loadPerAspectIntroCoverPrefs(storage);
+    expect(reloaded["16:9"]).toEqual({
+      coverMode: "full",
+      titlePos: "bottom",
+      scrim: true,
+      hideTitle: false,
+    });
+    expect(reloaded["9:16"]).toEqual({
+      coverMode: "full",
+      titlePos: "top",
+      scrim: true,
+      hideTitle: true,
+    });
+    expect(reloaded["1:1"]).toEqual({
+      coverMode: "card",
+      titlePos: "bottom",
+      scrim: true,
+      hideTitle: false,
+    });
+  });
+
+  it("normalizes invalid per-aspect objects safely", () => {
+    expect(normalizePerAspectIntroCover("invalid")).toEqual(
+      createDefaultPerAspectIntroCover(),
+    );
+    expect(normalizePerAspectIntroCover({ "16:9": { coverMode: "full" } })).toEqual({
+      "16:9": { ...DEFAULT_INTRO_COVER_CONFIG, coverMode: "full" },
+      "1:1": { ...DEFAULT_INTRO_COVER_CONFIG },
+      "9:16": { ...DEFAULT_INTRO_COVER_CONFIG },
+    });
+  });
+
+  it("resolves dedicated cover photo vs fallback to photos[0]", () => {
+    expect(resolveJobCoverPhoto("C:/cover_16x9.jpg", ["C:/p1.jpg", "C:/p2.jpg"])).toEqual({
+      coverPhoto: "C:/cover_16x9.jpg",
+      isDedicatedCover: true,
+    });
+    expect(resolveJobCoverPhoto("   ", ["C:/p1.jpg", "C:/p2.jpg"])).toEqual({
+      coverPhoto: "C:/p1.jpg",
+      isDedicatedCover: false,
+    });
+    expect(resolveJobCoverPhoto(undefined, [])).toEqual({
+      coverPhoto: "",
+      isDedicatedCover: false,
     });
   });
 });

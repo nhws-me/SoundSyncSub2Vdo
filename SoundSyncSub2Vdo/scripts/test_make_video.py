@@ -16,6 +16,7 @@ from make_video import (
     build_theme_cycle_starts,
     does_photo_match_aspect,
     find_thai_font,
+    fit_title_lines,
     order_photos_for_video,
     order_transition_layouts,
     random_transition_motion,
@@ -244,6 +245,48 @@ class CoverIntroTests(unittest.TestCase):
             self.assertLess(float(np.mean(with_scrim_bottom[-60:, :, :])), float(np.mean(no_scrim_bottom[-60:, :, :])))
             # Even with scrim OFF, text + drop shadow modifies the frame compared to hidden
             self.assertGreater(float(np.max(np.abs(no_scrim_bottom - hidden))), 20.0)
+
+    def test_select_body_photos_keeps_all_shared_photos_when_dedicated_cover_is_set(self):
+        body_pool = [Path("p1.jpg"), Path("p2.jpg"), Path("p3.jpg")]
+        body, bg = select_body_photos(
+            body_pool,
+            intro_card=True,
+            is_full_cover_intro=True,
+            has_full_bg=True,
+            has_dedicated_cover=True,
+        )
+        self.assertEqual(body, body_pool)
+        self.assertEqual(bg, body_pool)
+
+    def test_fit_title_lines_preserves_manual_breaks_including_more_than_three_lines(self):
+        font_path = find_thai_font(None, "sarabun")
+        # 2-line manual break where line 2 would overflow at 108px -> shrinks font to keep 2 lines
+        two_line = "ธรรมะสวัสดี\nหนทางแห่งความสงบเย็นและเป็นประโยชน์"
+        lines, chosen_px, _ = fit_title_lines(
+            two_line, font_path, max_w=900, avail_h=450, start_px=108, min_px=52
+        )
+        self.assertEqual(lines, ["ธรรมะสวัสดี", "หนทางแห่งความสงบเย็นและเป็นประโยชน์"])
+        self.assertLess(chosen_px, 108)
+
+        # 4-line manual break (>3 lines) preserved cleanly by shrinking font
+        four_line = "บรรทัดที่ 1\nบรรทัดที่ 2\nบรรทัดที่ 3\nบรรทัดที่ 4"
+        lines4, chosen_px4, step4 = fit_title_lines(
+            four_line, font_path, max_w=900, avail_h=360, start_px=96, min_px=48
+        )
+        self.assertEqual(len(lines4), 4)
+        self.assertEqual(lines4, ["บรรทัดที่ 1", "บรรทัดที่ 2", "บรรทัดที่ 3", "บรรทัดที่ 4"])
+        self.assertLessEqual(len(lines4) * step4, 360)
+        self.assertGreaterEqual(chosen_px4, 28)
+
+    def test_fit_title_lines_falls_back_to_wrap_when_manual_line_still_overflows(self):
+        font_path = find_thai_font(None, "sarabun")
+        very_long = "หัวข้อหลัก\n" + "ธรรมะเพื่อชีวิตที่สงบสุข " * 12
+        lines, chosen_px, _ = fit_title_lines(
+            very_long, font_path, max_w=500, avail_h=450, start_px=96, min_px=48
+        )
+        self.assertGreater(len(lines), 2)
+        self.assertEqual(lines[0], "หัวข้อหลัก")
+        self.assertGreaterEqual(chosen_px, 28)
 
 
 if __name__ == "__main__":

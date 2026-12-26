@@ -5,13 +5,31 @@ export type TitleRuleMode =
   | "strip-parentheses"
   | "after-delimiter";
 
+export function normalizeMultilineTitle(title: string): string {
+  return title
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .trim();
+}
+
+export function flattenSingleLineTitle(title: string): string {
+  return title
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n+/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
 export function stripEpisodePrefix(title: string): string {
   return title
+    .replace(/\r\n?/g, "\n")
     .replace(
-      /^\s*(?:EP(?:ISODE)?|ตอนที่|กัณฑ์ที่)[ ._-]*[0-9๐-๙]{1,4}\b\s*[-_.:–—]*\s*/i,
+      /^[ \t]*(?:EP(?:ISODE)?|ตอนที่|กัณฑ์ที่)[ ._-]*[0-9๐-๙]{1,4}\b[ \t]*[-_.:–—]*[ \t]*/i,
       "",
     )
-    .replace(/^\s*[0-9๐-๙]{1,4}\s*[._\-–—:]+\s*/, "")
+    .replace(/^[ \t]*[0-9๐-๙]{1,4}[ \t]*[._\-–—:]+[ \t]*/, "")
     .trim();
 }
 
@@ -20,7 +38,7 @@ export function formatEpisodeTitle(
   mode: TitleRuleMode,
   delimiter = "",
 ): string {
-  const trimmed = rawTitle.trim();
+  const trimmed = rawTitle.replace(/\r\n?/g, "\n").trim();
   if (!trimmed || mode === "full") return trimmed;
 
   if (mode === "strip-prefix") {
@@ -36,7 +54,12 @@ export function formatEpisodeTitle(
   }
 
   if (mode === "strip-parentheses") {
-    const withoutParens = trimmed.replace(/\s*\([^()]*\)\s*/g, " ").trim();
+    const withoutParens = trimmed
+      .replace(/[ \t]*\([^()]*\)[ \t]*/g, " ")
+      .split("\n")
+      .map((line) => line.trim())
+      .join("\n")
+      .trim();
     return stripEpisodePrefix(withoutParens);
   }
 
@@ -55,8 +78,17 @@ export function formatEpisodeTitle(
   return trimmed;
 }
 
+export function resolveAspectEpisodeTitle(
+  mainFormattedTitle: string,
+  aspectOverride?: string,
+): string {
+  const custom = (aspectOverride ?? "").replace(/\r\n?/g, "\n").trim();
+  if (custom) return custom;
+  return mainFormattedTitle.replace(/\r\n?/g, "\n").trim();
+}
+
 export function sanitizeOutputBaseName(name: string): string {
-  return name.trim().replace(/[\\/:*?"<>|]/g, "_");
+  return flattenSingleLineTitle(name).replace(/[\\/:*?"<>|]/g, "_");
 }
 
 /**

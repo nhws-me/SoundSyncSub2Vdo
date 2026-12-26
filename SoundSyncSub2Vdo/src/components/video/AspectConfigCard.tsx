@@ -26,6 +26,10 @@ import {
   type SubtitleDisplayConfig,
 } from "../../lib/ambient/subtitleMode";
 import {
+  DEFAULT_INTRO_COVER_CONFIG,
+  type IntroCoverConfig,
+} from "../../lib/ambient/coverIntro";
+import {
   CARD_SUBTYPE_LABEL_KEYS,
   FULL_BG_LABEL_KEYS,
   THEME_LABELS_EN,
@@ -33,6 +37,7 @@ import {
 } from "./constants";
 import { LayoutWireframe } from "./LayoutWireframe";
 import { AspectSubtitleSection } from "./AspectSubtitleSection";
+import { AspectCoverSection } from "./AspectCoverSection";
 
 export function AspectConfigCard({
   aspect,
@@ -46,6 +51,14 @@ export function AspectConfigCard({
   onChangeStyle,
   subtitleConfig,
   onChangeSubtitleConfig,
+  introCard,
+  coverPhoto,
+  onChangeCoverPhoto,
+  introCover,
+  onChangeIntroCover,
+  titleOverride,
+  onChangeTitleOverride,
+  mainRenderedTitle,
   font,
   onChangeFont,
   needsCycle,
@@ -65,6 +78,14 @@ export function AspectConfigCard({
   onChangeStyle: (next: AmbientStyleConfig) => void;
   subtitleConfig: SubtitleDisplayConfig;
   onChangeSubtitleConfig: (next: SubtitleDisplayConfig) => void;
+  introCard: boolean;
+  coverPhoto: string;
+  onChangeCoverPhoto: (next: string) => void;
+  introCover: IntroCoverConfig;
+  onChangeIntroCover: (next: IntroCoverConfig) => void;
+  titleOverride: string;
+  onChangeTitleOverride: (next: string) => void;
+  mainRenderedTitle: string;
   font: AmbientFontId;
   onChangeFont: (next: AmbientFontId) => void;
   needsCycle: boolean;
@@ -138,6 +159,9 @@ export function AspectConfigCard({
             onClick={() => {
               onChangeStyle(defaultStyle);
               onChangeSubtitleConfig(defaultSubtitleConfigForAspect(aspect));
+              onChangeIntroCover({ ...DEFAULT_INTRO_COVER_CONFIG });
+              onChangeCoverPhoto("");
+              onChangeTitleOverride("");
             }}
             disabled={disabled}
             title={t("ambient.resetStyle")}
@@ -397,6 +421,20 @@ export function AspectConfigCard({
         onChangeFont={onChangeFont}
         textPanelOpen={openPanel === "text"}
         onToggleTextPanel={() => togglePanel("text")}
+        disabled={disabled}
+      />
+
+      {/* Section C: Per-aspect Cover Photo, Intro Settings & Line Breaks */}
+      <AspectCoverSection
+        aspect={aspect}
+        introCard={introCard}
+        coverPhoto={coverPhoto}
+        onChangeCoverPhoto={onChangeCoverPhoto}
+        introCover={introCover}
+        onChangeIntroCover={onChangeIntroCover}
+        titleOverride={titleOverride}
+        onChangeTitleOverride={onChangeTitleOverride}
+        mainRenderedTitle={mainRenderedTitle}
         disabled={disabled}
       />
     </div>
