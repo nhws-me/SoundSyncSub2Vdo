@@ -43,6 +43,11 @@ export interface MinimizedSingleUpload {
   onClose?: () => void;
 }
 
+export interface RecentRenderLink {
+  count: number;
+  onOpen: () => void;
+}
+
 interface YouTubeQueueState {
   items: YouTubeQueueItem[];
   activeId: string | null;
@@ -51,6 +56,7 @@ interface YouTubeQueueState {
   running: boolean;
   cancelRequested: boolean;
   minimizedSingle: MinimizedSingleUpload | null;
+  recentRender: RecentRenderLink | null;
   floatHeight: number;
   enqueue: (items: Omit<YouTubeQueueItem, "id" | "status">[]) => void;
   cancelActiveOrAll: () => Promise<void>;
@@ -58,6 +64,7 @@ interface YouTubeQueueState {
   removeItem: (id: string) => void;
   clearFinished: () => void;
   setMinimizedSingle: (info: MinimizedSingleUpload | null) => void;
+  setRecentRender: (link: RecentRenderLink | null) => void;
   setFloatHeight: (height: number) => void;
 }
 
@@ -71,6 +78,7 @@ export const useYouTubeQueueStore = create<YouTubeQueueState>((set, get) => ({
   running: false,
   cancelRequested: false,
   minimizedSingle: null,
+  recentRender: null,
   floatHeight: 0,
 
   enqueue: (newItems) => {
@@ -124,6 +132,10 @@ export const useYouTubeQueueStore = create<YouTubeQueueState>((set, get) => ({
 
   setMinimizedSingle: (info) => {
     set({ minimizedSingle: info });
+  },
+
+  setRecentRender: (link) => {
+    set({ recentRender: link });
   },
 
   setFloatHeight: (height) => {

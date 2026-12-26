@@ -575,6 +575,8 @@ export const th: Dict = {
   "ytFloat.singleUploading": "กำลังอัปโหลด ({pct}%): {title}",
   "ytFloat.singleDone": "อัปโหลดเสร็จแล้ว: {title}",
   "ytFloat.singleMinimized": "อัปโหลด YouTube (ย่อไว้): {title}",
+  "ytFloat.openRenderComplete": "ไฟล์ที่เรนเดอร์ ({count})",
+  "ytFloat.openRenderCompleteTitle": "เปิดหน้าต่างจัดการวิดีโอหลังเรนเดอร์กลับมา",
   "batchAlign.workMode": "โหมดทำงาน:",
   "batchAlign.modeTxt": "txt>srt (ต้องมี .txt)",
   "batchAlign.modeApi": "Media>txt&srt (API — เลือกไฟล์เสียงอย่างเดียวได้)",

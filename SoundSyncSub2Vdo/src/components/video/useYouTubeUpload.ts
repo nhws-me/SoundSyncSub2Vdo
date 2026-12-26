@@ -116,9 +116,6 @@ export function useYouTubeUpload({
           }
         : undefined,
     });
-    return () => {
-      setMinimizedSingle(null);
-    };
   }, [
     ytUploadFile,
     ytMinimized,
@@ -128,6 +125,12 @@ export function useYouTubeUpload({
     ytUploadedUrl,
     setMinimizedSingle,
   ]);
+
+  useEffect(() => {
+    return () => {
+      setMinimizedSingle(null);
+    };
+  }, [setMinimizedSingle]);
 
   const openYouTubeModal = (filePath: string) => {
     const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");

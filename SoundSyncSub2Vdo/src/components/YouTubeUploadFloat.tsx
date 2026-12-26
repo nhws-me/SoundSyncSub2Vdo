@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Clock,
   ExternalLink,
+  FolderOpen,
   Loader2,
   Maximize2,
   Square,
@@ -33,6 +34,7 @@ export function YouTubeUploadFloat() {
   const startedAt = useYouTubeQueueStore((s) => s.startedAt);
   const running = useYouTubeQueueStore((s) => s.running);
   const minimizedSingle = useYouTubeQueueStore((s) => s.minimizedSingle);
+  const recentRender = useYouTubeQueueStore((s) => s.recentRender);
   const cancelActiveOrAll = useYouTubeQueueStore((s) => s.cancelActiveOrAll);
   const cancelItem = useYouTubeQueueStore((s) => s.cancelItem);
   const removeItem = useYouTubeQueueStore((s) => s.removeItem);
@@ -290,6 +292,20 @@ export function YouTubeUploadFloat() {
                 <Square size={11} /> {t("ytFloat.cancelAll")}
               </button>
             )}
+            {recentRender && (
+              <button
+                type="button"
+                onClick={() => recentRender.onOpen()}
+                title={t("ytFloat.openRenderCompleteTitle")}
+                style={{
+                  padding: "var(--space-1) var(--space-3)",
+                  fontSize: "var(--fs-xs)",
+                }}
+              >
+                <FolderOpen size={12} />{" "}
+                {t("ytFloat.openRenderComplete", { count: recentRender.count })}
+              </button>
+            )}
             <span className="spacer" />
             {hasFinished && (
               <button
@@ -405,21 +421,40 @@ export function YouTubeUploadFloat() {
             </div>
           )}
 
-          {!running && lastDone?.url && (
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void openUrl(lastDone.url!);
-                }}
-                style={{
-                  fontSize: "var(--fs-xs)",
-                  padding: "var(--space-1) var(--space-3)",
-                }}
-              >
-                <ExternalLink size={12} /> {t("ytFloat.openOnYt")}
-              </button>
+          {((!running && lastDone?.url) || recentRender) && (
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, flexWrap: "wrap" }}>
+              {recentRender && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    recentRender.onOpen();
+                  }}
+                  title={t("ytFloat.openRenderCompleteTitle")}
+                  style={{
+                    fontSize: "var(--fs-xs)",
+                    padding: "var(--space-1) var(--space-3)",
+                  }}
+                >
+                  <FolderOpen size={12} />{" "}
+                  {t("ytFloat.openRenderComplete", { count: recentRender.count })}
+                </button>
+              )}
+              {!running && lastDone?.url && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void openUrl(lastDone.url!);
+                  }}
+                  style={{
+                    fontSize: "var(--fs-xs)",
+                    padding: "var(--space-1) var(--space-3)",
+                  }}
+                >
+                  <ExternalLink size={12} /> {t("ytFloat.openOnYt")}
+                </button>
+              )}
             </div>
           )}
         </div>

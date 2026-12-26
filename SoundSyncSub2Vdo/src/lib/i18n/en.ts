@@ -585,6 +585,8 @@ export const en = {
   "ytFloat.singleUploading": "Uploading ({pct}%): {title}",
   "ytFloat.singleDone": "Uploaded: {title}",
   "ytFloat.singleMinimized": "YouTube upload (minimized): {title}",
+  "ytFloat.openRenderComplete": "Rendered files ({count})",
+  "ytFloat.openRenderCompleteTitle": "Reopen post-render video manager",
   "batchAlign.workMode": "Mode:",
   "batchAlign.modeTxt": "txt>srt (requires .txt)",
   "batchAlign.modeApi": "Media>txt&srt (API — audio/video only)",

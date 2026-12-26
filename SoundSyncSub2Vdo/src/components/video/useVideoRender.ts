@@ -95,6 +95,7 @@ export function useVideoRender({
   const [completedTranscripts, setCompletedTranscripts] = useState<
     Record<string, string[]>
   >({});
+  const [renderCompleteOpen, setRenderCompleteOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
@@ -298,6 +299,7 @@ export function useVideoRender({
           if (batchCreated.length > 0) {
             setCompletedFiles(batchCreated);
             setCompletedTranscripts(batchTranscripts);
+            setRenderCompleteOpen(true);
           }
           toast.ok(t("batchVideo.finished", { done: doneCount, error: errCount }));
         } else {
@@ -395,6 +397,7 @@ export function useVideoRender({
             } else {
               setCompletedTranscripts({});
             }
+            setRenderCompleteOpen(true);
           }
           toast.ok(t("toast.ambientDone", { count: res.files.length }));
         } finally {
@@ -462,6 +465,8 @@ export function useVideoRender({
     completedFiles,
     setCompletedFiles,
     completedTranscripts,
+    renderCompleteOpen,
+    setRenderCompleteOpen,
     checking,
     checkMsg,
     checkEnv,

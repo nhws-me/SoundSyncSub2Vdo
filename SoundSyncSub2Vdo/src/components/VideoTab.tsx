@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { FolderOpen } from "lucide-react";
 import { useAppStore } from "../state/store";
+import { useYouTubeQueueStore } from "../state/youtubeQueue";
 import { useT } from "../state/useT";
 import {
   DEFAULT_LONG_STYLE,
@@ -118,6 +119,38 @@ export function VideoTab() {
     completedFiles: render.completedFiles,
     completedTranscripts: render.completedTranscripts,
   });
+
+  const setRecentRender = useYouTubeQueueStore((s) => s.setRecentRender);
+
+  useEffect(() => {
+    if (render.completedFiles.length === 0) {
+      setRecentRender(null);
+      return;
+    }
+    setRecentRender({
+      count: render.completedFiles.length,
+      onOpen: () => {
+        useAppStore.getState().setWorkspaceTab("video");
+        if (yt.ytUploadFile && !yt.ytMinimized) {
+          yt.setYtMinimized(true);
+        }
+        render.setRenderCompleteOpen(true);
+      },
+    });
+  }, [
+    render.completedFiles.length,
+    render.setRenderCompleteOpen,
+    yt.ytUploadFile,
+    yt.ytMinimized,
+    yt.setYtMinimized,
+    setRecentRender,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      setRecentRender(null);
+    };
+  }, [setRecentRender]);
 
   // Auto-populate Episode Title and Output Name from the active audio filename.
   useEffect(() => {
@@ -464,21 +497,23 @@ export function VideoTab() {
         />
       )}
 
-      {render.completedFiles.length > 0 && (!yt.ytUploadFile || yt.ytMinimized) && (
-        <RenderCompleteModal
-          completedFiles={render.completedFiles}
-          ytHistory={yt.ytHistory}
-          ytQueueItems={yt.ytQueueItems}
-          batchScheduleStart={yt.batchScheduleStart}
-          onChangeBatchScheduleStart={yt.setBatchScheduleStart}
-          batchScheduleDays={yt.batchScheduleDays}
-          onChangeBatchScheduleDays={yt.setBatchScheduleDays}
-          onOpenYouTube={yt.openYouTubeModal}
-          onOpenTikTok={(file) => void yt.openTikTokHelper(file)}
-          onQueueAllYouTube={yt.enqueueAllCompletedYouTube}
-          onClose={() => render.setCompletedFiles([])}
-        />
-      )}
+      {render.renderCompleteOpen &&
+        render.completedFiles.length > 0 &&
+        (!yt.ytUploadFile || yt.ytMinimized) && (
+          <RenderCompleteModal
+            completedFiles={render.completedFiles}
+            ytHistory={yt.ytHistory}
+            ytQueueItems={yt.ytQueueItems}
+            batchScheduleStart={yt.batchScheduleStart}
+            onChangeBatchScheduleStart={yt.setBatchScheduleStart}
+            batchScheduleDays={yt.batchScheduleDays}
+            onChangeBatchScheduleDays={yt.setBatchScheduleDays}
+            onOpenYouTube={yt.openYouTubeModal}
+            onOpenTikTok={(file) => void yt.openTikTokHelper(file)}
+            onQueueAllYouTube={yt.enqueueAllCompletedYouTube}
+            onClose={() => render.setRenderCompleteOpen(false)}
+          />
+        )}
 
       {yt.ytUploadFile && !yt.ytMinimized && (
         <YouTubeUploadModal
