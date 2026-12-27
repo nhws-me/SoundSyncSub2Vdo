@@ -10,18 +10,100 @@ export interface IntroCoverConfig {
   titlePos: IntroTitlePosition;
   scrim: boolean;
   hideTitle: boolean;
+  titleFontSize: number | null;
+  speakerFontSize: number | null;
 }
 
 export type PerAspectIntroCoverPrefs = Record<AspectRatioKey, IntroCoverConfig>;
 
 export const COVER_ASPECT_TOLERANCE = 0.05;
 
+export const INTRO_TITLE_SIZE_MIN = 40;
+export const INTRO_TITLE_SIZE_MAX = 180;
+export const INTRO_TITLE_SIZE_STEP = 4;
+
+export const INTRO_SPEAKER_SIZE_MIN = 20;
+export const INTRO_SPEAKER_SIZE_MAX = 110;
+export const INTRO_SPEAKER_SIZE_STEP = 2;
+
 export const DEFAULT_INTRO_COVER_CONFIG: IntroCoverConfig = {
   coverMode: "auto",
   titlePos: "bottom",
   scrim: true,
   hideTitle: false,
+  titleFontSize: null,
+  speakerFontSize: null,
 };
+
+export function clampIntroTitleFontSize(px: number): number {
+  return Math.max(
+    INTRO_TITLE_SIZE_MIN,
+    Math.min(INTRO_TITLE_SIZE_MAX, Math.round(px)),
+  );
+}
+
+export function clampIntroSpeakerFontSize(px: number): number {
+  return Math.max(
+    INTRO_SPEAKER_SIZE_MIN,
+    Math.min(INTRO_SPEAKER_SIZE_MAX, Math.round(px)),
+  );
+}
+
+export function defaultIntroTitleFontSizeFor(
+  aspect: AspectRatioKey,
+  coverMode: IntroCoverMode,
+): number {
+  if (coverMode === "card") {
+    if (aspect === "16:9") return 120;
+    if (aspect === "9:16") return 104;
+    return 96;
+  }
+  // Full & Auto reference defaults (matching cover_intro.py)
+  if (aspect === "16:9") return 108;
+  if (aspect === "9:16") return 96;
+  return 88;
+}
+
+export function defaultIntroSpeakerFontSizeFor(
+  aspect: AspectRatioKey,
+  coverMode: IntroCoverMode,
+  titleFontSize?: number | null,
+): number {
+  const baseTitle =
+    titleFontSize !== null && titleFontSize !== undefined
+      ? clampIntroTitleFontSize(titleFontSize)
+      : defaultIntroTitleFontSizeFor(aspect, coverMode);
+  if (coverMode === "card") {
+    return clampIntroSpeakerFontSize(Math.max(20, Math.round(baseTitle * 0.7)));
+  }
+  return clampIntroSpeakerFontSize(Math.max(24, Math.round(baseTitle * 0.58)));
+}
+
+export function stepIntroTitleFontSize(
+  config: IntroCoverConfig,
+  aspect: AspectRatioKey,
+  delta: number,
+): number {
+  const base =
+    config.titleFontSize ??
+    defaultIntroTitleFontSizeFor(aspect, config.coverMode);
+  return clampIntroTitleFontSize(base + delta);
+}
+
+export function stepIntroSpeakerFontSize(
+  config: IntroCoverConfig,
+  aspect: AspectRatioKey,
+  delta: number,
+): number {
+  const base =
+    config.speakerFontSize ??
+    defaultIntroSpeakerFontSizeFor(
+      aspect,
+      config.coverMode,
+      config.titleFontSize,
+    );
+  return clampIntroSpeakerFontSize(base + delta);
+}
 
 export function createDefaultPerAspectIntroCover(): PerAspectIntroCoverPrefs {
   return {
@@ -44,6 +126,20 @@ export function normalizeIntroCoverConfig(raw: unknown): IntroCoverConfig {
     return { ...DEFAULT_INTRO_COVER_CONFIG };
   }
   const obj = raw as Record<string, unknown>;
+  const rawTitleSize = obj.titleFontSize;
+  const titleFontSize =
+    typeof rawTitleSize === "number" &&
+    Number.isFinite(rawTitleSize) &&
+    rawTitleSize > 0
+      ? clampIntroTitleFontSize(rawTitleSize)
+      : null;
+  const rawSpeakerSize = obj.speakerFontSize;
+  const speakerFontSize =
+    typeof rawSpeakerSize === "number" &&
+    Number.isFinite(rawSpeakerSize) &&
+    rawSpeakerSize > 0
+      ? clampIntroSpeakerFontSize(rawSpeakerSize)
+      : null;
   return {
     coverMode: isIntroCoverMode(obj.coverMode)
       ? obj.coverMode
@@ -59,6 +155,8 @@ export function normalizeIntroCoverConfig(raw: unknown): IntroCoverConfig {
       typeof obj.hideTitle === "boolean"
         ? obj.hideTitle
         : DEFAULT_INTRO_COVER_CONFIG.hideTitle,
+    titleFontSize,
+    speakerFontSize,
   };
 }
 

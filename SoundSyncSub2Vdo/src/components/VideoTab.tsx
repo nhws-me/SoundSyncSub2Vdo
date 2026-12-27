@@ -476,10 +476,12 @@ export function VideoTab() {
           selectedOnly={selectedOnly}
           onChangeSelectedOnly={setSelectedOnly}
           previewLoading={render.previewLoading}
+          exportingCover={render.exportingCover}
           checking={render.checking}
           checkMsg={render.checkMsg}
           onCheckEnv={() => void render.checkEnv()}
           onPreviewFrame={(ratio) => void render.runPreviewFrame(ratio)}
+          onExportCovers={() => void render.exportAllSelectedCovers()}
           onRenderVideo={() => void render.renderVideo()}
           onStopRender={() => void render.stopRender()}
         />
@@ -492,7 +494,10 @@ export function VideoTab() {
           previewError={render.previewError}
           previewDataUrl={render.previewDataUrl}
           introCard={introCard}
+          exportingCover={render.exportingCover}
+          hasOutDir={Boolean(outDir.trim())}
           onSelectRatio={(ratio) => void render.runPreviewFrame(ratio)}
+          onExportCurrentCover={(ratio) => void render.exportSingleCover(ratio)}
           onClose={() => render.setPreviewOpen(false)}
         />
       )}

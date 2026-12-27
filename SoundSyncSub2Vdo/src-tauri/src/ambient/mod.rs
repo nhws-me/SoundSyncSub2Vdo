@@ -1,12 +1,13 @@
 mod args;
+mod preview;
 
 pub use args::AmbientJobSpec;
+pub use preview::*;
 
 use args::{
     append_intro_args, append_job_style_args, prepend_ffmpeg_path, resolve_job_title,
     resolve_make_video_script,
 };
-use base64::Engine;
 use serde::Serialize;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -24,7 +25,7 @@ fn last_photo_order_lock() -> &'static Mutex<Vec<String>> {
     LAST_PHOTO_ORDER.get_or_init(|| Mutex::new(Vec::new()))
 }
 
-struct TempDirGuard(PathBuf);
+pub(super) struct TempDirGuard(pub(super) PathBuf);
 
 impl Drop for TempDirGuard {
     fn drop(&mut self) {
@@ -349,89 +350,4 @@ pub async fn render_ambient_video(
     })
     .await
     .map_err(|e| format!("ambient render task failed: {e}"))?
-}
-
-#[allow(clippy::too_many_arguments)]
-#[tauri::command]
-pub async fn preview_ambient_frame(
-    app: AppHandle,
-    python_path: String,
-    photo_path: String,
-    job: AmbientJobSpec,
-    font_family: String,
-    title: String,
-    speaker: String,
-    cycle_secs: u32,
-    intro_card: Option<bool>,
-    intro_cover_mode: Option<String>,
-    intro_title_pos: Option<String>,
-    intro_scrim: Option<bool>,
-    intro_hide_title: Option<bool>,
-) -> Result<String, String> {
-    let script_path = resolve_make_video_script(&app)?;
-    let py = if python_path.trim().is_empty() {
-        "python".to_string()
-    } else {
-        python_path.trim().to_string()
-    };
-
-    tokio::task::spawn_blocking(move || {
-        let stamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis())
-            .unwrap_or(0);
-        let temp_dir = std::env::temp_dir()
-            .join("soundsyncsub2vdo")
-            .join(format!("preview-{stamp}"));
-        std::fs::create_dir_all(&temp_dir)
-            .map_err(|e| format!("cannot create temp dir: {e}"))?;
-        let _temp_guard = TempDirGuard(temp_dir.clone());
-        let out_png = temp_dir.join("preview.png");
-
-        let mut cmd = Command::new(&py);
-        crate::no_window(&mut cmd);
-        cmd.arg(&script_path)
-            .args(["--photo", &photo_path])
-            .args(["--preview-frame", &out_png.to_string_lossy()]);
-        append_job_style_args(&mut cmd, &job, &font_family, cycle_secs);
-
-        let effective_title = resolve_job_title(&job, &title);
-        if !effective_title.is_empty() {
-            cmd.args(["--title", effective_title]);
-        }
-        if !speaker.trim().is_empty() {
-            cmd.args(["--speaker", speaker.trim()]);
-        }
-        append_intro_args(
-            &mut cmd,
-            &job,
-            intro_card,
-            None,
-            intro_cover_mode.as_deref(),
-            intro_title_pos.as_deref(),
-            intro_scrim,
-            intro_hide_title,
-            false,
-        );
-
-        cmd.env("PYTHONUNBUFFERED", "1")
-            .env("PYTHONUTF8", "1")
-            .env("PYTHONIOENCODING", "utf-8");
-
-        let out = cmd
-            .output()
-            .map_err(|e| format!("cannot launch {py}: {e}"))?;
-        if !out.status.success() {
-            return Err(format!(
-                "สร้างภาพตัวอย่างไม่สำเร็จ: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ));
-        }
-        let bytes = std::fs::read(&out_png)
-            .map_err(|e| format!("cannot read preview image: {e}"))?;
-        let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
-        Ok(format!("data:image/png;base64,{b64}"))
-    })
-    .await
-    .map_err(|e| format!("preview task failed: {e}"))?
 }

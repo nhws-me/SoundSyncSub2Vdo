@@ -2,10 +2,20 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ImagePlus, X } from "lucide-react";
 import { useT } from "../../state/useT";
 import type { AspectRatioKey } from "../../lib/ambient/layouts";
-import type {
-  IntroCoverConfig,
-  IntroCoverMode,
-  IntroTitlePosition,
+import {
+  INTRO_SPEAKER_SIZE_MAX,
+  INTRO_SPEAKER_SIZE_MIN,
+  INTRO_SPEAKER_SIZE_STEP,
+  INTRO_TITLE_SIZE_MAX,
+  INTRO_TITLE_SIZE_MIN,
+  INTRO_TITLE_SIZE_STEP,
+  defaultIntroSpeakerFontSizeFor,
+  defaultIntroTitleFontSizeFor,
+  stepIntroSpeakerFontSize,
+  stepIntroTitleFontSize,
+  type IntroCoverConfig,
+  type IntroCoverMode,
+  type IntroTitlePosition,
 } from "../../lib/ambient/coverIntro";
 import { PHOTO_EXT } from "./constants";
 
@@ -40,6 +50,18 @@ export function AspectCoverSection({
 }: AspectCoverSectionProps) {
   const t = useT();
   const controlsDisabled = disabled || !introCard;
+  const textSizeDisabled =
+    controlsDisabled || (introCover.coverMode !== "card" && introCover.hideTitle);
+  const autoTitlePx = defaultIntroTitleFontSizeFor(aspect, introCover.coverMode);
+  const effectiveTitlePx = introCover.titleFontSize ?? autoTitlePx;
+  const isCustomTitlePx = introCover.titleFontSize !== null;
+  const autoSpeakerPx = defaultIntroSpeakerFontSizeFor(
+    aspect,
+    introCover.coverMode,
+    introCover.titleFontSize,
+  );
+  const effectiveSpeakerPx = introCover.speakerFontSize ?? autoSpeakerPx;
+  const isCustomSpeakerPx = introCover.speakerFontSize !== null;
 
   const pickCoverPhoto = async () => {
     const picked = await openDialog({
@@ -179,6 +201,142 @@ export function AspectCoverSection({
               </div>
             </>
           )}
+
+          <div className="ambient-typography-row">
+            <div className="ambient-cover-size-item">
+              <span className="muted video-hint-xs">
+                {t("video.coverTitleSizeLabel")}
+              </span>
+              <div
+                className={`ambient-size-stepper ${isCustomTitlePx ? "is-custom" : ""}`}
+                role="group"
+                aria-label={t("video.coverTitleSizeLabel")}
+              >
+                <button
+                  type="button"
+                  className="ambient-size-btn"
+                  disabled={textSizeDisabled || effectiveTitlePx <= INTRO_TITLE_SIZE_MIN}
+                  title={t("video.fontSizeDecrease")}
+                  aria-label={t("video.fontSizeDecrease")}
+                  onClick={() =>
+                    onChangeIntroCover({
+                      ...introCover,
+                      titleFontSize: stepIntroTitleFontSize(
+                        introCover,
+                        aspect,
+                        -INTRO_TITLE_SIZE_STEP,
+                      ),
+                    })
+                  }
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="ambient-size-value"
+                  disabled={textSizeDisabled || !isCustomTitlePx}
+                  title={
+                    isCustomTitlePx
+                      ? t("video.coverSizeResetHint", { px: autoTitlePx })
+                      : t("video.coverSizeAutoHint", { px: autoTitlePx })
+                  }
+                  onClick={() => {
+                    if (isCustomTitlePx) {
+                      onChangeIntroCover({ ...introCover, titleFontSize: null });
+                    }
+                  }}
+                >
+                  {effectiveTitlePx} px
+                </button>
+                <button
+                  type="button"
+                  className="ambient-size-btn"
+                  disabled={textSizeDisabled || effectiveTitlePx >= INTRO_TITLE_SIZE_MAX}
+                  title={t("video.fontSizeIncrease")}
+                  aria-label={t("video.fontSizeIncrease")}
+                  onClick={() =>
+                    onChangeIntroCover({
+                      ...introCover,
+                      titleFontSize: stepIntroTitleFontSize(
+                        introCover,
+                        aspect,
+                        INTRO_TITLE_SIZE_STEP,
+                      ),
+                    })
+                  }
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div className="ambient-cover-size-item">
+              <span className="muted video-hint-xs">
+                {t("video.coverSpeakerSizeLabel")}
+              </span>
+              <div
+                className={`ambient-size-stepper ${isCustomSpeakerPx ? "is-custom" : ""}`}
+                role="group"
+                aria-label={t("video.coverSpeakerSizeLabel")}
+              >
+                <button
+                  type="button"
+                  className="ambient-size-btn"
+                  disabled={textSizeDisabled || effectiveSpeakerPx <= INTRO_SPEAKER_SIZE_MIN}
+                  title={t("video.fontSizeDecrease")}
+                  aria-label={t("video.fontSizeDecrease")}
+                  onClick={() =>
+                    onChangeIntroCover({
+                      ...introCover,
+                      speakerFontSize: stepIntroSpeakerFontSize(
+                        introCover,
+                        aspect,
+                        -INTRO_SPEAKER_SIZE_STEP,
+                      ),
+                    })
+                  }
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="ambient-size-value"
+                  disabled={textSizeDisabled || !isCustomSpeakerPx}
+                  title={
+                    isCustomSpeakerPx
+                      ? t("video.coverSizeResetHint", { px: autoSpeakerPx })
+                      : t("video.coverSizeAutoHint", { px: autoSpeakerPx })
+                  }
+                  onClick={() => {
+                    if (isCustomSpeakerPx) {
+                      onChangeIntroCover({ ...introCover, speakerFontSize: null });
+                    }
+                  }}
+                >
+                  {effectiveSpeakerPx} px
+                </button>
+                <button
+                  type="button"
+                  className="ambient-size-btn"
+                  disabled={textSizeDisabled || effectiveSpeakerPx >= INTRO_SPEAKER_SIZE_MAX}
+                  title={t("video.fontSizeIncrease")}
+                  aria-label={t("video.fontSizeIncrease")}
+                  onClick={() =>
+                    onChangeIntroCover({
+                      ...introCover,
+                      speakerFontSize: stepIntroSpeakerFontSize(
+                        introCover,
+                        aspect,
+                        INTRO_SPEAKER_SIZE_STEP,
+                      ),
+                    })
+                  }
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

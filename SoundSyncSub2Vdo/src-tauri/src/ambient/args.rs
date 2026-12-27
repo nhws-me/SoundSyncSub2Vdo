@@ -32,6 +32,10 @@ pub struct AmbientJobSpec {
     pub intro_scrim: Option<bool>,
     #[serde(default)]
     pub intro_hide_title: Option<bool>,
+    #[serde(default)]
+    pub intro_title_size: Option<u32>,
+    #[serde(default)]
+    pub intro_speaker_size: Option<u32>,
 }
 
 pub fn resolve_make_video_script(app: &AppHandle) -> Result<PathBuf, String> {
@@ -142,6 +146,15 @@ pub fn append_intro_args(
     if let Some(intro_photo) = job.intro_photo.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         cmd.args(["--intro-photo", intro_photo]);
     }
+    if let Some(title_size) = job.intro_title_size.filter(|&v| v > 0) {
+        cmd.args(["--intro-title-size", &title_size.clamp(40, 180).to_string()]);
+    }
+    if let Some(speaker_size) = job.intro_speaker_size.filter(|&v| v > 0) {
+        cmd.args([
+            "--intro-speaker-size",
+            &speaker_size.clamp(20, 110).to_string(),
+        ]);
+    }
 }
 
 pub fn prepend_ffmpeg_path(cmd: &mut Command) {
@@ -180,6 +193,8 @@ mod tests {
             intro_title_pos: Some("top".into()),
             intro_scrim: Some(false),
             intro_hide_title: Some(true),
+            intro_title_size: Some(132),
+            intro_speaker_size: Some(54),
         }
     }
 
@@ -219,5 +234,7 @@ mod tests {
         assert!(args.contains(&"--no-intro-scrim".to_string()));
         assert!(args.contains(&"--intro-hide-title".to_string()));
         assert!(args.windows(2).any(|w| w == ["--intro-photo", "C:/covers/9x16.jpg"]));
+        assert!(args.windows(2).any(|w| w == ["--intro-title-size", "132"]));
+        assert!(args.windows(2).any(|w| w == ["--intro-speaker-size", "54"]));
     }
 }

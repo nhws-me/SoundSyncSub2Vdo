@@ -41,6 +41,8 @@ class AnimatedBackdrop:
         intro_title_pos: str = "bottom",
         intro_scrim: bool = True,
         intro_hide_title: bool = False,
+        intro_title_size: Optional[int] = None,
+        intro_speaker_size: Optional[int] = None,
     ):
         self.width = width
         self.height = height
@@ -87,6 +89,8 @@ class AnimatedBackdrop:
                 title=title, speaker=speaker, font_path=font_path,
                 title_pos=intro_title_pos, scrim=intro_scrim,
                 hide_title=intro_hide_title,
+                title_font_size=intro_title_size,
+                speaker_font_size=intro_speaker_size,
             )
             self.card_bbox = None
             self.card_rgb = None
@@ -212,7 +216,11 @@ class AnimatedBackdrop:
                 self.text_anchor = (center_x, ty)
                 avail_h = max(120, height - ty - 36)
 
-                chosen_px = intro_t_px
+                chosen_px = (
+                    max(40, min(180, int(intro_title_size)))
+                    if (intro_title_size is not None and intro_title_size > 0)
+                    else intro_t_px
+                )
                 if title:
                     chosen_lines, chosen_px, step = fit_title_lines(
                         title,
@@ -223,6 +231,7 @@ class AnimatedBackdrop:
                         min_px=min_t_px,
                         line_height_mult=1.38,
                         max_auto_lines=3,
+                        fixed_px=intro_title_size,
                     )
                     t_img = draw_lines_rgba(
                         width, height, chosen_lines, (width - max_w) // 2, ty, step,
@@ -231,7 +240,11 @@ class AnimatedBackdrop:
                     text_overlay.alpha_composite(t_img)
                     ty += len(chosen_lines) * step + 32
 
-                intro_s_px = max(20, int(round(chosen_px * 0.70)))
+                intro_s_px = (
+                    max(20, min(110, int(intro_speaker_size)))
+                    if (intro_speaker_size is not None and intro_speaker_size > 0)
+                    else max(20, int(round(chosen_px * 0.70)))
+                )
                 intro_s_step = int(round(intro_s_px * 1.38))
                 if speaker and ty + intro_s_step < height - 16:
                     is_font = ImageFont.truetype(font_path, intro_s_px)

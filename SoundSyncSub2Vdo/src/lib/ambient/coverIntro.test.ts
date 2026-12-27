@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_INTRO_COVER_CONFIG,
+  INTRO_SPEAKER_SIZE_MAX,
+  INTRO_SPEAKER_SIZE_MIN,
+  INTRO_SPEAKER_SIZE_STEP,
+  INTRO_TITLE_SIZE_MAX,
+  INTRO_TITLE_SIZE_MIN,
+  INTRO_TITLE_SIZE_STEP,
   createDefaultPerAspectIntroCover,
+  defaultIntroSpeakerFontSizeFor,
+  defaultIntroTitleFontSizeFor,
   doesPhotoMatchAspect,
   loadIntroCoverPrefs,
   loadPerAspectIntroCoverPrefs,
@@ -11,6 +19,8 @@ import {
   resolveJobCoverPhoto,
   saveIntroCoverPrefs,
   savePerAspectIntroCoverPrefs,
+  stepIntroSpeakerFontSize,
+  stepIntroTitleFontSize,
 } from "./coverIntro";
 import { STORAGE_KEYS, type StorageLike } from "../storage/migrate";
 
@@ -67,6 +77,8 @@ describe("coverIntro", () => {
       titlePos: "top",
       scrim: false,
       hideTitle: true,
+      titleFontSize: null,
+      speakerFontSize: null,
     });
     expect(
       normalizeIntroCoverConfig({
@@ -74,28 +86,69 @@ describe("coverIntro", () => {
         titlePos: "left",
         scrim: "yes",
         hideTitle: 1,
+        titleFontSize: 999,
+        speakerFontSize: 5,
       }),
-    ).toEqual(DEFAULT_INTRO_COVER_CONFIG);
+    ).toEqual({
+      ...DEFAULT_INTRO_COVER_CONFIG,
+      titleFontSize: INTRO_TITLE_SIZE_MAX,
+      speakerFontSize: INTRO_SPEAKER_SIZE_MIN,
+    });
+  });
+
+  it("computes auto defaults and steps intro title/speaker font sizes with clamping", () => {
+    expect(defaultIntroTitleFontSizeFor("16:9", "full")).toBe(108);
+    expect(defaultIntroTitleFontSizeFor("9:16", "full")).toBe(96);
+    expect(defaultIntroTitleFontSizeFor("1:1", "full")).toBe(88);
+    expect(defaultIntroTitleFontSizeFor("16:9", "card")).toBe(120);
+    expect(defaultIntroTitleFontSizeFor("9:16", "card")).toBe(104);
+    expect(defaultIntroTitleFontSizeFor("1:1", "card")).toBe(96);
+
+    expect(defaultIntroSpeakerFontSizeFor("16:9", "full")).toBe(63);
+    expect(defaultIntroSpeakerFontSizeFor("16:9", "card")).toBe(84);
+    expect(defaultIntroSpeakerFontSizeFor("16:9", "full", 100)).toBe(58);
+
+    const autoFull = { ...DEFAULT_INTRO_COVER_CONFIG, coverMode: "full" as const };
+    expect(stepIntroTitleFontSize(autoFull, "16:9", INTRO_TITLE_SIZE_STEP)).toBe(112);
+    expect(stepIntroTitleFontSize(autoFull, "16:9", -INTRO_TITLE_SIZE_STEP)).toBe(104);
+    expect(
+      stepIntroTitleFontSize({ ...autoFull, titleFontSize: INTRO_TITLE_SIZE_MIN }, "16:9", -4),
+    ).toBe(INTRO_TITLE_SIZE_MIN);
+    expect(
+      stepIntroTitleFontSize({ ...autoFull, titleFontSize: INTRO_TITLE_SIZE_MAX }, "16:9", 4),
+    ).toBe(INTRO_TITLE_SIZE_MAX);
+
+    expect(stepIntroSpeakerFontSize(autoFull, "16:9", INTRO_SPEAKER_SIZE_STEP)).toBe(65);
+    expect(
+      stepIntroSpeakerFontSize({ ...autoFull, speakerFontSize: INTRO_SPEAKER_SIZE_MIN }, "16:9", -2),
+    ).toBe(INTRO_SPEAKER_SIZE_MIN);
+    expect(
+      stepIntroSpeakerFontSize({ ...autoFull, speakerFontSize: INTRO_SPEAKER_SIZE_MAX }, "16:9", 2),
+    ).toBe(INTRO_SPEAKER_SIZE_MAX);
   });
 
   it("persists and reloads cover intro preferences via storage", () => {
     const storage = makeMemoryStorage();
     expect(loadIntroCoverPrefs(storage)).toEqual(DEFAULT_INTRO_COVER_CONFIG);
 
-    saveIntroCoverPrefs({ coverMode: "full", titlePos: "center" }, storage);
+    saveIntroCoverPrefs({ coverMode: "full", titlePos: "center", titleFontSize: 124 }, storage);
     expect(loadIntroCoverPrefs(storage)).toEqual({
       coverMode: "full",
       titlePos: "center",
       scrim: true,
       hideTitle: false,
+      titleFontSize: 124,
+      speakerFontSize: null,
     });
 
-    saveIntroCoverPrefs({ scrim: false, hideTitle: true }, storage);
+    saveIntroCoverPrefs({ scrim: false, hideTitle: true, speakerFontSize: 54 }, storage);
     expect(loadIntroCoverPrefs(storage)).toEqual({
       coverMode: "full",
       titlePos: "center",
       scrim: false,
       hideTitle: true,
+      titleFontSize: 124,
+      speakerFontSize: 54,
     });
   });
 
@@ -117,6 +170,8 @@ describe("coverIntro", () => {
       titlePos: "top",
       scrim: false,
       hideTitle: true,
+      titleFontSize: null,
+      speakerFontSize: null,
     });
     expect(loaded["1:1"]).toEqual(loaded["16:9"]);
     expect(loaded["9:16"]).toEqual(loaded["16:9"]);
@@ -130,8 +185,8 @@ describe("coverIntro", () => {
 
     savePerAspectIntroCoverPrefs(
       {
-        "16:9": { coverMode: "full", titlePos: "bottom", scrim: true },
-        "9:16": { coverMode: "full", titlePos: "top", hideTitle: true },
+        "16:9": { coverMode: "full", titlePos: "bottom", scrim: true, titleFontSize: 132 },
+        "9:16": { coverMode: "full", titlePos: "top", hideTitle: true, speakerFontSize: 44 },
         "1:1": { coverMode: "card" },
       },
       storage,
@@ -143,18 +198,24 @@ describe("coverIntro", () => {
       titlePos: "bottom",
       scrim: true,
       hideTitle: false,
+      titleFontSize: 132,
+      speakerFontSize: null,
     });
     expect(reloaded["9:16"]).toEqual({
       coverMode: "full",
       titlePos: "top",
       scrim: true,
       hideTitle: true,
+      titleFontSize: null,
+      speakerFontSize: 44,
     });
     expect(reloaded["1:1"]).toEqual({
       coverMode: "card",
       titlePos: "bottom",
       scrim: true,
       hideTitle: false,
+      titleFontSize: null,
+      speakerFontSize: null,
     });
   });
 

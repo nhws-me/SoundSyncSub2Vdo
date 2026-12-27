@@ -7,20 +7,17 @@ import {
   Eye,
   Film,
   FolderOpen,
+  ImageDown,
   Loader2,
-  RotateCcw,
   Square,
   XCircle,
 } from "lucide-react";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { playAlignNotificationSound } from "../../lib/align/notify";
-import { fileStem } from "../../lib/ambient/types";
-import {
-  flattenSingleLineTitle,
-  type TitleRuleMode,
-} from "../../lib/ambient/title";
+import { flattenSingleLineTitle } from "../../lib/ambient/title";
 import type { AspectRatioKey } from "../../lib/ambient/layouts";
+import { VideoTitleCard } from "./VideoTitleCard";
 
 type VideoOutputColumnProps = {
   effectiveAudio: string;
@@ -32,10 +29,12 @@ type VideoOutputColumnProps = {
   selectedOnly: boolean;
   onChangeSelectedOnly: (v: boolean) => void;
   previewLoading: boolean;
+  exportingCover: boolean;
   checking: boolean;
   checkMsg: { ok: boolean; text: string } | null;
   onCheckEnv: () => void;
   onPreviewFrame: (ratio: AspectRatioKey) => void;
+  onExportCovers: () => void;
   onRenderVideo: () => void;
   onStopRender: () => void;
 };
@@ -50,10 +49,12 @@ export function VideoOutputColumn({
   selectedOnly,
   onChangeSelectedOnly,
   previewLoading,
+  exportingCover,
   checking,
   checkMsg,
   onCheckEnv,
   onPreviewFrame,
+  onExportCovers,
   onRenderVideo,
   onStopRender,
 }: VideoOutputColumnProps) {
@@ -65,20 +66,17 @@ export function VideoOutputColumn({
   const use16x9 = useAppStore((s) => s.videoUse16x9);
   const use1x1 = useAppStore((s) => s.videoUse1x1);
   const use9x16 = useAppStore((s) => s.videoUse9x16);
-  const introCard = useAppStore((s) => s.videoIntroCard);
-  const introCue = useAppStore((s) => s.videoIntroCue);
   const encoder = useAppStore((s) => s.videoEncoder);
   const title = useAppStore((s) => s.videoTitle);
-  const speaker = useAppStore((s) => s.videoSpeaker);
   const outDir = useAppStore((s) => s.videoOutDir);
   const outName = useAppStore((s) => s.videoOutName);
   const notifySound = useAppStore((s) => s.videoNotifySound);
-  const titleMode = useAppStore((s) => s.videoTitleMode);
-  const titleDelimiter = useAppStore((s) => s.videoTitleDelimiter);
   const running = useAppStore((s) => s.videoRunning);
   const stopping = useAppStore((s) => s.videoStopping);
   const progress = useAppStore((s) => s.videoProgress);
   const setVideoField = useAppStore((s) => s.setVideoField);
+
+  const hasAnyRatio = use16x9 || use1x1 || use9x16;
 
   const pickOutDir = async () => {
     const picked = await openDialog({
@@ -91,141 +89,12 @@ export function VideoOutputColumn({
 
   return (
     <div className="video-col">
-      <div className="ambient-step">
-        <div className="ambient-subcard-head">
-          <label className="step-title">{t("video.step3")}</label>
-          <button
-            type="button"
-            disabled={running}
-            onClick={() =>
-              setVideoField({
-                videoTitle: effectiveAudio ? fileStem(effectiveAudio) : "",
-                videoOutName: effectiveAudio ? fileStem(effectiveAudio) : "",
-                videoTitleMode: "full",
-                videoTitleDelimiter: "",
-                videoSpeaker: "",
-                videoIntroCard: true,
-                videoIntroCue: 1,
-              })
-            }
-          >
-            <RotateCcw size={12} /> {t("ambient.resetStyle")}
-          </button>
-        </div>
-
-        <label
-          className="step-inline"
-          style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
-        >
-          <span>{t("video.titleLabel")}</span>
-          <textarea
-            className="video-title-textarea"
-            rows={2}
-            value={title}
-            onChange={(e) => {
-              const nextTitle = e.target.value;
-              setVideoField(
-                editingOutName
-                  ? { videoTitle: nextTitle }
-                  : {
-                      videoTitle: nextTitle,
-                      videoOutName: flattenSingleLineTitle(nextTitle),
-                    },
-              );
-            }}
-            placeholder={t("ambient.titleField")}
-            disabled={running}
-          />
-          <span className="muted video-hint-xs">
-            {t("video.titleMultilineHint")}
-          </span>
-        </label>
-        <label className="step-inline">
-          <span>{t("video.titleModeLabel")}</span>
-          <select
-            value={titleMode}
-            disabled={running}
-            onChange={(e) =>
-              setVideoField({
-                videoTitleMode: e.target.value as TitleRuleMode,
-              })
-            }
-          >
-            <option value="full">{t("video.titleModeFull")}</option>
-            <option value="strip-prefix">{t("video.titleModeStripPrefix")}</option>
-            <option value="parentheses">{t("video.titleModeParens")}</option>
-            <option value="strip-parentheses">{t("video.titleModeStripParens")}</option>
-            <option value="after-delimiter">{t("video.titleModeAfterDelim")}</option>
-          </select>
-        </label>
-        {titleMode === "after-delimiter" && (
-          <label
-            className="step-inline"
-            style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
-          >
-            <span>{t("video.delimLabel")}</span>
-            <input
-              type="text"
-              value={titleDelimiter}
-              onChange={(e) =>
-                setVideoField({ videoTitleDelimiter: e.target.value })
-              }
-              placeholder={t("video.delimPh")}
-              disabled={running}
-            />
-          </label>
-        )}
-        {renderedTitle && (titleMode !== "full" || renderedTitle !== title.trim()) && (
-          <div className="muted video-hint-xs">
-            {t("video.titlePreview")}{" "}
-            <strong className="video-title-preview-text">{renderedTitle}</strong>
-          </div>
-        )}
-        <label
-          className="step-inline"
-          style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
-        >
-          <span>{t("video.speakerLabel")}</span>
-          <input
-            type="text"
-            value={speaker}
-            onChange={(e) => setVideoField({ videoSpeaker: e.target.value })}
-            placeholder={t("ambient.speakerField")}
-            disabled={running}
-          />
-        </label>
-        <div className="ambient-checks-row">
-          <label className="ambient-check-item">
-            <input
-              type="checkbox"
-              checked={introCard}
-              disabled={running}
-              onChange={(e) =>
-                setVideoField({ videoIntroCard: e.target.checked })
-              }
-            />
-            <span>{t("video.introCardLabel")}</span>
-          </label>
-          {introCard && (
-            <label className="ambient-check-item">
-              <span className="muted">{t("video.transitionAt")}</span>
-              <select
-                value={introCue}
-                disabled={running}
-                onChange={(e) =>
-                  setVideoField({
-                    videoIntroCue: Number(e.target.value) as 1 | 2 | 3,
-                  })
-                }
-              >
-                <option value={1}>{t("video.cue1")}</option>
-                <option value={2}>{t("video.cue2")}</option>
-                <option value={3}>{t("video.cue3")}</option>
-              </select>
-            </label>
-          )}
-        </div>
-      </div>
+      <VideoTitleCard
+        effectiveAudio={effectiveAudio}
+        renderedTitle={renderedTitle}
+        editingOutName={editingOutName}
+        running={running}
+      />
 
       <div
         className={`ambient-step video-output-step ${outDir.trim() ? "is-ready" : "is-missing"}`}
@@ -352,11 +221,31 @@ export function VideoOutputColumn({
                 {t("video.previewBtn")}
               </button>
               <button
+                type="button"
+                onClick={onExportCovers}
+                disabled={
+                  !outDir.trim() ||
+                  !hasAnyRatio ||
+                  effectivePhotosCount === 0 ||
+                  exportingCover
+                }
+                title={t("video.exportCoverHint")}
+              >
+                {exportingCover ? (
+                  <Loader2 size={14} className="spin" />
+                ) : (
+                  <ImageDown size={14} />
+                )}{" "}
+                {exportingCover
+                  ? t("video.exportCoverRunning")
+                  : t("video.exportCoverBtn")}
+              </button>
+              <button
                 className="primary"
                 onClick={onRenderVideo}
                 disabled={
                   !outDir ||
-                  (!use16x9 && !use1x1 && !use9x16) ||
+                  !hasAnyRatio ||
                   (!isBatchMode && (!effectiveAudio || !hasSubtitles || effectivePhotosCount === 0))
                 }
               >

@@ -21,6 +21,7 @@ from make_video import (
     order_transition_layouts,
     random_transition_motion,
     resolve_intro_layout,
+    save_cover_image,
     select_body_photos,
     transition_motion_shift,
 )
@@ -287,6 +288,55 @@ class CoverIntroTests(unittest.TestCase):
         self.assertGreater(len(lines), 2)
         self.assertEqual(lines[0], "หัวข้อหลัก")
         self.assertGreaterEqual(chosen_px, 28)
+
+    def test_fit_title_lines_fixed_px_wraps_without_shrinking_and_preserves_breaks(self):
+        font_path = find_thai_font(None, "sarabun")
+        text = "หัวข้อหลัก\nหนทางแห่งความสงบเย็นและเป็นประโยชน์ต่อชีวิต"
+        lines, chosen_px, step = fit_title_lines(
+            text, font_path, max_w=600, avail_h=450, start_px=108, min_px=52, fixed_px=132
+        )
+        self.assertEqual(chosen_px, 132)
+        self.assertEqual(step, int(round(132 * 1.35)))
+        self.assertEqual(lines[0], "หัวข้อหลัก")
+        self.assertGreater(len(lines), 2)
+
+    def test_build_full_cover_frame_respects_explicit_font_sizes(self):
+        font_path = find_thai_font(None, "sarabun")
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "cover.png"
+            Image.new("RGB", (640, 360), (120, 120, 120)).save(p)
+            small = build_full_cover_frame(
+                640, 360, p, mode="long", title="บททดสอบ", speaker="ผู้บรรยาย",
+                font_path=font_path, title_font_size=48, speaker_font_size=24,
+            )
+            large = build_full_cover_frame(
+                640, 360, p, mode="long", title="บททดสอบ", speaker="ผู้บรรยาย",
+                font_path=font_path, title_font_size=140, speaker_font_size=72,
+            )
+            self.assertEqual(small.shape, (360, 640, 3))
+            self.assertEqual(large.shape, (360, 640, 3))
+            self.assertGreater(float(np.max(np.abs(large - small))), 20.0)
+
+    def test_save_cover_image_saves_jpg_under_limit_and_png(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # High-entropy noise image to exercise JPEG quality step-down under max_bytes
+            rng = np.random.default_rng(42)
+            arr = rng.integers(0, 256, size=(720, 1280, 3), dtype=np.uint8)
+            img = Image.fromarray(arr, mode="RGB")
+
+            jpg_path = Path(tmp) / "out_cover_16x9.jpg"
+            save_cover_image(img, jpg_path, max_bytes=450_000, start_quality=92, min_quality=50)
+            self.assertTrue(jpg_path.exists())
+            self.assertLessEqual(jpg_path.stat().st_size, 450_000)
+            with Image.open(jpg_path) as loaded:
+                self.assertEqual(loaded.format, "JPEG")
+                self.assertEqual(loaded.size, (1280, 720))
+
+            png_path = Path(tmp) / "preview.png"
+            save_cover_image(img, png_path)
+            self.assertTrue(png_path.exists())
+            with Image.open(png_path) as loaded:
+                self.assertEqual(loaded.format, "PNG")
 
 
 if __name__ == "__main__":

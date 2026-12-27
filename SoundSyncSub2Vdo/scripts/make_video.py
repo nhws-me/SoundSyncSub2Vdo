@@ -37,6 +37,7 @@ from video_render.cover_intro import (
     does_photo_match_aspect,
     fit_title_lines,
     resolve_intro_layout,
+    save_cover_image,
     select_body_photos,
 )
 from video_render.lyrics_compositor import (
@@ -110,6 +111,7 @@ __all__ = [
     "resolve_intro_layout",
     "select_body_photos",
     "build_full_cover_frame",
+    "save_cover_image",
     "parse_srt",
     "get_audio_metadata",
     "find_thai_font",
@@ -223,6 +225,8 @@ def main():
     parser.add_argument("--intro-title-pos", default="bottom", choices=["top", "center", "bottom"], help="Title + speaker position on full-frame cover intro")
     parser.add_argument("--no-intro-scrim", action="store_true", help="Disable gradient scrim behind text on full-frame cover intro")
     parser.add_argument("--intro-hide-title", action="store_true", help="Hide title and speaker on full-frame cover intro (for pre-lettered covers)")
+    parser.add_argument("--intro-title-size", type=int, default=None, help="Explicit intro cover title font size in px (40-180)")
+    parser.add_argument("--intro-speaker-size", type=int, default=None, help="Explicit intro cover speaker font size in px (20-110)")
     parser.add_argument("--intro-photo", default="", help="Dedicated cover photo used only for the intro card/cover (body keeps using --photo)")
     parser.add_argument("--prev-photo-order", default="", help="Pipe-separated photo names/paths from the previous render to avoid repeating the same shuffle")
     args = parser.parse_args()
@@ -293,11 +297,12 @@ def main():
             intro_title_pos=args.intro_title_pos,
             intro_scrim=not args.no_intro_scrim,
             intro_hide_title=args.intro_hide_title,
+            intro_title_size=args.intro_title_size,
+            intro_speaker_size=args.intro_speaker_size,
         )
         img = bd.render_bg(0.0, cycle_secs=args.cycle_secs)
         out_p = Path(args.preview_frame)
-        out_p.parent.mkdir(parents=True, exist_ok=True)
-        img.save(out_p, format="PNG")
+        save_cover_image(img, out_p)
         print(f"PREVIEW_SAVED:{out_p}", flush=True)
         return
 
@@ -347,6 +352,8 @@ def main():
             intro_title_pos=args.intro_title_pos,
             intro_scrim=not args.no_intro_scrim,
             intro_hide_title=args.intro_hide_title,
+            intro_title_size=args.intro_title_size,
+            intro_speaker_size=args.intro_speaker_size,
             intro_photo_path=intro_photo_path,
             photo_paths=photo_paths,
             subtitle_mode=args.subtitle_mode,

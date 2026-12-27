@@ -1,7 +1,8 @@
 """Full-frame Cover Intro mode resolution, rendering, and body photo selection."""
 
+import io
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 from PIL import Image, ImageFilter, ImageFont, ImageOps
@@ -107,21 +108,25 @@ def fit_title_lines(
     line_height_mult: float = 1.35,
     max_auto_lines: int = 3,
     min_manual_px: int = 28,
+    fixed_px: Optional[int] = None,
 ) -> Tuple[List[str], int, int]:
     """
     Fit title text into (max_w, avail_h) returning (lines, chosen_px, line_step).
 
-    - When the user explicitly entered line breaks (`\\n`), first shrink the font
-      size down to `min_manual_px` so every manual line fits without unexpected
-      mid-line wrapping (supporting >3 lines). Only fall back to `wrap_text` if a
-      manual line still overflows `max_w` or total height at `min_manual_px`.
-    - When the title has no manual line breaks, preserve the classic auto-wrap
-      fitting loop (shrinking until lines <= max_auto_lines and height <= avail_h).
+    - When `fixed_px` is explicitly provided, force that exact font size (40–180 px)
+      and wrap overflowing lines instead of shrinking, while preserving manual `\\n` breaks.
+    - When `fixed_px` is None and the user explicitly entered line breaks (`\\n`), first
+      shrink the font size down to `min_manual_px` so every manual line fits without
+      unexpected mid-line wrapping (supporting >3 lines). Only fall back to `wrap_text`
+      if a manual line still overflows `max_w` or total height at `min_manual_px`.
+    - When `fixed_px` is None and the title has no manual line breaks, preserve the
+      classic auto-wrap fitting loop (shrinking until lines <= max_auto_lines and height <= avail_h).
     """
     clean = (title or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if not clean:
-        step = int(round(start_px * line_height_mult))
-        return [], start_px, step
+        base_px = max(40, min(180, int(fixed_px))) if (fixed_px is not None and fixed_px > 0) else start_px
+        step = int(round(base_px * line_height_mult))
+        return [], base_px, step
 
     raw_lines = [ln.strip() for ln in clean.split("\n")]
     # Drop leading/trailing blank lines while preserving intentional inner lines
@@ -129,6 +134,14 @@ def fit_title_lines(
         raw_lines.pop(0)
     while raw_lines and not raw_lines[-1]:
         raw_lines.pop()
+
+    if fixed_px is not None and fixed_px > 0:
+        px = max(40, min(180, int(fixed_px)))
+        pil_font = ImageFont.truetype(font_path, px)
+        qfont = make_qt_font(font_path, px)
+        wrapped = wrap_text("\n".join(raw_lines), pil_font, max_w, qfont=qfont)
+        step = int(round(px * line_height_mult))
+        return wrapped, px, step
 
     has_manual_breaks = len(raw_lines) > 1
     if has_manual_breaks:
@@ -224,6 +237,8 @@ def build_full_cover_frame(
     title_pos: str = "bottom",
     scrim: bool = True,
     hide_title: bool = False,
+    title_font_size: Optional[int] = None,
+    speaker_font_size: Optional[int] = None,
 ) -> np.ndarray:
     """Render a full-frame cover intro image (RGB float32 array)."""
     with Image.open(photo_path) as raw:
@@ -256,7 +271,11 @@ def build_full_cover_frame(
         intro_t_px, min_t_px = 88, 46
         avail_h = int(height * 0.42)
 
-    chosen_px = intro_t_px
+    chosen_px = (
+        max(40, min(180, int(title_font_size)))
+        if (title_font_size is not None and title_font_size > 0)
+        else intro_t_px
+    )
     t_lines: List[str] = []
     t_step = int(round(chosen_px * 1.35))
     if clean_title:
@@ -269,9 +288,14 @@ def build_full_cover_frame(
             min_px=min_t_px,
             line_height_mult=1.35,
             max_auto_lines=3,
+            fixed_px=title_font_size,
         )
 
-    s_px = max(24, int(round(chosen_px * 0.58)))
+    s_px = (
+        max(20, min(110, int(speaker_font_size)))
+        if (speaker_font_size is not None and speaker_font_size > 0)
+        else max(24, int(round(chosen_px * 0.58)))
+    )
     s_step = int(round(s_px * 1.35))
     s_lines: List[str] = []
     if clean_speaker:
@@ -325,3 +349,36 @@ def build_full_cover_frame(
     canvas.alpha_composite(shadow)
     canvas.alpha_composite(text_layer)
     return np.asarray(canvas.convert("RGB"), dtype=np.float32)
+
+
+def save_cover_image(
+    img: Image.Image,
+    out_path: Path,
+    max_bytes: int = 2 * 1024 * 1024,
+    start_quality: int = 92,
+    min_quality: int = 60,
+) -> Path:
+    """
+    Save a rendered cover/preview frame to disk.
+
+    - For `.jpg` / `.jpeg`, encodes high-quality JPEG starting at `start_quality` (92)
+      and steps quality down automatically if needed to stay within `max_bytes` (2 MB).
+    - For other extensions (e.g. `.png`), saves lossless PNG.
+    """
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    suffix = out_path.suffix.lower()
+    if suffix in {".jpg", ".jpeg"}:
+        rgb = img.convert("RGB") if img.mode != "RGB" else img
+        quality = max(min_quality, min(95, int(start_quality)))
+        data = b""
+        while True:
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=quality, optimize=True, progressive=True)
+            data = buf.getvalue()
+            if len(data) <= max_bytes or quality <= min_quality:
+                break
+            quality = max(min_quality, quality - 4)
+        out_path.write_bytes(data)
+        return out_path
+    img.save(out_path, format="PNG")
+    return out_path

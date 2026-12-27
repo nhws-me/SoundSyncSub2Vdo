@@ -76,6 +76,8 @@ def generate_video(
     intro_title_pos: str = "bottom",
     intro_scrim: bool = True,
     intro_hide_title: bool = False,
+    intro_title_size: Optional[int] = None,
+    intro_speaker_size: Optional[int] = None,
     intro_photo_path: Optional[Path] = None,
     photo_paths: Optional[List[Path]] = None,
     subtitle_mode: str = "lyrics",
@@ -202,6 +204,8 @@ def generate_video(
             intro_title_pos=intro_title_pos,
             intro_scrim=intro_scrim,
             intro_hide_title=intro_hide_title,
+            intro_title_size=intro_title_size,
+            intro_speaker_size=intro_speaker_size,
         )
         print(f"[{mode}] Intro cover enabled ({intro_bd.layout}, cue #{cue_idx + 1}): 0.00s -> {intro_end:.2f}s (morph starts at {intro_trans_start:.2f}s)")
 

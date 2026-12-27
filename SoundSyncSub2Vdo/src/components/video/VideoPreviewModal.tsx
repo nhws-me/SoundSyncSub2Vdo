@@ -1,4 +1,4 @@
-import { Eye, Loader2 } from "lucide-react";
+import { Eye, ImageDown, Loader2 } from "lucide-react";
 import { useT } from "../../state/useT";
 import type { AspectRatioKey } from "../../lib/ambient/layouts";
 
@@ -8,7 +8,10 @@ type VideoPreviewModalProps = {
   previewError: string | null;
   previewDataUrl: string | null;
   introCard: boolean;
+  exportingCover: boolean;
+  hasOutDir: boolean;
   onSelectRatio: (ratio: AspectRatioKey) => void;
+  onExportCurrentCover: (ratio: AspectRatioKey) => void;
   onClose: () => void;
 };
 
@@ -18,7 +21,10 @@ export function VideoPreviewModal({
   previewError,
   previewDataUrl,
   introCard,
+  exportingCover,
+  hasOutDir,
   onSelectRatio,
+  onExportCurrentCover,
   onClose,
 }: VideoPreviewModalProps) {
   const t = useT();
@@ -92,6 +98,26 @@ export function VideoPreviewModal({
             {introCard ? t("video.previewModeIntro") : t("video.previewModeContent")}
           </span>
           <span className="spacer" />
+          <button
+            type="button"
+            className="primary"
+            disabled={!hasOutDir || previewLoading || exportingCover}
+            title={
+              hasOutDir
+                ? t("video.exportCoverCurrentHint", { ratio: previewRatio })
+                : t("video.needOutDirForCover")
+            }
+            onClick={() => onExportCurrentCover(previewRatio)}
+          >
+            {exportingCover ? (
+              <Loader2 size={14} className="spin" />
+            ) : (
+              <ImageDown size={14} />
+            )}{" "}
+            {exportingCover
+              ? t("video.exportCoverRunning")
+              : t("video.exportCoverCurrentBtn", { ratio: previewRatio })}
+          </button>
           <button type="button" onClick={onClose}>
             {t("video.close")}
           </button>

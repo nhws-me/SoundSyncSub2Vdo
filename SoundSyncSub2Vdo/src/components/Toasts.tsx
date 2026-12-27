@@ -34,14 +34,27 @@ export function Toasts() {
       aria-live="polite"
     >
       {toasts.map((t) => (
-        <button
+        <div
           key={t.id}
           className={`toast toast-${t.kind}`}
           onClick={() => dismiss(t.id)}
         >
           <span className="toast-icon">{ICONS[t.kind]}</span>
           <span className="toast-msg">{t.message}</span>
-        </button>
+          {t.action && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={(e) => {
+                e.stopPropagation();
+                t.action?.onClick();
+                dismiss(t.id);
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
+        </div>
       ))}
     </div>
   );

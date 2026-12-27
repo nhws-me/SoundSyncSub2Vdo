@@ -19,11 +19,9 @@ import { fileStem } from "../../lib/ambient/types";
 import {
   buildVideoOutputName,
   formatEpisodeTitle,
-  resolveAspectEpisodeTitle,
 } from "../../lib/ambient/title";
-import { resolveJobCoverPhoto } from "../../lib/ambient/coverIntro";
-import { resolveEngineSubtitleArgs } from "../../lib/ambient/subtitleMode";
-import type { AspectRatioKey } from "../../lib/ambient/layouts";
+import { buildAspectJobFromState } from "./videoJobBuilder";
+import { useVideoPreviewCover } from "./useVideoPreviewCover";
 
 let lastRenderedPhotoOrder: string[] = [];
 
@@ -55,29 +53,8 @@ export function useVideoRender({
   const use16x9 = useAppStore((s) => s.videoUse16x9);
   const use1x1 = useAppStore((s) => s.videoUse1x1);
   const use9x16 = useAppStore((s) => s.videoUse9x16);
-  const layouts16x9 = useAppStore((s) => s.videoLayouts16x9);
-  const layouts1x1 = useAppStore((s) => s.videoLayouts1x1);
-  const layouts9x16 = useAppStore((s) => s.videoLayouts9x16);
-  const themes16x9 = useAppStore((s) => s.videoThemes16x9);
-  const themes1x1 = useAppStore((s) => s.videoThemes1x1);
-  const themes9x16 = useAppStore((s) => s.videoThemes9x16);
-  const style16x9 = useAppStore((s) => s.videoStyle16x9);
-  const style1x1 = useAppStore((s) => s.videoStyle1x1);
-  const style9x16 = useAppStore((s) => s.videoStyle9x16);
-  const subtitle16x9 = useAppStore((s) => s.videoSubtitle16x9);
-  const subtitle1x1 = useAppStore((s) => s.videoSubtitle1x1);
-  const subtitle9x16 = useAppStore((s) => s.videoSubtitle9x16);
   const introCard = useAppStore((s) => s.videoIntroCard);
   const introCue = useAppStore((s) => s.videoIntroCue);
-  const introCover16x9 = useAppStore((s) => s.videoIntroCover16x9);
-  const introCover1x1 = useAppStore((s) => s.videoIntroCover1x1);
-  const introCover9x16 = useAppStore((s) => s.videoIntroCover9x16);
-  const coverPhoto16x9 = useAppStore((s) => s.videoCoverPhoto16x9);
-  const coverPhoto1x1 = useAppStore((s) => s.videoCoverPhoto1x1);
-  const coverPhoto9x16 = useAppStore((s) => s.videoCoverPhoto9x16);
-  const titleOverride16x9 = useAppStore((s) => s.videoTitleOverride16x9);
-  const titleOverride1x1 = useAppStore((s) => s.videoTitleOverride1x1);
-  const titleOverride9x16 = useAppStore((s) => s.videoTitleOverride9x16);
   const font = useAppStore((s) => s.videoFont);
   const cycleSecs = useAppStore((s) => s.videoCycleSecs);
   const encoder = useAppStore((s) => s.videoEncoder);
@@ -96,15 +73,16 @@ export function useVideoRender({
     Record<string, string[]>
   >({});
   const [renderCompleteOpen, setRenderCompleteOpen] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
-  const [previewRatio, setPreviewRatio] = useState<AspectRatioKey>("16:9");
-  const [previewError, setPreviewError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkMsg, setCheckMsg] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
+
+  const previewCover = useVideoPreviewCover({
+    effectiveAudio,
+    effectivePhotos,
+    renderedTitle,
+  });
 
   const checkEnv = async () => {
     setChecking(true);
@@ -128,64 +106,6 @@ export function useVideoRender({
   const stopRender = async () => {
     setVideoField({ videoStopping: true, videoStopRequested: true });
     await invoke("cancel_ambient_video").catch(() => {});
-  };
-
-  const buildAspectJob = (
-    ratio: AspectRatioKey,
-    fallbackDefaults = false,
-    overrideBaseTitle?: string,
-  ) => {
-    const subArgs = resolveEngineSubtitleArgs(
-      ratio === "16:9" ? subtitle16x9 : ratio === "1:1" ? subtitle1x1 : subtitle9x16,
-    );
-    const mode = ratio === "16:9" ? "long" : ratio === "1:1" ? "short" : "vertical";
-    const layouts =
-      ratio === "16:9" ? layouts16x9 : ratio === "1:1" ? layouts1x1 : layouts9x16;
-    const themes =
-      ratio === "16:9" ? themes16x9 : ratio === "1:1" ? themes1x1 : themes9x16;
-    const style =
-      ratio === "16:9" ? style16x9 : ratio === "1:1" ? style1x1 : style9x16;
-    const introCover =
-      ratio === "16:9"
-        ? introCover16x9
-        : ratio === "1:1"
-          ? introCover1x1
-          : introCover9x16;
-    const aspectCoverPhoto =
-      ratio === "16:9"
-        ? coverPhoto16x9
-        : ratio === "1:1"
-          ? coverPhoto1x1
-          : coverPhoto9x16;
-    const aspectTitleOverride =
-      ratio === "16:9"
-        ? titleOverride16x9
-        : ratio === "1:1"
-          ? titleOverride1x1
-          : titleOverride9x16;
-    const { coverPhoto, isDedicatedCover } = resolveJobCoverPhoto(
-      aspectCoverPhoto,
-      effectivePhotos,
-    );
-    const jobTitle =
-      overrideBaseTitle !== undefined
-        ? overrideBaseTitle
-        : resolveAspectEpisodeTitle(renderedTitle, aspectTitleOverride);
-    return {
-      mode,
-      layout: layouts.join(",") || (fallbackDefaults ? "blend" : ""),
-      theme: themes.join(",") || (fallbackDefaults ? "auto" : ""),
-      subtitleMode: subArgs.subtitleMode,
-      textAlign: subArgs.textAlign,
-      ...(subArgs.fontSize !== null ? { fontSize: subArgs.fontSize } : {}),
-      ...style,
-      ...(jobTitle ? { title: jobTitle } : {}),
-      ...(isDedicatedCover && coverPhoto ? { introPhoto: coverPhoto } : {}),
-      introCoverMode: introCover.coverMode,
-      introTitlePos: introCover.titlePos,
-      introScrim: introCover.scrim,
-      introHideTitle: introCover.hideTitle,
-    };
   };
 
   const renderVideo = async () => {
@@ -217,10 +137,23 @@ export function useVideoRender({
 
     try {
       const buildJobs = (overrideBaseTitle?: string) => {
+        const s = useAppStore.getState();
         const jobs = [];
-        if (use16x9) jobs.push(buildAspectJob("16:9", false, overrideBaseTitle));
-        if (use1x1) jobs.push(buildAspectJob("1:1", false, overrideBaseTitle));
-        if (use9x16) jobs.push(buildAspectJob("9:16", false, overrideBaseTitle));
+        if (use16x9) {
+          jobs.push(
+            buildAspectJobFromState(s, "16:9", effectivePhotos, renderedTitle, false, overrideBaseTitle),
+          );
+        }
+        if (use1x1) {
+          jobs.push(
+            buildAspectJobFromState(s, "1:1", effectivePhotos, renderedTitle, false, overrideBaseTitle),
+          );
+        }
+        if (use9x16) {
+          jobs.push(
+            buildAspectJobFromState(s, "9:16", effectivePhotos, renderedTitle, false, overrideBaseTitle),
+          );
+        }
         return jobs;
       };
 
@@ -425,42 +358,6 @@ export function useVideoRender({
     }
   };
 
-  const runPreviewFrame = async (ratio: AspectRatioKey) => {
-    const aspectCoverPhoto =
-      ratio === "16:9"
-        ? coverPhoto16x9
-        : ratio === "1:1"
-          ? coverPhoto1x1
-          : coverPhoto9x16;
-    const basePhoto = effectivePhotos[0] || (introCard ? aspectCoverPhoto.trim() : "");
-    if (!basePhoto) {
-      toast.err(t("video.needPhotoForPreview"));
-      return;
-    }
-    setPreviewOpen(true);
-    setPreviewRatio(ratio);
-    setPreviewLoading(true);
-    setPreviewError(null);
-    const job = buildAspectJob(ratio, true);
-    try {
-      const dataUrl = await invoke<string>("preview_ambient_frame", {
-        pythonPath,
-        photoPath: basePhoto,
-        job,
-        fontFamily: font,
-        title: job.title || renderedTitle || title || t("video.sampleTitle"),
-        speaker,
-        cycleSecs,
-        introCard,
-      });
-      setPreviewDataUrl(dataUrl);
-    } catch (e) {
-      setPreviewError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setPreviewLoading(false);
-    }
-  };
-
   return {
     completedFiles,
     setCompletedFiles,
@@ -470,14 +367,8 @@ export function useVideoRender({
     checking,
     checkMsg,
     checkEnv,
-    previewOpen,
-    setPreviewOpen,
-    previewLoading,
-    previewDataUrl,
-    previewRatio,
-    previewError,
+    ...previewCover,
     renderVideo,
     stopRender,
-    runPreviewFrame,
   };
 }
