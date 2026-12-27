@@ -8,6 +8,8 @@ The version lives in `package.json` and is propagated to `src-tauri/Cargo.toml` 
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-27
+
 ## [2.1.0] — 2026-12-27
 
 ## [2.1.0] — 2026-12-24
