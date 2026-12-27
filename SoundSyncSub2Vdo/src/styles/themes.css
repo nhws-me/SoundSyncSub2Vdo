@@ -165,17 +165,90 @@
   font-weight: 600;
 }
 
-:root[data-theme="cozy-planner"] .video-aspect-tabs {
+:root[data-theme="cozy-planner"] .video-aspect-tabs,
+:root[data-theme="cozy-planner"] .video-design-subtabs {
   background: #f5ece0;
   border-color: #e3d3bf;
 }
 
-:root[data-theme="cozy-planner"] .video-aspect-tab {
+:root[data-theme="cozy-planner"] .video-aspect-tab,
+:root[data-theme="cozy-planner"] .video-design-subtabs > .video-design-subtab {
+  background: transparent;
+  border-color: transparent;
   color: #7a6756;
 }
 
 :root[data-theme="cozy-planner"] .video-aspect-tab:hover:not(.is-active) {
   background: #efe3d3;
+  color: #463628;
+}
+
+/* Cozy Planner: pastel colors for Design sub-tabs (Canvas=blue, Subtitles=pink, Cover=lavender) */
+:root[data-theme="cozy-planner"] .video-design-subtabs > .video-design-subtab:nth-of-type(1):hover:not(:disabled):not(.is-active) {
+  background: #d8e4f3;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .video-design-subtabs > .video-design-subtab:nth-of-type(2):hover:not(:disabled):not(.is-active) {
+  background: #f8dcd6;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .video-design-subtabs > .video-design-subtab:nth-of-type(3):hover:not(:disabled):not(.is-active) {
+  background: #e7e0f2;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] .video-design-subtabs > .video-design-subtab:nth-of-type(1).is-active {
+  background: #c3d3ea;
+  border-color: #463628;
+  color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] .video-design-subtabs > .video-design-subtab:nth-of-type(2).is-active {
+  background: #f3cdc5;
+  border-color: #463628;
+  color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] .video-design-subtabs > .video-design-subtab:nth-of-type(3).is-active {
+  background: #ddd4ec;
+  border-color: #463628;
+  color: #463628;
+  box-shadow: 0 0 0 1px #463628, var(--neu-btn);
+  font-weight: 600;
+}
+
+/* Cozy Planner: pastel lavender button for Pick Photo & pastel pink for Pick Cover Photo */
+:root[data-theme="cozy-planner"] button.video-pick-photo-btn,
+:root[data-theme="cozy-planner"] button.video-pick-photo-btn.primary {
+  background: #ddd4ec;
+  border-color: #9e8ec0;
+  color: #463628;
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] button.video-pick-photo-btn:hover:not(:disabled),
+:root[data-theme="cozy-planner"] button.video-pick-photo-btn.primary:hover:not(:disabled) {
+  background: #d1c4e6;
+  border-color: #463628;
+  color: #463628;
+}
+
+:root[data-theme="cozy-planner"] button.video-cover-pick-btn {
+  background: #f3cdc5;
+  border-color: #c98a7e;
+  color: #463628;
+  font-weight: 600;
+}
+
+:root[data-theme="cozy-planner"] button.video-cover-pick-btn:hover:not(:disabled) {
+  background: #ecc4bc;
+  border-color: #463628;
   color: #463628;
 }
 

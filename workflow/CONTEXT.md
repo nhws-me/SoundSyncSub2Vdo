@@ -27,10 +27,10 @@
 
 ```text
 src/
-  styles/            tokens.css + 15 feature-scoped CSS modules imported in cascade order by App.css:
+  styles/            tokens.css + 16 feature-scoped CSS modules imported in cascade order by App.css:
                      themes, base, player, caption-studio, process-modals, overlays-toasts,
-                     batch-align, clips-video, video-ambient, tabs-layout, sound-sub-legacy,
-                     tactile-qc, sound-sub, dock-panels, updater-setup
+                     batch-align, clips-video, video-ambient, video-design-tabs, tabs-layout,
+                     sound-sub-legacy, tactile-qc, sound-sub, dock-panels, updater-setup
   lib/
     align/        forced alignment logic, glossary replacements, end-timing helpers
     ambient/      video title/output-name, layouts, subtitle mode/font helpers
@@ -68,10 +68,11 @@ src/
                   useSoundSidebarResize, SoundSubToolbar, SoundSubTable,
                   SoundSubMediaPanel, SoundSubExportPanel
     video/        VideoTab subcomponents & hooks: constants, LayoutWireframe,
-                  VideoTabToolbarActions, AspectConfigCard, AspectSubtitleSection,
-                  AspectCoverSection, VideoStylePresetsBar, VideoTitleCard,
-                  VideoOutputColumn, VideoPreviewModal, RenderCompleteModal,
-                  YouTubeUploadModal, videoJobBuilder, useVideoPreviewCover,
+                  VideoTabToolbarActions, VideoAspectPillTabs, AspectConfigCard,
+                  AspectCanvasSection, AspectSubtitleSection, AspectCoverSection,
+                  VideoStylePresetsBar, VideoTitleCard, VideoOutputColumn,
+                  VideoPreviewModal, RenderCompleteModal, YouTubeUploadModal,
+                  videoJobBuilder, useVideoTabEffects, useVideoPreviewCover,
                   useVideoRender, useYouTubeUpload
 scripts/
   make_video.py        CLI entrypoint + T-079/T-080 rollback switches (`RANDOMIZE_*`)

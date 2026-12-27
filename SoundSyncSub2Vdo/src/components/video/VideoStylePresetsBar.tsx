@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
-import { normalizeLayoutsForAspect, type AspectRatioKey } from "../../lib/ambient/layouts";
+import { normalizeLayoutsForAspect } from "../../lib/ambient/layouts";
 import { normalizeSubtitleConfig } from "../../lib/ambient/subtitleMode";
 import {
   loadVideoPresets,
@@ -10,16 +10,10 @@ import {
 } from "./constants";
 
 type VideoStylePresetsBarProps = {
-  enabledAspects: readonly AspectRatioKey[];
-  currentAspect: AspectRatioKey;
-  onSelectAspect: (aspect: AspectRatioKey) => void;
   disabled: boolean;
 };
 
 export function VideoStylePresetsBar({
-  enabledAspects,
-  currentAspect,
-  onSelectAspect,
   disabled,
 }: VideoStylePresetsBarProps) {
   const t = useT();
@@ -44,25 +38,7 @@ export function VideoStylePresetsBar({
   const [presetNameInput, setPresetNameInput] = useState("");
 
   return (
-    <div className="video-step2-toolbar">
-      {enabledAspects.length > 0 && (
-        <div className="video-aspect-tabs" role="tablist">
-          {enabledAspects.map((ratio) => (
-            <button
-              key={ratio}
-              type="button"
-              role="tab"
-              aria-selected={currentAspect === ratio}
-              className={`video-aspect-tab ${currentAspect === ratio ? "is-active" : ""}`}
-              onClick={() => onSelectAspect(ratio)}
-            >
-              {ratio}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="video-preset-bar">
+    <div className="video-preset-bar">
         <select
           value={selectedPreset}
           disabled={disabled}
@@ -189,7 +165,6 @@ export function VideoStylePresetsBar({
             {t("video.savePreset")}
           </button>
         )}
-      </div>
     </div>
   );
 }

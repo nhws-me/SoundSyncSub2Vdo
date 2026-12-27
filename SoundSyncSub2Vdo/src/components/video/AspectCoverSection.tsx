@@ -22,6 +22,9 @@ import { PHOTO_EXT } from "./constants";
 type AspectCoverSectionProps = {
   aspect: AspectRatioKey;
   introCard: boolean;
+  onChangeIntroCard: (next: boolean) => void;
+  introCue: 1 | 2 | 3;
+  onChangeIntroCue: (next: 1 | 2 | 3) => void;
   coverPhoto: string;
   onChangeCoverPhoto: (next: string) => void;
   introCover: IntroCoverConfig;
@@ -39,6 +42,9 @@ function baseName(path: string): string {
 export function AspectCoverSection({
   aspect,
   introCard,
+  onChangeIntroCard,
+  introCue,
+  onChangeIntroCue,
   coverPhoto,
   onChangeCoverPhoto,
   introCover,
@@ -75,6 +81,36 @@ export function AspectCoverSection({
 
   return (
     <div className="ambient-section">
+      <div className="video-cover-global-box">
+        <div className="ambient-checks-row" style={{ justifyContent: "space-between" }}>
+          <label className="ambient-check-item">
+            <input
+              type="checkbox"
+              checked={introCard}
+              disabled={disabled}
+              onChange={(e) => onChangeIntroCard(e.target.checked)}
+            />
+            <strong>{t("video.introCardLabel")}</strong>
+          </label>
+          {introCard && (
+            <label className="ambient-check-item">
+              <span className="muted">{t("video.transitionAt")}</span>
+              <select
+                value={introCue}
+                disabled={disabled}
+                onChange={(e) =>
+                  onChangeIntroCue(Number(e.target.value) as 1 | 2 | 3)
+                }
+              >
+                <option value={1}>{t("video.cue1")}</option>
+                <option value={2}>{t("video.cue2")}</option>
+                <option value={3}>{t("video.cue3")}</option>
+              </select>
+            </label>
+          )}
+        </div>
+      </div>
+
       <div className="ambient-group-head">
         <span className="ambient-section-title">
           {t("video.sectionCover", { ratio: aspect })}
@@ -91,7 +127,7 @@ export function AspectCoverSection({
         </span>
         <button
           type="button"
-          className="video-btn-compact"
+          className="video-btn-compact video-cover-pick-btn"
           disabled={controlsDisabled}
           onClick={() => void pickCoverPhoto()}
         >

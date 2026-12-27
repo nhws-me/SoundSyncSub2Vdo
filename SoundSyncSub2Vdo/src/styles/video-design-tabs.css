@@ -1,0 +1,240 @@
+/* Video Tab: unified aspect pill tabs, design sub-tabs, and collapsible sections (T-147) */
+
+.video-top-design-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.video-pill-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.video-pill-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.video-pill-tab:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.video-pill-tab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.video-pill-tab.is-unchecked {
+  opacity: 0.72;
+}
+
+.video-pill-tab.is-unchecked.is-active {
+  opacity: 1;
+}
+
+.video-pill-tab-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin: 0;
+}
+
+.video-pill-tab-check input[type="checkbox"] {
+  cursor: pointer;
+  margin: 0;
+}
+
+.video-pill-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  min-height: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.video-pill-tab-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.video-design-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+}
+
+.video-design-subtab {
+  flex: 1 1 0;
+  padding: 5px 10px;
+  min-height: var(--ctrl-h-sm);
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.video-design-subtab:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.video-design-subtab.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.video-design-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.video-aspect-off-note {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--border);
+  background: var(--bg-raised);
+}
+
+.video-cover-global-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+
+.video-collapse-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: var(--fs-sm);
+}
+
+.video-active-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.video-active-pill {
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.video-collapse-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.video-output-footer {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Move minor cover & completion styles here to keep video-ambient.css under 450 lines */
+.video-completed-name {
+  flex: 1;
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-uploaded-badge {
+  font-size: var(--fs-xs);
+  padding: var(--space-1) var(--space-2);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.video-batch-yt-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.video-batch-yt-field {
+  font-size: var(--fs-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.video-uploaded-url {
+  flex: 1;
+  font-size: var(--fs-sm);
+}
+
+.batch-video-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.batch-video-list {
+  max-height: min(42vh, 360px);
+}
+
+.batch-align-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

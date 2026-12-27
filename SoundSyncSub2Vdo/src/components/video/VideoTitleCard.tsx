@@ -1,4 +1,5 @@
-import { RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { fileStem } from "../../lib/ambient/types";
@@ -21,13 +22,15 @@ export function VideoTitleCard({
   running,
 }: VideoTitleCardProps) {
   const t = useT();
-  const introCard = useAppStore((s) => s.videoIntroCard);
-  const introCue = useAppStore((s) => s.videoIntroCue);
+  const [showFormatRules, setShowFormatRules] = useState(false);
+
   const title = useAppStore((s) => s.videoTitle);
   const speaker = useAppStore((s) => s.videoSpeaker);
   const titleMode = useAppStore((s) => s.videoTitleMode);
   const titleDelimiter = useAppStore((s) => s.videoTitleDelimiter);
   const setVideoField = useAppStore((s) => s.setVideoField);
+
+  const hasCustomRule = titleMode !== "full";
 
   return (
     <div className="ambient-step">
@@ -43,8 +46,6 @@ export function VideoTitleCard({
               videoTitleMode: "full",
               videoTitleDelimiter: "",
               videoSpeaker: "",
-              videoIntroCard: true,
-              videoIntroCue: 1,
             })
           }
         >
@@ -79,47 +80,14 @@ export function VideoTitleCard({
           {t("video.titleMultilineHint")}
         </span>
       </label>
-      <label className="step-inline">
-        <span>{t("video.titleModeLabel")}</span>
-        <select
-          value={titleMode}
-          disabled={running}
-          onChange={(e) =>
-            setVideoField({
-              videoTitleMode: e.target.value as TitleRuleMode,
-            })
-          }
-        >
-          <option value="full">{t("video.titleModeFull")}</option>
-          <option value="strip-prefix">{t("video.titleModeStripPrefix")}</option>
-          <option value="parentheses">{t("video.titleModeParens")}</option>
-          <option value="strip-parentheses">{t("video.titleModeStripParens")}</option>
-          <option value="after-delimiter">{t("video.titleModeAfterDelim")}</option>
-        </select>
-      </label>
-      {titleMode === "after-delimiter" && (
-        <label
-          className="step-inline"
-          style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
-        >
-          <span>{t("video.delimLabel")}</span>
-          <input
-            type="text"
-            value={titleDelimiter}
-            onChange={(e) =>
-              setVideoField({ videoTitleDelimiter: e.target.value })
-            }
-            placeholder={t("video.delimPh")}
-            disabled={running}
-          />
-        </label>
-      )}
-      {renderedTitle && (titleMode !== "full" || renderedTitle !== title.trim()) && (
+
+      {renderedTitle && (hasCustomRule || renderedTitle !== title.trim()) && (
         <div className="muted video-hint-xs">
           {t("video.titlePreview")}{" "}
           <strong className="video-title-preview-text">{renderedTitle}</strong>
         </div>
       )}
+
       <label
         className="step-inline"
         style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
@@ -133,35 +101,81 @@ export function VideoTitleCard({
           disabled={running}
         />
       </label>
-      <div className="ambient-checks-row">
-        <label className="ambient-check-item">
-          <input
-            type="checkbox"
-            checked={introCard}
-            disabled={running}
-            onChange={(e) =>
-              setVideoField({ videoIntroCard: e.target.checked })
-            }
-          />
-          <span>{t("video.introCardLabel")}</span>
-        </label>
-        {introCard && (
-          <label className="ambient-check-item">
-            <span className="muted">{t("video.transitionAt")}</span>
-            <select
-              value={introCue}
-              disabled={running}
-              onChange={(e) =>
-                setVideoField({
-                  videoIntroCue: Number(e.target.value) as 1 | 2 | 3,
-                })
-              }
-            >
-              <option value={1}>{t("video.cue1")}</option>
-              <option value={2}>{t("video.cue2")}</option>
-              <option value={3}>{t("video.cue3")}</option>
-            </select>
-          </label>
+
+      <div>
+        <button
+          type="button"
+          className="video-collapse-trigger"
+          aria-expanded={showFormatRules}
+          onClick={() => setShowFormatRules((v) => !v)}
+          disabled={running}
+        >
+          {showFormatRules ? (
+            <ChevronDown size={13} />
+          ) : (
+            <ChevronRight size={13} />
+          )}
+          <span>{t("video.titleFormatRules")}</span>
+          {hasCustomRule && (
+            <>
+              <span className="video-active-dot" aria-hidden="true" />
+              <span className="video-active-pill">
+                {t("video.titleFormatActiveBadge")}
+              </span>
+            </>
+          )}
+        </button>
+
+        {showFormatRules && (
+          <div className="video-collapse-body" style={{ marginTop: 8 }}>
+            <label className="step-inline">
+              <span>{t("video.titleModeLabel")}</span>
+              <select
+                value={titleMode}
+                disabled={running}
+                onChange={(e) =>
+                  setVideoField({
+                    videoTitleMode: e.target.value as TitleRuleMode,
+                  })
+                }
+              >
+                <option value="full">{t("video.titleModeFull")}</option>
+                <option value="strip-prefix">
+                  {t("video.titleModeStripPrefix")}
+                </option>
+                <option value="parentheses">
+                  {t("video.titleModeParens")}
+                </option>
+                <option value="strip-parentheses">
+                  {t("video.titleModeStripParens")}
+                </option>
+                <option value="after-delimiter">
+                  {t("video.titleModeAfterDelim")}
+                </option>
+              </select>
+            </label>
+            {titleMode === "after-delimiter" && (
+              <label
+                className="step-inline"
+                style={{
+                  flexDirection: "column",
+                  alignItems: "stretch",
+                  gap: 4,
+                }}
+              >
+                <span>{t("video.delimLabel")}</span>
+                <input
+                  type="text"
+                  value={titleDelimiter}
+                  onChange={(e) =>
+                    setVideoField({ videoTitleDelimiter: e.target.value })
+                  }
+                  placeholder={t("video.delimPh")}
+                  disabled={running}
+                />
+              </label>
+            )}
+          </div>
         )}
       </div>
     </div>

@@ -271,66 +271,65 @@ export function VideoOutputColumn({
             </span>
           </div>
         )}
-      </div>
-
-      <div>
-        <button
-          type="button"
-          onClick={() => setShowTech((v) => !v)}
-          disabled={running}
-        >
-          {showTech ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          {t("video.renderSettings")}
-        </button>
-        {showTech && (
-          <div
-            className="align-check-row"
-            style={{
-              marginTop: 8,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "stretch",
-              gap: 8,
-            }}
+        <div className="video-output-footer">
+          <button
+            type="button"
+            className="video-collapse-trigger"
+            aria-expanded={showTech}
+            onClick={() => setShowTech((v) => !v)}
+            disabled={running}
           >
-            <label className="step-inline">
-              <span>{t("video.encoderLabel")}</span>
-              <select
-                value={encoder}
-                onChange={(e) =>
-                  setVideoField({
-                    videoEncoder: e.target.value as "auto" | "nvenc" | "cpu",
-                  })
-                }
-                disabled={running}
+            {showTech ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            <span>{t("video.renderSettings")}</span>
+          </button>
+          {showTech && (
+            <div className="video-collapse-body">
+              <label className="step-inline">
+                <span>{t("video.encoderLabel")}</span>
+                <select
+                  value={encoder}
+                  onChange={(e) =>
+                    setVideoField({
+                      videoEncoder: e.target.value as "auto" | "nvenc" | "cpu",
+                    })
+                  }
+                  disabled={running}
+                >
+                  <option value="auto">{t("ambient.encAuto")}</option>
+                  <option value="nvenc">{t("ambient.encNvenc")}</option>
+                  <option value="cpu">{t("ambient.encCpu")}</option>
+                </select>
+              </label>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
+                }}
               >
-                <option value="auto">{t("ambient.encAuto")}</option>
-                <option value="nvenc">{t("ambient.encNvenc")}</option>
-                <option value="cpu">{t("ambient.encCpu")}</option>
-              </select>
-            </label>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                onClick={onCheckEnv}
-                disabled={running || checking}
-              >
-                {checking ? <Loader2 size={14} className="spin" /> : null}
-                {checking ? t("align.checking") : t("ambient.check")}
-              </button>
-              {checkMsg && (
-                <span className={checkMsg.ok ? "form-ok" : "form-error"}>
-                  {checkMsg.ok ? (
-                    <CheckCircle2 size={13} />
-                  ) : (
-                    <XCircle size={13} />
-                  )}{" "}
-                  {checkMsg.text}
-                </span>
-              )}
+                <button
+                  type="button"
+                  onClick={onCheckEnv}
+                  disabled={running || checking}
+                >
+                  {checking ? <Loader2 size={14} className="spin" /> : null}
+                  {checking ? t("align.checking") : t("ambient.check")}
+                </button>
+                {checkMsg && (
+                  <span className={checkMsg.ok ? "form-ok" : "form-error"}>
+                    {checkMsg.ok ? (
+                      <CheckCircle2 size={13} />
+                    ) : (
+                      <XCircle size={13} />
+                    )}{" "}
+                    {checkMsg.text}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

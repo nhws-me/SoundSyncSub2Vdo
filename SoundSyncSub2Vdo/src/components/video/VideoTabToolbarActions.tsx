@@ -47,6 +47,7 @@ export function VideoTabPhotoActions() {
     <div style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 6 }}>
       <button
         type="button"
+        className={`video-pick-photo-btn ${photos.length === 0 ? "needs-input" : "primary"}`}
         onClick={() => void pickPhotos()}
         disabled={running}
         title={t("ambient.pickPhoto")}

@@ -1,18 +1,15 @@
-import { useEffect, useState } from "react";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { useAppStore } from "../state/store";
-import { useYouTubeQueueStore } from "../state/youtubeQueue";
 import { useT } from "../state/useT";
 import {
   DEFAULT_LONG_STYLE,
   DEFAULT_SHORT_STYLE,
-  fileStem,
 } from "../lib/ambient/types";
 import { formatEpisodeTitle } from "../lib/ambient/title";
 import type { AspectRatioKey } from "../lib/ambient/layouts";
-import { PHOTO_EXT } from "./video/constants";
 import { AspectConfigCard } from "./video/AspectConfigCard";
+import { VideoAspectPillTabs } from "./video/VideoAspectPillTabs";
 import { VideoStylePresetsBar } from "./video/VideoStylePresetsBar";
 import { VideoOutputColumn } from "./video/VideoOutputColumn";
 import { VideoPreviewModal } from "./video/VideoPreviewModal";
@@ -23,6 +20,7 @@ import {
 } from "./video/YouTubeUploadModal";
 import { useVideoRender } from "./video/useVideoRender";
 import { useYouTubeUpload } from "./video/useYouTubeUpload";
+import { useVideoTabEffects } from "./video/useVideoTabEffects";
 
 export {
   VideoTabActions,
@@ -41,13 +39,6 @@ export function VideoTab() {
   const photoPaths = useAppStore((s) => s.videoPhotoPaths);
   const effectivePhotos =
     photoPaths.length > 0 ? photoPaths : photoPath ? [photoPath] : [];
-  const setPhotos = (paths: string[]) => {
-    const clean = Array.from(new Set(paths.filter(Boolean)));
-    setVideoField({
-      videoPhotoPaths: clean,
-      videoPhotoPath: clean[0] ?? "",
-    });
-  };
 
   const use16x9 = useAppStore((s) => s.videoUse16x9);
   const use1x1 = useAppStore((s) => s.videoUse1x1);
@@ -65,6 +56,7 @@ export function VideoTab() {
   const subtitle1x1 = useAppStore((s) => s.videoSubtitle1x1);
   const subtitle9x16 = useAppStore((s) => s.videoSubtitle9x16);
   const introCard = useAppStore((s) => s.videoIntroCard);
+  const introCue = useAppStore((s) => s.videoIntroCue);
   const introCover16x9 = useAppStore((s) => s.videoIntroCover16x9);
   const introCover1x1 = useAppStore((s) => s.videoIntroCover1x1);
   const introCover9x16 = useAppStore((s) => s.videoIntroCover9x16);
@@ -120,98 +112,18 @@ export function VideoTab() {
     completedTranscripts: render.completedTranscripts,
   });
 
-  const setRecentRender = useYouTubeQueueStore((s) => s.setRecentRender);
-
-  useEffect(() => {
-    if (render.completedFiles.length === 0) {
-      setRecentRender(null);
-      return;
-    }
-    setRecentRender({
-      count: render.completedFiles.length,
-      onOpen: () => {
-        useAppStore.getState().setWorkspaceTab("video");
-        if (yt.ytUploadFile && !yt.ytMinimized) {
-          yt.setYtMinimized(true);
-        }
-        render.setRenderCompleteOpen(true);
-      },
-    });
-  }, [
-    render.completedFiles.length,
-    render.setRenderCompleteOpen,
-    yt.ytUploadFile,
-    yt.ytMinimized,
-    yt.setYtMinimized,
-    setRecentRender,
-  ]);
-
-  useEffect(() => {
-    return () => {
-      setRecentRender(null);
-    };
-  }, [setRecentRender]);
-
-  // Auto-populate Episode Title and Output Name from the active audio filename.
-  useEffect(() => {
-    if (!effectiveAudio) return;
-    const stem = fileStem(effectiveAudio);
-    const previousStem = lastVideoAudioPath
-      ? fileStem(lastVideoAudioPath)
-      : "";
-    const patch: Record<string, string> = {};
-    if (
-      (!title || (previousStem && title === previousStem)) &&
-      title !== stem
-    ) {
-      patch.videoTitle = stem;
-    }
-    if (
-      (!outName || (previousStem && outName === previousStem)) &&
-      outName !== stem
-    ) {
-      patch.videoOutName = stem;
-    }
-    if (!outDir) {
-      const dir = effectiveAudio.replace(/[\\/][^\\/]+$/, "");
-      if (dir && dir !== effectiveAudio) patch.videoOutDir = dir;
-    }
-    if (lastVideoAudioPath !== effectiveAudio) {
-      patch.videoAudioPath = effectiveAudio;
-    }
-    if (Object.keys(patch).length > 0) setVideoField(patch);
-  }, [effectiveAudio, lastVideoAudioPath, title, outName, outDir, setVideoField]);
-
-  // The app handles media and subtitle drops globally; this tab only handles photos.
-  useEffect(() => {
-    let dispose: (() => void) | undefined;
-    let cancelled = false;
-    let webview: ReturnType<typeof getCurrentWebview>;
-    try {
-      webview = getCurrentWebview();
-    } catch {
-      return;
-    }
-    webview
-      .onDragDropEvent((event) => {
-        if (event.payload.type !== "drop") return;
-        const droppedPhotos = event.payload.paths.filter((path) =>
-          PHOTO_EXT.some((ext) => path.toLowerCase().endsWith(`.${ext}`)),
-        );
-        if (droppedPhotos.length > 0) {
-          setPhotos(droppedPhotos);
-        }
-      })
-      .then((unlisten) => {
-        if (cancelled) unlisten();
-        else dispose = unlisten;
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      dispose?.();
-    };
-  }, [setVideoField]);
+  useVideoTabEffects({
+    effectiveAudio,
+    lastVideoAudioPath,
+    title,
+    outName,
+    outDir,
+    completedFilesCount: render.completedFiles.length,
+    setRenderCompleteOpen: render.setRenderCompleteOpen,
+    ytUploadFile: yt.ytUploadFile,
+    ytMinimized: yt.ytMinimized,
+    setYtMinimized: yt.setYtMinimized,
+  });
 
   const needsCycle =
     effectivePhotos.length > 1 ||
@@ -224,12 +136,16 @@ export function VideoTab() {
     ...(use1x1 ? (["1:1"] as const) : []),
     ...(use9x16 ? (["9:16"] as const) : []),
   ];
-  const currentAspect = enabledAspects.includes(activeAspectTab)
-    ? activeAspectTab
-    : enabledAspects[0];
+
+  const handleToggleAspect = (ratio: AspectRatioKey, checked: boolean) => {
+    if (ratio === "16:9") setVideoField({ videoUse16x9: checked });
+    else if (ratio === "1:1") setVideoField({ videoUse1x1: checked });
+    else setVideoField({ videoUse9x16: checked });
+  };
 
   const aspectConfigMap = {
     "16:9": {
+      enabled: use16x9,
       label: t("video.ratio16x9Label"),
       selectedLayouts: layouts16x9,
       onChangeLayouts: (next: string[]) => setVideoField({ videoLayouts16x9: next }),
@@ -251,6 +167,7 @@ export function VideoTab() {
         setVideoField({ videoTitleOverride16x9: next }),
     },
     "1:1": {
+      enabled: use1x1,
       label: t("video.ratio1x1Label"),
       selectedLayouts: layouts1x1,
       onChangeLayouts: (next: string[]) => setVideoField({ videoLayouts1x1: next }),
@@ -272,6 +189,7 @@ export function VideoTab() {
         setVideoField({ videoTitleOverride1x1: next }),
     },
     "9:16": {
+      enabled: use9x16,
       label: t("video.ratio9x16Label"),
       selectedLayouts: layouts9x16,
       onChangeLayouts: (next: string[]) => setVideoField({ videoLayouts9x16: next }),
@@ -293,7 +211,7 @@ export function VideoTab() {
         setVideoField({ videoTitleOverride9x16: next }),
     },
   } as const;
-  const activeAspectCfg = currentAspect ? aspectConfigMap[currentAspect] : null;
+  const activeAspectCfg = aspectConfigMap[activeAspectTab];
 
   const copyStyleFrom = (source: AspectRatioKey) => {
     const srcStyle =
@@ -377,93 +295,43 @@ export function VideoTab() {
       <div className="video-columns">
         <div className="video-col">
           <div className="ambient-step">
-            <label className="step-title">{t("video.step1")}</label>
-            <div
-              className="ambient-checks"
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: 16,
-                alignItems: "center",
-              }}
-            >
-              <label className="ambient-check-item" title={t("video.hint16x9")}>
-                <input
-                  type="checkbox"
-                  checked={use16x9}
-                  disabled={running}
-                  onChange={(e) =>
-                    setVideoField({ videoUse16x9: e.target.checked })
-                  }
-                />
-                <span>16:9</span>
-                <svg width="18" height="11" viewBox="0 0 18 11" aria-hidden="true">
-                  <rect x="0.75" y="0.75" width="16.5" height="9.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
-              </label>
-              <label className="ambient-check-item" title="1080×1080 Short / TikTok">
-                <input
-                  type="checkbox"
-                  checked={use1x1}
-                  disabled={running}
-                  onChange={(e) =>
-                    setVideoField({ videoUse1x1: e.target.checked })
-                  }
-                />
-                <span>1:1</span>
-                <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true">
-                  <rect x="0.75" y="0.75" width="11.5" height="11.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
-              </label>
-              <label className="ambient-check-item" title={t("video.hint9x16")}>
-                <input
-                  type="checkbox"
-                  checked={use9x16}
-                  disabled={running}
-                  onChange={(e) =>
-                    setVideoField({ videoUse9x16: e.target.checked })
-                  }
-                />
-                <span>9:16</span>
-                <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true">
-                  <rect x="0.75" y="0.75" width="8.5" height="14.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
-              </label>
-            </div>
-          </div>
-
-          {enabledAspects.length > 0 && currentAspect && (
-            <div className="ambient-step">
+            <div className="video-top-design-head">
               <label className="step-title">{t("video.step2")}</label>
-              <VideoStylePresetsBar
-                enabledAspects={enabledAspects}
-                currentAspect={currentAspect}
-                onSelectAspect={setActiveAspectTab}
-                disabled={running}
-              />
-
-              {activeAspectCfg && (
-                <AspectConfigCard
-                  aspect={currentAspect}
-                  {...activeAspectCfg}
-                  introCard={introCard}
-                  mainRenderedTitle={renderedTitle}
-                  font={font}
-                  onChangeFont={(next) => setVideoField({ videoFont: next })}
-                  needsCycle={needsCycle}
-                  cycleSecs={cycleSecs}
-                  onChangeCycleSecs={(next) => setVideoField({ videoCycleSecs: next })}
-                  onCopyStyleToOthers={
-                    enabledAspects.length > 1
-                      ? () => copyStyleFrom(currentAspect)
-                      : undefined
-                  }
-                  disabled={running}
-                />
-              )}
+              <VideoStylePresetsBar disabled={running} />
             </div>
-          )}
+
+            <VideoAspectPillTabs
+              use16x9={use16x9}
+              use1x1={use1x1}
+              use9x16={use9x16}
+              activeAspect={activeAspectTab}
+              onSelectAspect={setActiveAspectTab}
+              onToggleAspect={handleToggleAspect}
+              disabled={running}
+            />
+
+            <AspectConfigCard
+              aspect={activeAspectTab}
+              aspectEnabled={activeAspectCfg.enabled}
+              {...activeAspectCfg}
+              introCard={introCard}
+              onChangeIntroCard={(next) => setVideoField({ videoIntroCard: next })}
+              introCue={introCue}
+              onChangeIntroCue={(next) => setVideoField({ videoIntroCue: next })}
+              mainRenderedTitle={renderedTitle}
+              font={font}
+              onChangeFont={(next) => setVideoField({ videoFont: next })}
+              needsCycle={needsCycle}
+              cycleSecs={cycleSecs}
+              onChangeCycleSecs={(next) => setVideoField({ videoCycleSecs: next })}
+              onCopyStyleToOthers={
+                enabledAspects.length > 1
+                  ? () => copyStyleFrom(activeAspectTab)
+                  : undefined
+              }
+              disabled={running}
+            />
+          </div>
         </div>
 
         <VideoOutputColumn
