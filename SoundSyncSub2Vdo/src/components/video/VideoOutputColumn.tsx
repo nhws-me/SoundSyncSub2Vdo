@@ -15,9 +15,11 @@ import {
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { playAlignNotificationSound } from "../../lib/align/notify";
+import { saveBatchSaveCoversPref } from "../../lib/ambient/batch";
 import { flattenSingleLineTitle } from "../../lib/ambient/title";
 import type { AspectRatioKey } from "../../lib/ambient/layouts";
 import { VideoTitleCard } from "./VideoTitleCard";
+import type { ExportCoverProgress } from "./useVideoPreviewCover";
 
 type VideoOutputColumnProps = {
   effectiveAudio: string;
@@ -30,11 +32,13 @@ type VideoOutputColumnProps = {
   onChangeSelectedOnly: (v: boolean) => void;
   previewLoading: boolean;
   exportingCover: boolean;
+  exportCoverProgress: ExportCoverProgress | null;
   checking: boolean;
   checkMsg: { ok: boolean; text: string } | null;
   onCheckEnv: () => void;
   onPreviewFrame: (ratio: AspectRatioKey) => void;
   onExportCovers: () => void;
+  onCancelExportCovers: () => void;
   onRenderVideo: () => void;
   onStopRender: () => void;
 };
@@ -50,11 +54,13 @@ export function VideoOutputColumn({
   onChangeSelectedOnly,
   previewLoading,
   exportingCover,
+  exportCoverProgress,
   checking,
   checkMsg,
   onCheckEnv,
   onPreviewFrame,
   onExportCovers,
+  onCancelExportCovers,
   onRenderVideo,
   onStopRender,
 }: VideoOutputColumnProps) {
@@ -71,6 +77,7 @@ export function VideoOutputColumn({
   const outDir = useAppStore((s) => s.videoOutDir);
   const outName = useAppStore((s) => s.videoOutName);
   const notifySound = useAppStore((s) => s.videoNotifySound);
+  const saveCoversWithVideo = useAppStore((s) => s.videoBatchSaveCovers);
   const running = useAppStore((s) => s.videoRunning);
   const stopping = useAppStore((s) => s.videoStopping);
   const progress = useAppStore((s) => s.videoProgress);
@@ -177,6 +184,19 @@ export function VideoOutputColumn({
           />
           <span>{t("align.notifySound")}</span>
         </label>
+        <label className="ambient-check-item">
+          <input
+            type="checkbox"
+            checked={saveCoversWithVideo}
+            disabled={running || exportingCover}
+            onChange={(e) => {
+              const next = e.target.checked;
+              saveBatchSaveCoversPref(next);
+              setVideoField({ videoBatchSaveCovers: next });
+            }}
+          />
+          <span>{t("batchVideo.saveCoversWithVideo")}</span>
+        </label>
         {!isBatchMode && selectedBlockIds.length > 0 && (
           <label className="ambient-check-item">
             <input
@@ -201,6 +221,14 @@ export function VideoOutputColumn({
               <Square size={13} />{" "}
               {stopping ? t("toolbar.stopping") : t("toolbar.stop")}
             </button>
+          ) : exportCoverProgress ? (
+            <button
+              type="button"
+              className="danger"
+              onClick={onCancelExportCovers}
+            >
+              <Square size={13} /> {t("batchVideo.cancelExport")}
+            </button>
           ) : (
             <>
               <button
@@ -210,7 +238,7 @@ export function VideoOutputColumn({
                     use16x9 ? "16:9" : use9x16 ? "9:16" : "1:1",
                   )
                 }
-                disabled={effectivePhotosCount === 0 || previewLoading}
+                disabled={effectivePhotosCount === 0 || previewLoading || exportingCover}
                 title={t("video.previewHint")}
               >
                 {previewLoading ? (
@@ -229,7 +257,11 @@ export function VideoOutputColumn({
                   effectivePhotosCount === 0 ||
                   exportingCover
                 }
-                title={t("video.exportCoverHint")}
+                title={
+                  isBatchMode
+                    ? t("batchVideo.exportCoversHint")
+                    : t("video.exportCoverHint")
+                }
               >
                 {exportingCover ? (
                   <Loader2 size={14} className="spin" />
@@ -238,7 +270,11 @@ export function VideoOutputColumn({
                 )}{" "}
                 {exportingCover
                   ? t("video.exportCoverRunning")
-                  : t("video.exportCoverBtn")}
+                  : isBatchMode
+                    ? t("batchVideo.exportCoversBtnCount", {
+                        count: selectedBatchCount,
+                      })
+                    : t("video.exportCoverBtn")}
               </button>
               <button
                 className="primary"
@@ -246,6 +282,7 @@ export function VideoOutputColumn({
                 disabled={
                   !outDir ||
                   !hasAnyRatio ||
+                  exportingCover ||
                   (!isBatchMode && (!effectiveAudio || !hasSubtitles || effectivePhotosCount === 0))
                 }
               >
@@ -257,6 +294,26 @@ export function VideoOutputColumn({
             </>
           )}
         </div>
+
+        {exportCoverProgress && (
+          <div className="pct-progress-wrap">
+            <div className="pct-progress-bar">
+              <div
+                className="pct-progress-fill"
+                style={{
+                  width: `${Math.round((exportCoverProgress.current / exportCoverProgress.total) * 100)}%`,
+                }}
+              />
+            </div>
+            <span className="pct-progress-text">
+              {t("batchVideo.exportCoversProgress", {
+                current: exportCoverProgress.current,
+                total: exportCoverProgress.total,
+                name: exportCoverProgress.name,
+              })}
+            </span>
+          </div>
+        )}
 
         {running && progress && (
           <div className="pct-progress-wrap">

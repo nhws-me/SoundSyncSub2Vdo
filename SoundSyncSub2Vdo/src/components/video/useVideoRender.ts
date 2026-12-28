@@ -15,11 +15,9 @@ import {
 import { parseAmbientProgressLine } from "../../lib/align/progress";
 import { humanizeAmbientLog } from "../../lib/ambient/log";
 import { playAlignNotificationSound } from "../../lib/align/notify";
+import { resolveBatchEpisodeMeta } from "../../lib/ambient/batch";
 import { fileStem } from "../../lib/ambient/types";
-import {
-  buildVideoOutputName,
-  formatEpisodeTitle,
-} from "../../lib/ambient/title";
+import { buildVideoOutputName } from "../../lib/ambient/title";
 import { buildAspectJobFromState } from "./videoJobBuilder";
 import { useVideoPreviewCover } from "./useVideoPreviewCover";
 
@@ -82,6 +80,8 @@ export function useVideoRender({
     effectiveAudio,
     effectivePhotos,
     renderedTitle,
+    isBatchMode,
+    selectedBatch,
   });
 
   const checkEnv = async () => {
@@ -166,13 +166,13 @@ export function useVideoRender({
         for (let i = 0; i < selectedBatch.length; i++) {
           if (useAppStore.getState().videoStopRequested) break;
           const cur = selectedBatch[i];
-          const stem = fileStem(cur.path);
           const chosenPhoto = effectivePhotos.join("|");
-          const batchTitle = cur.customTitle?.trim()
-            ? cur.customTitle.trim()
-            : formatEpisodeTitle(stem, titleMode, titleDelimiter);
+          const { batchTitle, batchOutName } = resolveBatchEpisodeMeta(
+            cur,
+            titleMode,
+            titleDelimiter,
+          );
           const jobs = buildJobs(batchTitle);
-          const batchOutName = buildVideoOutputName(stem, batchTitle, stem);
           activeBatchLabel = `[${i + 1}/${selectedBatch.length}] ${cur.name}`;
           setVideoField({
             videoProgress: { pct: 0, label: activeBatchLabel },
@@ -211,6 +211,46 @@ export function useVideoRender({
               batchTranscripts[f] = cueLines;
             }
             appendLog(t("video.batchItemOk", { name: cur.name }), "ok");
+            if (
+              useAppStore.getState().videoBatchSaveCovers &&
+              !useAppStore.getState().videoStopRequested
+            ) {
+              try {
+                const coverFiles = await invoke<string[]>(
+                  "export_ambient_cover",
+                  {
+                    pythonPath,
+                    photoPath: effectivePhotos[0] ?? "",
+                    outDir,
+                    outName: batchOutName,
+                    jobs,
+                    fontFamily: font,
+                    title: batchTitle,
+                    speaker,
+                    cycleSecs,
+                    introCard,
+                  },
+                );
+                if (coverFiles.length > 0) {
+                  appendLog(
+                    t("video.batchCoverOk", {
+                      name: cur.name,
+                      count: coverFiles.length,
+                    }),
+                    "ok",
+                  );
+                }
+              } catch (coverErr) {
+                const coverMsg =
+                  coverErr instanceof Error
+                    ? coverErr.message
+                    : String(coverErr);
+                appendLog(
+                  t("video.batchCoverErr", { name: cur.name, msg: coverMsg }),
+                  "err",
+                );
+              }
+            }
             if (useAppStore.getState().videoNotifySound && i < selectedBatch.length - 1) {
               playAlignNotificationSound(1);
             }
@@ -319,6 +359,44 @@ export function useVideoRender({
             t("video.renderDoneLog", { count: res.files.length, dir: outDir }),
             "ok",
           );
+          if (
+            useAppStore.getState().videoBatchSaveCovers &&
+            !useAppStore.getState().videoStopRequested
+          ) {
+            try {
+              const coverFiles = await invoke<string[]>(
+                "export_ambient_cover",
+                {
+                  pythonPath,
+                  photoPath: effectivePhotos[0] ?? "",
+                  outDir,
+                  outName: finalOutName,
+                  jobs,
+                  fontFamily: font,
+                  title: renderedTitle,
+                  speaker,
+                  cycleSecs,
+                  introCard,
+                },
+              );
+              if (coverFiles.length > 0) {
+                appendLog(
+                  t("video.batchCoverOk", {
+                    name: finalOutName,
+                    count: coverFiles.length,
+                  }),
+                  "ok",
+                );
+              }
+            } catch (coverErr) {
+              const coverMsg =
+                coverErr instanceof Error ? coverErr.message : String(coverErr);
+              appendLog(
+                t("video.batchCoverErr", { name: finalOutName, msg: coverMsg }),
+                "err",
+              );
+            }
+          }
           if (res.files.length > 0) {
             setCompletedFiles(res.files);
             if (selectedLines && selectedLines.length > 0) {

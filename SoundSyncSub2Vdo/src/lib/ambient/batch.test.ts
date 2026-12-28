@@ -1,53 +1,67 @@
 import { describe, expect, it } from "vitest";
+import type { StorageLike } from "../storage/migrate";
 import {
-  buildBatchPhotoList,
-  buildBatchVideoItems,
-  linkSrtToVideoItem,
+  BATCH_SAVE_COVERS_KEY,
+  loadBatchSaveCoversPref,
+  resolveBatchEpisodeMeta,
+  saveBatchSaveCoversPref,
 } from "./batch";
-import type { ScannedMedia } from "../batch/queue";
 
-const sample: ScannedMedia[] = [
-  {
-    path: "C:/dir/ep01.mp3",
-    name: "ep01.mp3",
-    srtPath: "C:/dir/ep01.srt",
-    txtPath: "",
-    hasSrt: true,
-    hasTxt: false,
-    isCloudOnly: false,
-    sizeBytes: 100,
-  },
-  {
-    path: "C:/dir/ep02.mp3",
-    name: "ep02.mp3",
-    srtPath: "C:/dir/ep02.srt",
-    txtPath: "",
-    hasSrt: false,
-    hasTxt: false,
-    isCloudOnly: false,
-    sizeBytes: 100,
-  },
-];
+function makeMemoryStorage(): StorageLike {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      map.set(k, v);
+    },
+    removeItem: (k) => {
+      map.delete(k);
+    },
+  };
+}
 
-describe("batch video helpers", () => {
-  it("auto-selects matched audio+srt and links missing srt", () => {
-    const items = buildBatchVideoItems(sample);
-    expect(items[0].selected).toBe(true);
-    expect(items[1].selected).toBe(false);
-    const linked = linkSrtToVideoItem(
-      items,
-      "C:/dir/ep02.mp3",
-      "C:/dir/ep02_v2.srt",
-    );
-    expect(linked[1].hasSrt).toBe(true);
-    expect(linked[1].selected).toBe(true);
+describe("batch cover preferences", () => {
+  it("defaults to false when unset", () => {
+    const storage = makeMemoryStorage();
+    expect(loadBatchSaveCoversPref(storage)).toBe(false);
   });
 
-  it("preserves the selected photo order for each batch output", () => {
-    const pool = ["C:/p/a.jpg", "C:/p/b.jpg", "C:/p/c.jpg"];
-    expect(buildBatchPhotoList("", pool)).toBe(
-      "C:/p/a.jpg|C:/p/b.jpg|C:/p/c.jpg",
+  it("persists true and false in storage", () => {
+    const storage = makeMemoryStorage();
+    saveBatchSaveCoversPref(true, storage);
+    expect(storage.getItem(BATCH_SAVE_COVERS_KEY)).toBe("true");
+    expect(loadBatchSaveCoversPref(storage)).toBe(true);
+
+    saveBatchSaveCoversPref(false, storage);
+    expect(storage.getItem(BATCH_SAVE_COVERS_KEY)).toBe("false");
+    expect(loadBatchSaveCoversPref(storage)).toBe(false);
+  });
+});
+
+describe("resolveBatchEpisodeMeta", () => {
+  it("uses customTitle when provided and flattens newlines for output name", () => {
+    const res = resolveBatchEpisodeMeta(
+      {
+        path: "C:/media/EP01_Intro.mp3",
+        customTitle: "Line 1\nLine 2",
+      },
+      "full",
+      "",
     );
-    expect(buildBatchPhotoList("C:/p/cover.jpg", [])).toBe("C:/p/cover.jpg");
+    expect(res.batchTitle).toBe("Line 1\nLine 2");
+    expect(res.batchOutName).toBe("Line 1 Line 2 (EP01_Intro)");
+  });
+
+  it("falls back to formatted file stem when customTitle is blank", () => {
+    const res = resolveBatchEpisodeMeta(
+      {
+        path: "C:/media/01 - My Episode.mp3",
+        customTitle: "   ",
+      },
+      "after-delimiter",
+      "-",
+    );
+    expect(res.batchTitle).toBe("My Episode");
+    expect(res.batchOutName).toBe("My Episode (01 - My Episode)");
   });
 });

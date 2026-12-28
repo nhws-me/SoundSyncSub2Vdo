@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { toast } from "../../state/toasts";
+import {
+  resolveBatchEpisodeMeta,
+  type BatchVideoItem,
+} from "../../lib/ambient/batch";
 import { fileStem } from "../../lib/ambient/types";
 import { buildVideoOutputName } from "../../lib/ambient/title";
 import type { AspectRatioKey } from "../../lib/ambient/layouts";
@@ -12,16 +16,26 @@ import {
   getAspectCoverPhoto,
 } from "./videoJobBuilder";
 
+export interface ExportCoverProgress {
+  current: number;
+  total: number;
+  name: string;
+}
+
 type UseVideoPreviewCoverArgs = {
   effectiveAudio: string;
   effectivePhotos: string[];
   renderedTitle: string;
+  isBatchMode: boolean;
+  selectedBatch: BatchVideoItem[];
 };
 
 export function useVideoPreviewCover({
   effectiveAudio,
   effectivePhotos,
   renderedTitle,
+  isBatchMode,
+  selectedBatch,
 }: UseVideoPreviewCoverArgs) {
   const t = useT();
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -30,6 +44,13 @@ export function useVideoPreviewCover({
   const [previewRatio, setPreviewRatio] = useState<AspectRatioKey>("16:9");
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [exportingCover, setExportingCover] = useState(false);
+  const [exportCoverProgress, setExportCoverProgress] =
+    useState<ExportCoverProgress | null>(null);
+  const cancelExportRef = useRef(false);
+
+  const cancelExportCovers = () => {
+    cancelExportRef.current = true;
+  };
 
   const runPreviewFrame = async (ratio: AspectRatioKey) => {
     const s = useAppStore.getState();
@@ -127,6 +148,106 @@ export function useVideoPreviewCover({
     }
   };
 
+  const exportBatchCovers = async (ratios: AspectRatioKey[]) => {
+    if (exportingCover || ratios.length === 0 || selectedBatch.length === 0) {
+      return;
+    }
+    const s = useAppStore.getState();
+    const outDir = s.videoOutDir.trim();
+    if (!outDir) {
+      toast.err(t("video.needOutDirForCover"));
+      return;
+    }
+    const basePhoto = effectivePhotos[0] ?? "";
+    const hasPhotoForAll = ratios.every(
+      (r) =>
+        Boolean(basePhoto) ||
+        (s.videoIntroCard && Boolean(getAspectCoverPhoto(s, r).trim())),
+    );
+    if (!hasPhotoForAll) {
+      toast.err(t("video.needPhotoForPreview"));
+      return;
+    }
+
+    cancelExportRef.current = false;
+    setExportingCover(true);
+    const exportedFiles: string[] = [];
+    let doneCount = 0;
+    let errCount = 0;
+
+    for (let i = 0; i < selectedBatch.length; i++) {
+      if (cancelExportRef.current) break;
+      const it = selectedBatch[i];
+      setExportCoverProgress({
+        current: i + 1,
+        total: selectedBatch.length,
+        name: it.name,
+      });
+
+      const { batchTitle, batchOutName } = resolveBatchEpisodeMeta(
+        it,
+        s.videoTitleMode,
+        s.videoTitleDelimiter,
+      );
+      const jobs = ratios.map((r) =>
+        buildAspectJobFromState(
+          s,
+          r,
+          effectivePhotos,
+          s.videoTitle,
+          true,
+          batchTitle,
+        ),
+      );
+
+      try {
+        const files = await invoke<string[]>("export_ambient_cover", {
+          pythonPath: s.settings.alignment.pythonPath,
+          photoPath: basePhoto,
+          outDir,
+          outName: batchOutName,
+          jobs,
+          fontFamily: s.videoFont,
+          title: batchTitle,
+          speaker: s.videoSpeaker,
+          cycleSecs: s.videoCycleSecs,
+          introCard: s.videoIntroCard,
+        });
+        exportedFiles.push(...files);
+        doneCount++;
+      } catch (e) {
+        errCount++;
+        const msg = e instanceof Error ? e.message : String(e);
+        s.appendLog(t("video.batchCoverErr", { name: it.name, msg }), "err");
+      }
+    }
+
+    setExportCoverProgress(null);
+    setExportingCover(false);
+
+    if (exportedFiles.length > 0) {
+      toast.ok(
+        t("batchVideo.exportCoversDone", {
+          count: exportedFiles.length,
+          episodes: doneCount,
+        }),
+        {
+          label: t("video.openFolder"),
+          onClick: () => {
+            void revealItemInDir(exportedFiles[0]);
+          },
+        },
+      );
+      if (errCount > 0 && !cancelExportRef.current) {
+        toast.err(t("batchVideo.exportCoversPartialErr", { error: errCount }));
+      }
+    } else if (cancelExportRef.current) {
+      toast.ok(t("batchVideo.exportCoversCancelled"));
+    } else if (errCount > 0) {
+      toast.err(t("batchVideo.exportCoversPartialErr", { error: errCount }));
+    }
+  };
+
   const exportAllSelectedCovers = async () => {
     const s = useAppStore.getState();
     const ratios: AspectRatioKey[] = [
@@ -134,6 +255,10 @@ export function useVideoPreviewCover({
       ...(s.videoUse1x1 ? (["1:1"] as const) : []),
       ...(s.videoUse9x16 ? (["9:16"] as const) : []),
     ];
+    if (isBatchMode && selectedBatch.length > 0) {
+      await exportBatchCovers(ratios);
+      return;
+    }
     await exportCoversForRatios(ratios);
   };
 
@@ -149,8 +274,10 @@ export function useVideoPreviewCover({
     previewRatio,
     previewError,
     exportingCover,
+    exportCoverProgress,
     runPreviewFrame,
     exportAllSelectedCovers,
     exportSingleCover,
+    cancelExportCovers,
   };
 }

@@ -13,7 +13,10 @@ import {
   loadPerAspectIntroCoverPrefs,
   type IntroCoverConfig,
 } from "../lib/ambient/coverIntro";
-import type { BatchVideoItem } from "../lib/ambient/batch";
+import {
+  loadBatchSaveCoversPref,
+  type BatchVideoItem,
+} from "../lib/ambient/batch";
 import type { TitleRuleMode } from "../lib/ambient/title";
 
 export interface VideoSliceState {
@@ -64,6 +67,7 @@ export interface VideoSliceState {
   videoProgress: { pct: number; label: string } | null;
   videoBatchItems: BatchVideoItem[];
   videoBatchDialogOpen: boolean;
+  videoBatchSaveCovers: boolean;
 }
 
 const initialIntroCover = loadPerAspectIntroCoverPrefs();
@@ -116,4 +120,5 @@ export const INITIAL_VIDEO_STATE: VideoSliceState = {
   videoProgress: null,
   videoBatchItems: [],
   videoBatchDialogOpen: false,
+  videoBatchSaveCovers: loadBatchSaveCoversPref(),
 };

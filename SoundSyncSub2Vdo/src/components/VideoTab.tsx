@@ -345,11 +345,13 @@ export function VideoTab() {
           onChangeSelectedOnly={setSelectedOnly}
           previewLoading={render.previewLoading}
           exportingCover={render.exportingCover}
+          exportCoverProgress={render.exportCoverProgress}
           checking={render.checking}
           checkMsg={render.checkMsg}
           onCheckEnv={() => void render.checkEnv()}
           onPreviewFrame={(ratio) => void render.runPreviewFrame(ratio)}
           onExportCovers={() => void render.exportAllSelectedCovers()}
+          onCancelExportCovers={render.cancelExportCovers}
           onRenderVideo={() => void render.renderVideo()}
           onStopRender={() => void render.stopRender()}
         />
