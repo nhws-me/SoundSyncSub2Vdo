@@ -12,6 +12,7 @@ import numpy as np
 from .backdrop import AnimatedBackdrop
 from .cinema import CinemaSubtitleRenderer
 from .cover_intro import resolve_intro_layout, select_body_photos
+from .lyrics_block import LyricsBlockRenderer
 from .lyrics_compositor import (
     composite_lyrics_arr,
     composite_lyrics_gpu,
@@ -82,6 +83,7 @@ def generate_video(
     photo_paths: Optional[List[Path]] = None,
     subtitle_mode: str = "lyrics",
     text_align: str = "",
+    lyrics_block_backdrop: bool = False,
 ):
     _clear_cpu_layout_asset_cache()
     _clear_gpu_layout_asset_cache()
@@ -112,7 +114,7 @@ def generate_video(
     final_speaker = (speaker or "").strip()
     total_frames = int(math.ceil(duration * fps))
     eff_subtitle_mode = resolve_subtitle_mode(subtitle_mode)
-    eff_text_align = resolve_text_align(text_align, mode)
+    eff_text_align = resolve_text_align(text_align, mode, eff_subtitle_mode)
     print(f"[{mode}] Duration: {duration:.2f}s ({total_frames} frames @ {fps}fps), Cues: {len(cues)}, Layouts: {layout_pool}, SubtitleMode: {eff_subtitle_mode}, Align: {eff_text_align}")
 
     theme = resolve_theme(theme_name, first_photo)
@@ -210,13 +212,14 @@ def generate_video(
         print(f"[{mode}] Intro cover enabled ({intro_bd.layout}, cue #{cue_idx + 1}): 0.00s -> {intro_end:.2f}s (morph starts at {intro_trans_start:.2f}s)")
 
     cinema_sub: Optional[CinemaSubtitleRenderer] = None
+    block_sub: Optional[LyricsBlockRenderer] = None
     layouts_by_w: Dict[int, List[RenderedCueLayout]] = {}
     layouts: List[RenderedCueLayout] = []
     if eff_subtitle_mode in ("subtitle-static", "subtitle-wave"):
         is_wave = eff_subtitle_mode == "subtitle-wave"
         print(
             f"[{mode}] Preparing cinema YouTube/Netflix subtitle renderer "
-            f"({'wave' if is_wave else 'static'}) for {len(cues)} cues..."
+            f"({'wave' if is_wave else 'static'}, align={eff_text_align}) for {len(cues)} cues..."
         )
         cinema_sub = CinemaSubtitleRenderer(
             width=width,
@@ -228,9 +231,28 @@ def generate_video(
             active_rgb=parse_hex_rgb(active_color, (255, 255, 255)),
             active_opacity=max(0.1, min(1.0, active_opacity)),
             wave=is_wave,
+            text_align=eff_text_align,
+        )
+    elif eff_subtitle_mode == "lyrics-block":
+        print(
+            f"[{mode}] Preparing block lyrics renderer "
+            f"(align={eff_text_align}, backdrop={lyrics_block_backdrop}) for {len(cues)} cues..."
+        )
+        block_sub = LyricsBlockRenderer(
+            cues=cues,
+            font_path=font_path,
+            font_size=f_size,
+            line_spacing=line_spacing,
+            active_rgb=parse_hex_rgb(active_color, (255, 255, 255)),
+            text_align=eff_text_align,
+            backdrop=lyrics_block_backdrop,
         )
     else:
-        print(f"[{mode}] Preparing layout metadata for {len(cues)} subtitle cues (align={eff_text_align})...")
+        crisp_active = eff_subtitle_mode == "lyrics-line"
+        print(
+            f"[{mode}] Preparing layout metadata for {len(cues)} subtitle cues "
+            f"(mode={eff_subtitle_mode}, align={eff_text_align})..."
+        )
         distinct_widths = sorted({s[4] for s in slots})
         for pw in distinct_widths:
             layouts_by_w[pw] = build_cue_layouts(
@@ -246,6 +268,7 @@ def generate_video(
                 use_gpu=False,
                 lazy_cpu=True,
                 text_align=eff_text_align,
+                crisp_active=crisp_active,
             )
         layouts = layouts_by_w[distinct_widths[0]]
 
@@ -348,20 +371,28 @@ def generate_video(
     cycle_start = intro_end if intro_bd is not None else 0.0
     first_slot_idx = intro_slot_idx if intro_bd is not None else 0
 
+    use_lyrics_karaoke = eff_subtitle_mode == "lyrics"
+
     def _composite_sub_gpu(bg_t, cue_layouts, t_val, px_v, py_v, pw_v, ph_v, fy_v):
         if cinema_sub is not None:
             return cinema_sub.composite_gpu(bg_t, t_val)
+        if block_sub is not None:
+            return block_sub.composite_gpu(bg_t, t_val, px_v, py_v, pw_v, ph_v)
         return composite_lyrics_gpu(
             bg_t, cue_layouts, t_val, px_v, py_v, pw_v, ph_v, fy_v,
             inactive_base_alpha=inactive_opacity,
+            karaoke=use_lyrics_karaoke,
         )
 
     def _composite_sub_arr(bg_arr, cue_layouts, t_val, px_v, py_v, pw_v, ph_v, fy_v):
         if cinema_sub is not None:
             return cinema_sub.composite_arr(bg_arr, t_val)
+        if block_sub is not None:
+            return block_sub.composite_arr(bg_arr, t_val, px_v, py_v, pw_v, ph_v)
         return composite_lyrics_arr(
             bg_arr, cue_layouts, t_val, px_v, py_v, pw_v, ph_v, fy_v,
             inactive_base_alpha=inactive_opacity,
+            karaoke=use_lyrics_karaoke,
         )
 
     last_gpu_slot_idx: Optional[int] = None

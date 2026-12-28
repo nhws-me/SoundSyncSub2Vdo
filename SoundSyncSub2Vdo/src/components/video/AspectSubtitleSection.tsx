@@ -10,6 +10,7 @@ import {
   resolveEffectiveFontSize,
   stepFontSize,
   type LyricsAlign,
+  type LyricsStyle,
   type SubtitleDisplayConfig,
   type SubtitleStyle,
 } from "../../lib/ambient/subtitleMode";
@@ -50,7 +51,7 @@ export function AspectSubtitleSection({
         {t("video.sectionSubtitleTypography")}
       </span>
 
-      {/* Row 1: Subtitle Mode + Lyrics Alignment icons / Cinema Animation toggle */}
+      {/* Row 1: Mode + Style + Alignment (unified across both Lyrics and Subtitle modes) */}
       <div className="ambient-subtitle-row">
         <div
           className="ambient-segmented"
@@ -85,34 +86,32 @@ export function AspectSubtitleSection({
 
         {subtitleConfig.mode === "lyrics" ? (
           <div
-            className="ambient-segmented is-compact is-icon-only"
+            className="ambient-segmented is-compact"
             role="radiogroup"
-            aria-label={t("video.lyricsAlignLabel")}
+            aria-label={t("video.lyricsStyleLabel")}
           >
             {(
               [
-                ["left", "video.alignLeft", AlignLeft],
-                ["center", "video.alignCenter", AlignCenter],
-                ["right", "video.alignRight", AlignRight],
+                ["wave", "video.lyricsStyleWave"],
+                ["line", "video.lyricsStyleLine"],
+                ["block", "video.lyricsStyleBlock"],
               ] as const
-            ).map(([alignId, labelKey, Icon]) => (
+            ).map(([styleId, labelKey]) => (
               <button
-                key={alignId}
+                key={styleId}
                 type="button"
                 role="radio"
-                aria-checked={subtitleConfig.lyricsAlign === alignId}
-                aria-label={t(labelKey)}
-                title={t(labelKey)}
-                className={subtitleConfig.lyricsAlign === alignId ? "is-active" : ""}
+                aria-checked={subtitleConfig.lyricsStyle === styleId}
+                className={subtitleConfig.lyricsStyle === styleId ? "is-active" : ""}
                 disabled={disabled}
                 onClick={() =>
                   onChangeSubtitleConfig({
                     ...subtitleConfig,
-                    lyricsAlign: alignId as LyricsAlign,
+                    lyricsStyle: styleId as LyricsStyle,
                   })
                 }
               >
-                <Icon size={14} aria-hidden="true" />
+                {t(labelKey)}
               </button>
             ))}
           </div>
@@ -147,7 +146,57 @@ export function AspectSubtitleSection({
             ))}
           </div>
         )}
+
+        <div
+          className="ambient-segmented is-compact is-icon-only"
+          role="radiogroup"
+          aria-label={t("video.lyricsAlignLabel")}
+        >
+          {(
+            [
+              ["left", "video.alignLeft", AlignLeft],
+              ["center", "video.alignCenter", AlignCenter],
+              ["right", "video.alignRight", AlignRight],
+            ] as const
+          ).map(([alignId, labelKey, Icon]) => (
+            <button
+              key={alignId}
+              type="button"
+              role="radio"
+              aria-checked={subtitleConfig.lyricsAlign === alignId}
+              aria-label={t(labelKey)}
+              title={t(labelKey)}
+              className={subtitleConfig.lyricsAlign === alignId ? "is-active" : ""}
+              disabled={disabled}
+              onClick={() =>
+                onChangeSubtitleConfig({
+                  ...subtitleConfig,
+                  lyricsAlign: alignId as LyricsAlign,
+                })
+              }
+            >
+              <Icon size={14} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
       </div>
+
+      {subtitleConfig.mode === "lyrics" && subtitleConfig.lyricsStyle === "block" && (
+        <label className="ambient-check-item">
+          <input
+            type="checkbox"
+            checked={subtitleConfig.lyricsBlockBackdrop}
+            disabled={disabled}
+            onChange={(e) =>
+              onChangeSubtitleConfig({
+                ...subtitleConfig,
+                lyricsBlockBackdrop: e.target.checked,
+              })
+            }
+          />
+          <span>{t("video.lyricsBlockBackdrop")}</span>
+        </label>
+      )}
 
       {/* Row 2: Font Select + Font Size Stepper + Dual-Swatch Active/Inactive Color Trigger */}
       <div className="ambient-typography-row">

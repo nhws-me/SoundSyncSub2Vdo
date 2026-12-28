@@ -78,7 +78,7 @@ scripts/
   make_video.py        CLI entrypoint + T-079/T-080 rollback switches (`RANDOMIZE_*`)
   video_render/        ambient/lyric/subtitle video renderer modules:
                        runtime, text, themes, transitions, backdrop, cover_intro,
-                       lyrics_layout, lyrics_compositor, cinema, pipeline
+                       lyrics_layout, lyrics_block, lyrics_compositor, cinema, pipeline
   test_make_video.py   Python unit tests for make_video.py
 src-tauri/src/
   lib.rs          Tauri setup, updater/process plugins & command registration

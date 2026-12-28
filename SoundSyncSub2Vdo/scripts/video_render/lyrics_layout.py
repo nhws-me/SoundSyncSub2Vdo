@@ -37,6 +37,7 @@ class RenderedCueLayout:
     inactive_color: Tuple[int, int, int] = (96, 94, 96)
     lazy_cpu: bool = False
     text_align: str = "left"
+    crisp_active: bool = False
 
 
 _CPU_LAYOUT_ASSET_CACHE = OrderedDict()
@@ -69,6 +70,7 @@ def build_cue_layouts(
     use_gpu: bool = True,
     lazy_cpu: bool = False,
     text_align: str = "left",
+    crisp_active: bool = False,
 ) -> List[RenderedCueLayout]:
     active_px = int(round(font_size * 1.045))
     active_font = ImageFont.truetype(font_path, active_px)
@@ -138,25 +140,44 @@ def build_cue_layouts(
                         (bl_hwc[..., 3:4] / 255.0).clamp(0.0, 1.0).contiguous(),
                     )
 
-                raw_nchw = (
-                    torch.from_numpy(np.asarray(raw_active, dtype=np.float32))
-                    .to(dev)
-                    .permute(2, 0, 1)
-                    .unsqueeze(0)
-                )
-                glow_hwc = _gpu_gaussian_blur_nchw(raw_nchw, 10.0).squeeze(0).permute(1, 2, 0)
-                g_rgb = glow_hwc[..., :3]
-                g_alp = (glow_hwc[..., 3:4] / 255.0 * 0.38).clamp(0.0, 1.0)
+                if crisp_active:
+                    shadow_raw = draw_lines_rgba(
+                        pane_width,
+                        a_block_h + pad * 2,
+                        wrapped,
+                        pad,
+                        pad + 2,
+                        a_line_h + line_spacing,
+                        font_path,
+                        active_px,
+                        (0, 0, 0, 175),
+                        align=text_align,
+                        right_x=pane_width - pad,
+                    ).filter(ImageFilter.GaussianBlur(radius=2.0))
+                    crisp_img = Image.alpha_composite(shadow_raw, raw_active)
+                    crisp_arr = np.asarray(crisp_img, dtype=np.float32)
+                    act_rgb_t = torch.from_numpy(crisp_arr[..., :3].copy()).to(dev).contiguous()
+                    act_alp_t = torch.from_numpy((crisp_arr[..., 3:4] / 255.0).copy()).to(dev).clamp(0.0, 1.0).contiguous()
+                else:
+                    raw_nchw = (
+                        torch.from_numpy(np.asarray(raw_active, dtype=np.float32))
+                        .to(dev)
+                        .permute(2, 0, 1)
+                        .unsqueeze(0)
+                    )
+                    glow_hwc = _gpu_gaussian_blur_nchw(raw_nchw, 10.0).squeeze(0).permute(1, 2, 0)
+                    g_rgb = glow_hwc[..., :3]
+                    g_alp = (glow_hwc[..., 3:4] / 255.0 * 0.38).clamp(0.0, 1.0)
 
-                soft_hwc = _gpu_gaussian_blur_nchw(raw_nchw, 1.3).squeeze(0).permute(1, 2, 0)
-                s_rgb = soft_hwc[..., :3]
-                s_alp = (soft_hwc[..., 3:4] / 255.0 * active_opacity).clamp(0.0, 1.0)
+                    soft_hwc = _gpu_gaussian_blur_nchw(raw_nchw, 1.3).squeeze(0).permute(1, 2, 0)
+                    s_rgb = soft_hwc[..., :3]
+                    s_alp = (soft_hwc[..., 3:4] / 255.0 * active_opacity).clamp(0.0, 1.0)
 
-                out_alp = (s_alp + g_alp * (1.0 - s_alp)).clamp(0.0, 1.0)
-                denom = out_alp.clamp(min=1e-6)
-                out_rgb = ((s_rgb * s_alp + g_rgb * g_alp * (1.0 - s_alp)) / denom).clamp(0.0, 255.0)
-                act_rgb_t = out_rgb.contiguous()
-                act_alp_t = out_alp.contiguous()
+                    out_alp = (s_alp + g_alp * (1.0 - s_alp)).clamp(0.0, 1.0)
+                    denom = out_alp.clamp(min=1e-6)
+                    out_rgb = ((s_rgb * s_alp + g_rgb * g_alp * (1.0 - s_alp)) / denom).clamp(0.0, 255.0)
+                    act_rgb_t = out_rgb.contiguous()
+                    act_alp_t = out_alp.contiguous()
 
                 nz_cols = torch.where(act_alp_t[..., 0].max(dim=0).values > (10.0 / 255.0))[0]
                 x_min = int(nz_cols[0].item()) if nz_cols.numel() > 0 else 0
@@ -175,17 +196,33 @@ def build_cue_layouts(
             act_rgb = np.empty((0, 0, 3), dtype=np.uint8)
             act_alp = np.empty((0, 0, 1), dtype=np.uint8)
         elif sprite_gpu is None:
-            glow_layer = raw_active.filter(ImageFilter.GaussianBlur(radius=10.0))
-            g_arr = np.asarray(glow_layer, dtype=np.float32).copy()
-            g_arr[..., 3] *= 0.38
-            glow_layer = Image.fromarray(g_arr.astype(np.uint8), mode="RGBA")
+            if crisp_active:
+                shadow_raw = draw_lines_rgba(
+                    pane_width,
+                    a_block_h + pad * 2,
+                    wrapped,
+                    pad,
+                    pad + 2,
+                    a_line_h + line_spacing,
+                    font_path,
+                    active_px,
+                    (0, 0, 0, 175),
+                    align=text_align,
+                    right_x=pane_width - pad,
+                ).filter(ImageFilter.GaussianBlur(radius=2.0))
+                active_sprite = Image.alpha_composite(shadow_raw, raw_active)
+            else:
+                glow_layer = raw_active.filter(ImageFilter.GaussianBlur(radius=10.0))
+                g_arr = np.asarray(glow_layer, dtype=np.float32).copy()
+                g_arr[..., 3] *= 0.38
+                glow_layer = Image.fromarray(g_arr.astype(np.uint8), mode="RGBA")
 
-            soft_text = raw_active.filter(ImageFilter.GaussianBlur(radius=1.3))
-            t_arr = np.asarray(soft_text, dtype=np.float32).copy()
-            t_arr[..., 3] *= active_opacity
-            soft_text = Image.fromarray(t_arr.astype(np.uint8), mode="RGBA")
+                soft_text = raw_active.filter(ImageFilter.GaussianBlur(radius=1.3))
+                t_arr = np.asarray(soft_text, dtype=np.float32).copy()
+                t_arr[..., 3] *= active_opacity
+                soft_text = Image.fromarray(t_arr.astype(np.uint8), mode="RGBA")
 
-            active_sprite = Image.alpha_composite(glow_layer, soft_text)
+                active_sprite = Image.alpha_composite(glow_layer, soft_text)
             for bl in blur_levels:
                 bl_img = base_sprite.filter(ImageFilter.GaussianBlur(radius=bl))
                 bl_arr = np.asarray(bl_img, dtype=np.uint8).copy()
@@ -247,6 +284,7 @@ def build_cue_layouts(
                 inactive_color=inactive_rgb,
                 lazy_cpu=lazy_cpu,
                 text_align=text_align,
+                crisp_active=crisp_active,
             )
         )
         cur_y += block_h + cue_gap
@@ -299,11 +337,27 @@ def _get_cpu_layout_assets(layout: RenderedCueLayout):
         right_x=layout.pane_width - pad,
     )
 
-    glow = raw_active.filter(ImageFilter.GaussianBlur(radius=10.0))
-    glow.putalpha(glow.getchannel("A").point(lambda value: int(value * 0.38)))
-    soft = raw_active.filter(ImageFilter.GaussianBlur(radius=1.3))
-    soft.putalpha(soft.getchannel("A").point(lambda value: int(value * layout.active_opacity)))
-    active = np.asarray(Image.alpha_composite(glow, soft), dtype=np.uint8).copy()
+    if layout.crisp_active:
+        shadow_raw = draw_lines_rgba(
+            layout.pane_width,
+            layout.active_height,
+            layout.lines,
+            pad,
+            pad + 2,
+            active_line_height + layout.line_spacing,
+            layout.font_path,
+            active_px,
+            (0, 0, 0, 175),
+            align=layout.text_align,
+            right_x=layout.pane_width - pad,
+        ).filter(ImageFilter.GaussianBlur(radius=2.0))
+        active = np.asarray(Image.alpha_composite(shadow_raw, raw_active), dtype=np.uint8).copy()
+    else:
+        glow = raw_active.filter(ImageFilter.GaussianBlur(radius=10.0))
+        glow.putalpha(glow.getchannel("A").point(lambda value: int(value * 0.38)))
+        soft = raw_active.filter(ImageFilter.GaussianBlur(radius=1.3))
+        soft.putalpha(soft.getchannel("A").point(lambda value: int(value * layout.active_opacity)))
+        active = np.asarray(Image.alpha_composite(glow, soft), dtype=np.uint8).copy()
 
     sprites = {}
     for blur in (1.3, 1.7, 2.2, 2.7, 3.2):
@@ -384,24 +438,42 @@ def _get_gpu_layout_assets(layout: RenderedCueLayout):
             (blurred[..., 3:4] / 255.0).clamp(0.0, 1.0).contiguous(),
         )
 
-    raw_nchw = (
-        torch.from_numpy(np.asarray(raw_active, dtype=np.float32))
-        .to(dev)
-        .permute(2, 0, 1)
-        .unsqueeze(0)
-    )
-    glow = _gpu_gaussian_blur_nchw(raw_nchw, 10.0).squeeze(0).permute(1, 2, 0)
-    glow_rgb = glow[..., :3]
-    glow_alpha = (glow[..., 3:4] / 255.0 * 0.38).clamp(0.0, 1.0)
-    soft = _gpu_gaussian_blur_nchw(raw_nchw, 1.3).squeeze(0).permute(1, 2, 0)
-    soft_rgb = soft[..., :3]
-    soft_alpha = (soft[..., 3:4] / 255.0 * layout.active_opacity).clamp(0.0, 1.0)
-    active_alpha = (soft_alpha + glow_alpha * (1.0 - soft_alpha)).clamp(0.0, 1.0)
-    active_rgb = (
-        (soft_rgb * soft_alpha + glow_rgb * glow_alpha * (1.0 - soft_alpha))
-        / active_alpha.clamp(min=1e-6)
-    ).clamp(0.0, 255.0).contiguous()
-    active_alpha = active_alpha.contiguous()
+    if layout.crisp_active:
+        shadow_raw = draw_lines_rgba(
+            layout.pane_width,
+            layout.active_height,
+            layout.lines,
+            pad,
+            pad + 2,
+            active_line_height + layout.line_spacing,
+            layout.font_path,
+            active_px,
+            (0, 0, 0, 175),
+            align=layout.text_align,
+            right_x=layout.pane_width - pad,
+        ).filter(ImageFilter.GaussianBlur(radius=2.0))
+        crisp_arr = np.asarray(Image.alpha_composite(shadow_raw, raw_active), dtype=np.float32)
+        active_rgb = torch.from_numpy(crisp_arr[..., :3].copy()).to(dev).contiguous()
+        active_alpha = torch.from_numpy((crisp_arr[..., 3:4] / 255.0).copy()).to(dev).clamp(0.0, 1.0).contiguous()
+    else:
+        raw_nchw = (
+            torch.from_numpy(np.asarray(raw_active, dtype=np.float32))
+            .to(dev)
+            .permute(2, 0, 1)
+            .unsqueeze(0)
+        )
+        glow = _gpu_gaussian_blur_nchw(raw_nchw, 10.0).squeeze(0).permute(1, 2, 0)
+        glow_rgb = glow[..., :3]
+        glow_alpha = (glow[..., 3:4] / 255.0 * 0.38).clamp(0.0, 1.0)
+        soft = _gpu_gaussian_blur_nchw(raw_nchw, 1.3).squeeze(0).permute(1, 2, 0)
+        soft_rgb = soft[..., :3]
+        soft_alpha = (soft[..., 3:4] / 255.0 * layout.active_opacity).clamp(0.0, 1.0)
+        active_alpha = (soft_alpha + glow_alpha * (1.0 - soft_alpha)).clamp(0.0, 1.0)
+        active_rgb = (
+            (soft_rgb * soft_alpha + glow_rgb * glow_alpha * (1.0 - soft_alpha))
+            / active_alpha.clamp(min=1e-6)
+        ).clamp(0.0, 255.0).contiguous()
+        active_alpha = active_alpha.contiguous()
     assets = (sprites, active_rgb, active_alpha)
     size_bytes = sum(
         tensor.numel() * tensor.element_size()

@@ -41,12 +41,15 @@ from video_render.cover_intro import (
     select_body_photos,
 )
 from video_render.lyrics_compositor import (
+    LyricsBlockPage,
+    LyricsBlockRenderer,
     apply_karaoke_sweep,
     composite_lyrics,
     composite_lyrics_arr,
     composite_lyrics_gpu,
     compute_timeline_state,
     ease_out_cubic,
+    group_cues_into_blocks,
     resolve_subtitle_mode,
     resolve_text_align,
 )
@@ -104,6 +107,9 @@ __all__ = [
     "FLUID_ORBS_CONFIG",
     "Cue",
     "RenderedCueLayout",
+    "LyricsBlockPage",
+    "LyricsBlockRenderer",
+    "group_cues_into_blocks",
     "AnimatedBackdrop",
     "CinemaSubtitleRenderer",
     "does_photo_match_aspect",
@@ -199,13 +205,18 @@ def main():
     parser.add_argument(
         "--subtitle-mode",
         default="lyrics",
-        help="Subtitle display mode: lyrics, subtitle-static, or subtitle-wave",
+        help="Subtitle display mode: lyrics, lyrics-line, lyrics-block, subtitle-static, or subtitle-wave",
     )
     parser.add_argument(
         "--text-align",
         default="",
         choices=["", "left", "center", "right"],
-        help="Text alignment for lyrics mode: left, center, or right (default: left for 16:9, center for 1:1/9:16)",
+        help="Text alignment: left, center, or right (default: left for 16:9 lyrics, center otherwise)",
+    )
+    parser.add_argument(
+        "--lyrics-block-backdrop",
+        action="store_true",
+        help="Render a dark translucent rounded backdrop pill behind text in lyrics-block mode",
     )
     parser.add_argument("--active-color", default="#ffffff")
     parser.add_argument("--active-opacity", type=float, default=0.72)
@@ -358,6 +369,7 @@ def main():
             photo_paths=photo_paths,
             subtitle_mode=args.subtitle_mode,
             text_align=args.text_align,
+            lyrics_block_backdrop=args.lyrics_block_backdrop,
         )
 
 

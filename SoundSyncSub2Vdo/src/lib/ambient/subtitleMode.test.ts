@@ -58,22 +58,28 @@ describe("font size helpers", () => {
 });
 
 describe("defaultSubtitleConfigForAspect", () => {
-  it("defaults 16:9 to left-aligned lyrics and 1:1 / 9:16 to center-aligned lyrics with auto fontSize", () => {
+  it("defaults 16:9 to left-aligned lyrics and 1:1 / 9:16 to center-aligned lyrics with wave style and auto fontSize", () => {
     expect(defaultSubtitleConfigForAspect("16:9")).toEqual({
       mode: "lyrics",
       lyricsAlign: "left",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
     expect(defaultSubtitleConfigForAspect("1:1")).toEqual({
       mode: "lyrics",
       lyricsAlign: "center",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
     expect(defaultSubtitleConfigForAspect("9:16")).toEqual({
       mode: "lyrics",
       lyricsAlign: "center",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
@@ -85,37 +91,59 @@ describe("normalizeSubtitleConfig", () => {
     expect(normalizeSubtitleConfig(null, "16:9")).toEqual({
       mode: "lyrics",
       lyricsAlign: "left",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
     expect(normalizeSubtitleConfig(undefined, "9:16")).toEqual({
       mode: "lyrics",
       lyricsAlign: "center",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
     expect(
       normalizeSubtitleConfig(
-        { mode: "unknown", lyricsAlign: "bad", subtitleStyle: "nope", fontSize: "bad" },
+        {
+          mode: "unknown",
+          lyricsAlign: "bad",
+          lyricsStyle: "nope",
+          lyricsBlockBackdrop: "yes",
+          subtitleStyle: "nope",
+          fontSize: "bad",
+        },
         "1:1",
       ),
     ).toEqual({
       mode: "lyrics",
       lyricsAlign: "center",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
   });
 
-  it("preserves valid per-aspect config fields including fontSize and normalizes legacy presets without fontSize", () => {
+  it("preserves valid per-aspect config fields including lyricsStyle, lyricsBlockBackdrop, and fontSize", () => {
     expect(
       normalizeSubtitleConfig(
-        { mode: "lyrics", lyricsAlign: "right", subtitleStyle: "wave", fontSize: 68 },
+        {
+          mode: "lyrics",
+          lyricsAlign: "right",
+          lyricsStyle: "block",
+          lyricsBlockBackdrop: false,
+          subtitleStyle: "wave",
+          fontSize: 68,
+        },
         "16:9",
       ),
     ).toEqual({
       mode: "lyrics",
       lyricsAlign: "right",
+      lyricsStyle: "block",
+      lyricsBlockBackdrop: false,
       subtitleStyle: "wave",
       fontSize: 68,
     });
@@ -127,6 +155,8 @@ describe("normalizeSubtitleConfig", () => {
     ).toEqual({
       mode: "subtitle",
       lyricsAlign: "left",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "wave",
       fontSize: null,
     });
@@ -138,6 +168,8 @@ describe("normalizeSubtitleConfig", () => {
     ).toEqual({
       mode: "subtitle",
       lyricsAlign: "center",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: MAX_FONT_SIZE,
     });
@@ -149,6 +181,8 @@ describe("normalizeSubtitleConfig", () => {
     ).toEqual({
       mode: "subtitle",
       lyricsAlign: "left",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
@@ -157,6 +191,8 @@ describe("normalizeSubtitleConfig", () => {
     ).toEqual({
       mode: "lyrics",
       lyricsAlign: "center",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
@@ -165,15 +201,19 @@ describe("normalizeSubtitleConfig", () => {
     ).toEqual({
       mode: "subtitle",
       lyricsAlign: "center",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "static",
       fontSize: null,
     });
   });
 
-  it("handles engine-style string tokens gracefully", () => {
+  it("handles engine-style string tokens gracefully including lyrics-line and lyrics-block", () => {
     expect(normalizeSubtitleConfig("subtitle-wave", "16:9")).toEqual({
       mode: "subtitle",
       lyricsAlign: "left",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "wave",
       fontSize: null,
     });
@@ -182,59 +222,128 @@ describe("normalizeSubtitleConfig", () => {
     ).toEqual({
       mode: "subtitle",
       lyricsAlign: "center",
+      lyricsStyle: "wave",
+      lyricsBlockBackdrop: true,
       subtitleStyle: "wave",
+      fontSize: null,
+    });
+    expect(normalizeSubtitleConfig("lyrics-line", "16:9")).toEqual({
+      mode: "lyrics",
+      lyricsAlign: "left",
+      lyricsStyle: "line",
+      lyricsBlockBackdrop: true,
+      subtitleStyle: "static",
+      fontSize: null,
+    });
+    expect(normalizeSubtitleConfig({ mode: "lyrics-block" }, "9:16")).toEqual({
+      mode: "lyrics",
+      lyricsAlign: "center",
+      lyricsStyle: "block",
+      lyricsBlockBackdrop: true,
+      subtitleStyle: "static",
       fontSize: null,
     });
   });
 });
 
 describe("resolveEngineSubtitleArgs", () => {
-  it("maps lyrics mode with its chosen alignment and optional fontSize", () => {
+  it("maps lyrics mode styles (wave/line/block) with alignment, fontSize, and blockBackdrop", () => {
     expect(
       resolveEngineSubtitleArgs({
         mode: "lyrics",
         lyricsAlign: "left",
+        lyricsStyle: "wave",
+        lyricsBlockBackdrop: true,
         subtitleStyle: "static",
         fontSize: null,
       }),
-    ).toEqual({ subtitleMode: "lyrics", textAlign: "left", fontSize: null });
+    ).toEqual({
+      subtitleMode: "lyrics",
+      textAlign: "left",
+      fontSize: null,
+      blockBackdrop: false,
+    });
 
     expect(
       resolveEngineSubtitleArgs({
         mode: "lyrics",
         lyricsAlign: "center",
+        lyricsStyle: "line",
+        lyricsBlockBackdrop: true,
         subtitleStyle: "wave",
         fontSize: 64,
       }),
-    ).toEqual({ subtitleMode: "lyrics", textAlign: "center", fontSize: 64 });
+    ).toEqual({
+      subtitleMode: "lyrics-line",
+      textAlign: "center",
+      fontSize: 64,
+      blockBackdrop: false,
+    });
 
     expect(
       resolveEngineSubtitleArgs({
         mode: "lyrics",
         lyricsAlign: "right",
+        lyricsStyle: "block",
+        lyricsBlockBackdrop: true,
         subtitleStyle: "static",
         fontSize: 120,
       }),
-    ).toEqual({ subtitleMode: "lyrics", textAlign: "right", fontSize: MAX_FONT_SIZE });
+    ).toEqual({
+      subtitleMode: "lyrics-block",
+      textAlign: "right",
+      fontSize: MAX_FONT_SIZE,
+      blockBackdrop: true,
+    });
+
+    expect(
+      resolveEngineSubtitleArgs({
+        mode: "lyrics",
+        lyricsAlign: "left",
+        lyricsStyle: "block",
+        lyricsBlockBackdrop: false,
+        subtitleStyle: "static",
+        fontSize: 58,
+      }),
+    ).toEqual({
+      subtitleMode: "lyrics-block",
+      textAlign: "left",
+      fontSize: 58,
+      blockBackdrop: false,
+    });
   });
 
-  it("maps subtitle mode to subtitle-static or subtitle-wave with center alignment and fontSize", () => {
+  it("maps subtitle mode to subtitle-static or subtitle-wave and forwards textAlign", () => {
     expect(
       resolveEngineSubtitleArgs({
         mode: "subtitle",
         lyricsAlign: "left",
+        lyricsStyle: "wave",
+        lyricsBlockBackdrop: true,
         subtitleStyle: "static",
         fontSize: null,
       }),
-    ).toEqual({ subtitleMode: "subtitle-static", textAlign: "center", fontSize: null });
+    ).toEqual({
+      subtitleMode: "subtitle-static",
+      textAlign: "left",
+      fontSize: null,
+      blockBackdrop: false,
+    });
 
     expect(
       resolveEngineSubtitleArgs({
         mode: "subtitle",
         lyricsAlign: "right",
+        lyricsStyle: "block",
+        lyricsBlockBackdrop: true,
         subtitleStyle: "wave",
         fontSize: 60,
       }),
-    ).toEqual({ subtitleMode: "subtitle-wave", textAlign: "center", fontSize: 60 });
+    ).toEqual({
+      subtitleMode: "subtitle-wave",
+      textAlign: "right",
+      fontSize: 60,
+      blockBackdrop: false,
+    });
   });
 });

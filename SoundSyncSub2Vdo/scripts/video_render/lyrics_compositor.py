@@ -6,6 +6,11 @@ from typing import List, Tuple
 import numpy as np
 from PIL import Image
 
+from .lyrics_block import (
+    LyricsBlockPage,
+    LyricsBlockRenderer,
+    group_cues_into_blocks,
+)
 from .lyrics_layout import (
     RenderedCueLayout,
     _get_cpu_layout_assets,
@@ -115,6 +120,7 @@ def composite_lyrics_gpu(
     pane_h: int,
     focus_y_offset: float,
     inactive_base_alpha: float = 0.78,
+    karaoke: bool = True,
 ):
     dev = bg_t.device
     active_idx, focus_idx, scroll_y, sweep_pct = compute_timeline_state(t, layouts)
@@ -134,7 +140,7 @@ def composite_lyrics_gpu(
 
             _, rgb, alp = _get_gpu_layout_assets(lay)
             bands = lay.line_bands or [(0, spr_h, lay.active_x_min, lay.active_x_max, 0.0, 1.0)]
-            if lay.active_x_max > lay.active_x_min:
+            if karaoke and lay.active_x_max > lay.active_x_min:
                 rgb = rgb.clone()
                 alp = alp.clone()
                 xs = torch.arange(rgb.shape[1], device=dev, dtype=torch.float32)
@@ -228,6 +234,7 @@ def composite_lyrics_arr(
     pane_h: int,
     focus_y_offset: float,
     inactive_base_alpha: float = 0.78,
+    karaoke: bool = True,
 ) -> np.ndarray:
     active_idx, focus_idx, scroll_y, sweep_pct = compute_timeline_state(t, layouts)
     target_screen_y = pane_h * focus_y_offset
@@ -254,7 +261,7 @@ def composite_lyrics_arr(
             if active_alpha.dtype == np.uint8:
                 alp /= 255.0
             bands = lay.line_bands or [(0, spr_h, lay.active_x_min, lay.active_x_max, 0.0, 1.0)]
-            if lay.active_x_max > lay.active_x_min:
+            if karaoke and lay.active_x_max > lay.active_x_min:
                 xs = np.arange(rgb.shape[1], dtype=np.float32)
                 cue_taper = 1.0 if sweep_pct <= 0.62 else max(0.0, (1.0 - sweep_pct) / 0.38)
                 cue_taper = (cue_taper * cue_taper * (3.0 - 2.0 * cue_taper)) ** 1.4
@@ -353,9 +360,21 @@ def composite_lyrics(
     pane_h: int,
     focus_y_offset: float,
     inactive_base_alpha: float = 0.78,
+    karaoke: bool = True,
 ) -> Image.Image:
     arr = np.asarray(bg_rgb, dtype=np.uint8).copy()
-    composite_lyrics_arr(arr, layouts, t, pane_x, pane_y, pane_w, pane_h, focus_y_offset, inactive_base_alpha)
+    composite_lyrics_arr(
+        arr,
+        layouts,
+        t,
+        pane_x,
+        pane_y,
+        pane_w,
+        pane_h,
+        focus_y_offset,
+        inactive_base_alpha,
+        karaoke=karaoke,
+    )
     return Image.fromarray(arr, mode="RGB")
 
 
@@ -365,7 +384,15 @@ def resolve_subtitle_mode(raw: str) -> str:
     for p in parts:
         if p == "subtitle":
             valid.append("subtitle-static")
-        elif p in ("lyrics", "subtitle-static", "subtitle-wave"):
+        elif p == "lyrics-wave":
+            valid.append("lyrics")
+        elif p in (
+            "lyrics",
+            "lyrics-line",
+            "lyrics-block",
+            "subtitle-static",
+            "subtitle-wave",
+        ):
             valid.append(p)
     if not valid:
         return "lyrics"
@@ -374,8 +401,10 @@ def resolve_subtitle_mode(raw: str) -> str:
     return random.choice(valid)
 
 
-def resolve_text_align(raw: str, mode: str) -> str:
+def resolve_text_align(raw: str, mode: str, subtitle_mode: str = "lyrics") -> str:
     val = (raw or "").strip().lower()
     if val in ("left", "center", "right"):
         return val
+    if subtitle_mode in ("subtitle-static", "subtitle-wave"):
+        return "center"
     return "left" if mode == "long" else "center"

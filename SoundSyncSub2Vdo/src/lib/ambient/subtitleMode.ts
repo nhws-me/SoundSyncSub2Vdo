@@ -4,9 +4,16 @@ export type SubtitleDisplayMode = "lyrics" | "subtitle";
 
 export type LyricsAlign = "left" | "center" | "right";
 
+export type LyricsStyle = "wave" | "line" | "block";
+
 export type SubtitleStyle = "static" | "wave";
 
-export type EngineSubtitleMode = "lyrics" | "subtitle-static" | "subtitle-wave";
+export type EngineSubtitleMode =
+  | "lyrics"
+  | "lyrics-line"
+  | "lyrics-block"
+  | "subtitle-static"
+  | "subtitle-wave";
 
 export const MIN_FONT_SIZE = 32;
 export const MAX_FONT_SIZE = 96;
@@ -15,6 +22,9 @@ export const FONT_SIZE_STEP = 2;
 export interface SubtitleDisplayConfig {
   mode: SubtitleDisplayMode;
   lyricsAlign: LyricsAlign;
+  lyricsStyle: LyricsStyle;
+  /** Optional dark translucent rounded pill backdrop behind text in `lyrics-block` mode. */
+  lyricsBlockBackdrop: boolean;
   subtitleStyle: SubtitleStyle;
   /** Explicit font size in px (32..96), or null to use the automatic default for the aspect & mode. */
   fontSize: number | null;
@@ -31,6 +41,12 @@ export const ALL_LYRICS_ALIGNS: readonly LyricsAlign[] = [
   "right",
 ];
 
+export const ALL_LYRICS_STYLES: readonly LyricsStyle[] = [
+  "wave",
+  "line",
+  "block",
+];
+
 export const ALL_SUBTITLE_STYLES: readonly SubtitleStyle[] = ["static", "wave"];
 
 export function isSubtitleDisplayMode(id: unknown): id is SubtitleDisplayMode {
@@ -39,6 +55,10 @@ export function isSubtitleDisplayMode(id: unknown): id is SubtitleDisplayMode {
 
 export function isLyricsAlign(id: unknown): id is LyricsAlign {
   return id === "left" || id === "center" || id === "right";
+}
+
+export function isLyricsStyle(id: unknown): id is LyricsStyle {
+  return id === "wave" || id === "line" || id === "block";
 }
 
 export function isSubtitleStyle(id: unknown): id is SubtitleStyle {
@@ -105,6 +125,8 @@ export function defaultSubtitleConfigForAspect(
   return {
     mode: "lyrics",
     lyricsAlign: aspect === "16:9" ? "left" : "center",
+    lyricsStyle: "wave",
+    lyricsBlockBackdrop: true,
     subtitleStyle: "static",
     fontSize: null,
   };
@@ -112,10 +134,22 @@ export function defaultSubtitleConfigForAspect(
 
 function parseLegacyMode(
   raw: unknown,
-): { mode?: SubtitleDisplayMode; subtitleStyle?: SubtitleStyle } {
+): {
+  mode?: SubtitleDisplayMode;
+  lyricsStyle?: LyricsStyle;
+  subtitleStyle?: SubtitleStyle;
+} {
   if (typeof raw === "string") {
     const s = raw.trim().toLowerCase();
-    if (s === "lyrics") return { mode: "lyrics" };
+    if (s === "lyrics" || s === "lyrics-wave") {
+      return { mode: "lyrics", lyricsStyle: "wave" };
+    }
+    if (s === "lyrics-line") {
+      return { mode: "lyrics", lyricsStyle: "line" };
+    }
+    if (s === "lyrics-block") {
+      return { mode: "lyrics", lyricsStyle: "block" };
+    }
     if (s === "subtitle" || s === "subtitle-static") {
       return { mode: "subtitle", subtitleStyle: "static" };
     }
@@ -154,11 +188,25 @@ export function normalizeSubtitleConfig(
     const lyricsAlign: LyricsAlign = isLyricsAlign(obj.lyricsAlign)
       ? obj.lyricsAlign
       : defaults.lyricsAlign;
+    const lyricsStyle: LyricsStyle = isLyricsStyle(obj.lyricsStyle)
+      ? obj.lyricsStyle
+      : (parsedFromMode.lyricsStyle ?? defaults.lyricsStyle);
+    const lyricsBlockBackdrop: boolean =
+      typeof obj.lyricsBlockBackdrop === "boolean"
+        ? obj.lyricsBlockBackdrop
+        : defaults.lyricsBlockBackdrop;
     const subtitleStyle: SubtitleStyle = isSubtitleStyle(obj.subtitleStyle)
       ? obj.subtitleStyle
       : (parsedFromMode.subtitleStyle ?? defaults.subtitleStyle);
     const fontSize = normalizeFontSize(obj.fontSize);
-    return { mode, lyricsAlign, subtitleStyle, fontSize };
+    return {
+      mode,
+      lyricsAlign,
+      lyricsStyle,
+      lyricsBlockBackdrop,
+      subtitleStyle,
+      fontSize,
+    };
   }
 
   const fromRaw = parseLegacyMode(raw);
@@ -166,6 +214,7 @@ export function normalizeSubtitleConfig(
     return {
       ...defaults,
       mode: fromRaw.mode,
+      lyricsStyle: fromRaw.lyricsStyle ?? defaults.lyricsStyle,
       subtitleStyle: fromRaw.subtitleStyle ?? defaults.subtitleStyle,
     };
   }
@@ -175,6 +224,7 @@ export function normalizeSubtitleConfig(
     return {
       ...defaults,
       mode: fromLegacy.mode,
+      lyricsStyle: fromLegacy.lyricsStyle ?? defaults.lyricsStyle,
       subtitleStyle: fromLegacy.subtitleStyle ?? defaults.subtitleStyle,
     };
   }
@@ -183,26 +233,38 @@ export function normalizeSubtitleConfig(
 }
 
 /**
- * Resolve the concrete CLI arguments (`--subtitle-mode`, `--text-align`, `--font-size`)
- * passed through Rust to `scripts/make_video.py`.
+ * Resolve the concrete CLI arguments (`--subtitle-mode`, `--text-align`, `--font-size`,
+ * `--lyrics-block-backdrop`) passed through Rust to `scripts/make_video.py`.
  */
 export function resolveEngineSubtitleArgs(config: SubtitleDisplayConfig): {
   subtitleMode: EngineSubtitleMode;
   textAlign: LyricsAlign;
   fontSize: number | null;
+  blockBackdrop: boolean;
 } {
   const fontSize = normalizeFontSize(config.fontSize);
   if (config.mode === "subtitle") {
     return {
       subtitleMode:
         config.subtitleStyle === "wave" ? "subtitle-wave" : "subtitle-static",
-      textAlign: "center",
+      textAlign: isLyricsAlign(config.lyricsAlign)
+        ? config.lyricsAlign
+        : "center",
       fontSize,
+      blockBackdrop: false,
     };
   }
+  const subtitleMode: EngineSubtitleMode =
+    config.lyricsStyle === "line"
+      ? "lyrics-line"
+      : config.lyricsStyle === "block"
+        ? "lyrics-block"
+        : "lyrics";
   return {
-    subtitleMode: "lyrics",
+    subtitleMode,
     textAlign: isLyricsAlign(config.lyricsAlign) ? config.lyricsAlign : "left",
     fontSize,
+    blockBackdrop:
+      subtitleMode === "lyrics-block" && Boolean(config.lyricsBlockBackdrop),
   };
 }

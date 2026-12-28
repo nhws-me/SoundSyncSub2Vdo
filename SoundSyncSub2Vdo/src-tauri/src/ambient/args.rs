@@ -15,6 +15,8 @@ pub struct AmbientJobSpec {
     pub text_align: Option<String>,
     #[serde(default)]
     pub font_size: Option<u32>,
+    #[serde(default)]
+    pub lyrics_block_backdrop: Option<bool>,
     pub active_color: String,
     pub active_opacity: f64,
     pub inactive_color: String,
@@ -80,6 +82,9 @@ pub fn append_job_style_args(cmd: &mut Command, job: &AmbientJobSpec, font_famil
     }
     if let Some(fs) = job.font_size.filter(|&v| v > 0) {
         cmd.args(["--font-size", &fs.clamp(32, 96).to_string()]);
+    }
+    if job.lyrics_block_backdrop == Some(true) {
+        cmd.arg("--lyrics-block-backdrop");
     }
 }
 
@@ -182,6 +187,7 @@ mod tests {
             subtitle_mode: None,
             text_align: None,
             font_size: None,
+            lyrics_block_backdrop: None,
             active_color: "#ffffff".into(),
             active_opacity: 0.72,
             inactive_color: "#605e60".into(),
@@ -236,5 +242,25 @@ mod tests {
         assert!(args.windows(2).any(|w| w == ["--intro-photo", "C:/covers/9x16.jpg"]));
         assert!(args.windows(2).any(|w| w == ["--intro-title-size", "132"]));
         assert!(args.windows(2).any(|w| w == ["--intro-speaker-size", "54"]));
+    }
+
+    #[test]
+    fn append_job_style_args_forwards_subtitle_mode_align_and_block_backdrop() {
+        let mut job = sample_job();
+        job.subtitle_mode = Some("lyrics-block".into());
+        job.text_align = Some("right".into());
+        job.font_size = Some(64);
+        job.lyrics_block_backdrop = Some(true);
+
+        let mut cmd = Command::new("python");
+        append_job_style_args(&mut cmd, &job, "sarabun", 45);
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(args.windows(2).any(|w| w == ["--subtitle-mode", "lyrics-block"]));
+        assert!(args.windows(2).any(|w| w == ["--text-align", "right"]));
+        assert!(args.windows(2).any(|w| w == ["--font-size", "64"]));
+        assert!(args.contains(&"--lyrics-block-backdrop".to_string()));
     }
 }

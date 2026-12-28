@@ -10,17 +10,25 @@ from PIL import Image
 from make_video import (
     RANDOM_THEME_INTERVAL_MAX_SECS,
     RANDOM_THEME_INTERVAL_MIN_SECS,
+    CinemaSubtitleRenderer,
+    Cue,
+    LyricsBlockRenderer,
     _theme_cycle_indices,
+    build_cue_layouts,
     build_full_cover_frame,
     build_photo_cycle_sequence,
     build_theme_cycle_starts,
+    composite_lyrics_arr,
     does_photo_match_aspect,
     find_thai_font,
     fit_title_lines,
+    group_cues_into_blocks,
     order_photos_for_video,
     order_transition_layouts,
     random_transition_motion,
     resolve_intro_layout,
+    resolve_subtitle_mode,
+    resolve_text_align,
     save_cover_image,
     select_body_photos,
     transition_motion_shift,
@@ -337,6 +345,127 @@ class CoverIntroTests(unittest.TestCase):
             self.assertTrue(png_path.exists())
             with Image.open(png_path) as loaded:
                 self.assertEqual(loaded.format, "PNG")
+
+
+class SubtitleAndLyricsModeTests(unittest.TestCase):
+    def test_resolve_subtitle_mode_and_text_align(self):
+        self.assertEqual(resolve_subtitle_mode("lyrics"), "lyrics")
+        self.assertEqual(resolve_subtitle_mode("lyrics-wave"), "lyrics")
+        self.assertEqual(resolve_subtitle_mode("lyrics-line"), "lyrics-line")
+        self.assertEqual(resolve_subtitle_mode("lyrics-block"), "lyrics-block")
+        self.assertEqual(resolve_subtitle_mode("subtitle"), "subtitle-static")
+        self.assertEqual(resolve_subtitle_mode("subtitle-static"), "subtitle-static")
+        self.assertEqual(resolve_subtitle_mode("subtitle-wave"), "subtitle-wave")
+        self.assertEqual(resolve_subtitle_mode("invalid"), "lyrics")
+
+        self.assertEqual(resolve_text_align("left", "short", "subtitle-static"), "left")
+        self.assertEqual(resolve_text_align("right", "long", "subtitle-wave"), "right")
+        self.assertEqual(resolve_text_align("", "long", "subtitle-static"), "center")
+        self.assertEqual(resolve_text_align("", "long", "lyrics"), "left")
+        self.assertEqual(resolve_text_align("", "vertical", "lyrics-block"), "center")
+
+    def test_cinema_subtitle_alignment_positions_left_center_right(self):
+        font_path = find_thai_font(None, "sarabun")
+        cues = [Cue(index=0, start=0.0, end=5.0, text="สวัสดี")]
+        centroids = {}
+        for align in ("left", "center", "right"):
+            renderer = CinemaSubtitleRenderer(
+                width=1280,
+                height=720,
+                mode="long",
+                cues=cues,
+                font_path=font_path,
+                font_size=48,
+                active_rgb=(255, 255, 255),
+                wave=False,
+                text_align=align,
+            )
+            bg = np.zeros((720, 1280, 3), dtype=np.uint8)
+            out = renderer.composite_arr(bg, 2.5)
+            bright_xs = np.where(out.mean(axis=2) > 150)[1]
+            self.assertGreater(len(bright_xs), 0)
+            centroids[align] = float(np.mean(bright_xs))
+
+        self.assertLess(centroids["left"], centroids["center"] - 150)
+        self.assertGreater(centroids["right"], centroids["center"] + 150)
+
+    def test_lyrics_line_lights_entire_active_cue_immediately_without_karaoke_dimming(self):
+        font_path = find_thai_font(None, "sarabun")
+        cues = [
+            Cue(index=0, start=0.0, end=4.0, text="ธรรมะเพื่อความสงบเย็นของจิตใจ"),
+            Cue(index=1, start=4.1, end=8.0, text="บรรทัดถัดไปที่ยังไม่ถึงเวลา"),
+        ]
+        layouts_wave = build_cue_layouts(
+            cues, font_path, 52, 800, 12, 48, use_gpu=False, lazy_cpu=False, crisp_active=False
+        )
+        layouts_line = build_cue_layouts(
+            cues, font_path, 52, 800, 12, 48, use_gpu=False, lazy_cpu=False, crisp_active=True
+        )
+        bg_wave = np.zeros((600, 800, 3), dtype=np.uint8)
+        bg_line = np.zeros((600, 800, 3), dtype=np.uint8)
+        # Right at cue start (t=0.05): karaoke dims the right side of the cue, whereas lyrics-line is 100% crisp
+        out_wave = composite_lyrics_arr(bg_wave, layouts_wave, 0.05, 0, 0, 800, 600, 0.35, karaoke=True)
+        out_line = composite_lyrics_arr(bg_line, layouts_line, 0.05, 0, 0, 800, 600, 0.35, karaoke=False)
+
+        # Active cue band around y=210 (focus_y_offset=0.35 * 600), inspect right half of text
+        right_half_wave = float(np.max(out_wave[150:270, 350:750]))
+        right_half_line = float(np.max(out_line[150:270, 350:750]))
+        self.assertGreater(right_half_line, 230.0)
+        self.assertGreater(right_half_line, right_half_wave + 40.0)
+
+    def test_group_cues_into_blocks_respects_max_lines_and_silence_splits(self):
+        font_path = find_thai_font(None, "sarabun")
+        # 10 short consecutive cues with a 3.5s silence gap between cue 2 and cue 3
+        cues = [
+            Cue(index=0, start=0.0, end=1.0, text="บรรทัด 1"),
+            Cue(index=1, start=1.1, end=2.0, text="บรรทัด 2"),
+            Cue(index=2, start=2.1, end=3.0, text="บรรทัด 3"),
+            # Silence gap of 3.5s -> must split early into a new block
+            Cue(index=3, start=6.5, end=7.5, text="บรรทัด 4"),
+            Cue(index=4, start=7.6, end=8.5, text="บรรทัด 5"),
+            Cue(index=5, start=8.6, end=9.5, text="บรรทัด 6"),
+            Cue(index=6, start=9.6, end=10.5, text="บรรทัด 7"),
+            Cue(index=7, start=10.6, end=11.5, text="บรรทัด 8"),
+            Cue(index=8, start=11.6, end=12.5, text="บรรทัด 9"),
+            Cue(index=9, start=12.6, end=13.5, text="บรรทัด 10"),
+        ]
+        pages = group_cues_into_blocks(
+            cues, font_path, 48, pane_w=900, pane_h=900, max_lines=6, silence_split_secs=2.0
+        )
+        self.assertGreaterEqual(len(pages), 3)
+        self.assertEqual(pages[0].cue_indices, [0, 1, 2])
+        self.assertEqual(pages[1].cue_indices, [3, 4, 5, 6, 7, 8])
+        self.assertEqual(pages[2].cue_indices, [9])
+        for p in pages:
+            self.assertLessEqual(p.total_lines, 6)
+
+    def test_lyrics_block_renderer_backdrop_and_clean_page_swap(self):
+        font_path = find_thai_font(None, "sarabun")
+        cues = [
+            Cue(index=0, start=0.0, end=2.0, text="หน้าแรก บรรทัดหนึ่ง"),
+            Cue(index=1, start=2.1, end=4.0, text="หน้าแรก บรรทัดสอง"),
+            # Long silence gap forces page 2
+            Cue(index=2, start=7.5, end=10.0, text="หน้าสอง เริ่มต้นใหม่"),
+        ]
+        plain = LyricsBlockRenderer(
+            cues=cues, font_path=font_path, font_size=48, text_align="center", backdrop=False
+        )
+        pill = LyricsBlockRenderer(
+            cues=cues, font_path=font_path, font_size=48, text_align="center", backdrop=True
+        )
+        base_bg = np.full((600, 900, 3), 180, dtype=np.uint8)
+
+        out_plain = plain.composite_arr(base_bg.copy(), 2.0, 0, 0, 900, 600)
+        out_pill = pill.composite_arr(base_bg.copy(), 2.0, 0, 0, 900, 600)
+        # Translucent dark rounded backdrop darkens the area around the centered text
+        self.assertLess(float(np.mean(out_pill[180:420, 150:750])), float(np.mean(out_plain[180:420, 150:750])) - 15.0)
+        # During silence gap between pages (t=5.5), canvas stays untouched
+        out_gap = pill.composite_arr(base_bg.copy(), 5.5, 0, 0, 900, 600)
+        self.assertTrue(np.array_equal(out_gap, base_bg))
+        # Page 2 renders cleanly at t=8.5
+        out_page2 = pill.composite_arr(base_bg.copy(), 8.5, 0, 0, 900, 600)
+        self.assertFalse(np.array_equal(out_page2, base_bg))
+        self.assertFalse(np.array_equal(out_page2, out_pill))
 
 
 if __name__ == "__main__":

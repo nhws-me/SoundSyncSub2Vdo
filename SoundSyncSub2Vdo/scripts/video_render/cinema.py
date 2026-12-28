@@ -31,6 +31,7 @@ class CinemaSubtitleRenderer:
         active_rgb: Tuple[int, int, int] = (255, 255, 255),
         active_opacity: float = 0.72,
         wave: bool = False,
+        text_align: str = "center",
     ):
         self.width = width
         self.height = height
@@ -40,6 +41,7 @@ class CinemaSubtitleRenderer:
         self.active_rgb = active_rgb
         self.active_opacity = max(0.1, min(1.0, active_opacity))
         self.wave = wave
+        self.text_align = text_align if text_align in ("left", "center", "right") else "center"
         self._last_cue_idx = 0
 
         if font_size is not None and font_size > 0:
@@ -128,20 +130,29 @@ class CinemaSubtitleRenderer:
         block_h = len(chosen_lines) * line_step
         pad_y = 28 if self.wave else 18
         spr_h = block_h + pad_y * 2
-        center_x = self.width // 2
+        side_margin = max(24, (self.width - self.max_text_w) // 2)
+        if self.text_align == "center":
+            draw_x = 0
+            align_kwargs = {"center_x": self.width // 2}
+        elif self.text_align == "right":
+            draw_x = side_margin
+            align_kwargs = {"align": "right", "right_x": self.width - side_margin}
+        else:
+            draw_x = side_margin
+            align_kwargs = {"align": "left"}
 
         if self.wave:
             raw_active = draw_lines_rgba(
                 self.width,
                 spr_h,
                 chosen_lines,
-                0,
+                draw_x,
                 pad_y,
                 line_step,
                 self.font_path,
                 chosen_px,
                 (*self.active_rgb, 255),
-                center_x=center_x,
+                **align_kwargs,
             )
             glow_layer = raw_active.filter(ImageFilter.GaussianBlur(radius=10.0))
             glow_layer.putalpha(
@@ -181,26 +192,26 @@ class CinemaSubtitleRenderer:
                 self.width,
                 spr_h,
                 chosen_lines,
-                0,
+                draw_x,
                 pad_y + 2,
                 line_step,
                 self.font_path,
                 chosen_px,
                 (0, 0, 0, 200),
-                center_x=center_x,
+                **align_kwargs,
             ).filter(ImageFilter.GaussianBlur(radius=2.5))
 
             text_img = draw_lines_rgba(
                 self.width,
                 spr_h,
                 chosen_lines,
-                0,
+                draw_x,
                 pad_y,
                 line_step,
                 self.font_path,
                 chosen_px,
                 (*self.active_rgb, 255),
-                center_x=center_x,
+                **align_kwargs,
             )
             combined = Image.alpha_composite(shadow_img, text_img)
             line_bands = []

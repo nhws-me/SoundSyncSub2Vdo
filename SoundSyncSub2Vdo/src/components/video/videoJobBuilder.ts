@@ -73,6 +73,9 @@ export function buildAspectJobFromState(
     theme: themes.join(",") || (fallbackDefaults ? "auto" : ""),
     subtitleMode: subArgs.subtitleMode,
     textAlign: subArgs.textAlign,
+    ...(subArgs.subtitleMode === "lyrics-block"
+      ? { lyricsBlockBackdrop: subArgs.blockBackdrop }
+      : {}),
     ...(subArgs.fontSize !== null ? { fontSize: subArgs.fontSize } : {}),
     ...style,
     ...(jobTitle ? { title: jobTitle } : {}),
