@@ -8,6 +8,15 @@ The version lives in `package.json` and is propagated to `src-tauri/Cargo.toml` 
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-28
+
+### Added
+- **Batch cover export & auto-save toggle (T-150)** — Unified cover image export (`Export Cover` / `Export All Covers`) with progress bar, cancel button, and persisted auto-save `.jpg` toggle in the Video output column.
+- **Unified subtitle/lyrics controls & new lyrics modes (T-151)** — Unified alignment (`left`/`center`/`right`) and style toggles across `lyrics` (`wave` / `line` / `block`) and `subtitle` (`static` / `wave`), plus optional dark translucent rounded backdrop for `lyrics-block`.
+
+### Changed
+- **Plain-language AI/system wording & 5-step install progress (T-149)** — Replaced raw sub-package setup logs with friendly 5-step progress (`ขั้นที่ 1/5`–`5/5`), plain-language engine/model labels in Thai & English (Settings, About, Align Panel), and human-readable error cause summaries.
+
 ## [2.2.2] — 2026-12-28
 
 ## [2.2.1] — 2026-12-28
