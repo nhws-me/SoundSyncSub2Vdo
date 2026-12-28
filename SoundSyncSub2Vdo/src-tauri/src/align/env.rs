@@ -1,4 +1,5 @@
-use super::uv_setup::{emit_progress, run_streaming, setup_managed_python_env};
+use super::progress::{format_python_error_detail, format_step, summarize_setup_error};
+use super::uv_setup::{emit_progress, run_step_streaming, setup_managed_python_env};
 use super::{managed_env_root, resolve_python, CtcEnvStatus, WhisperCheckResult};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -31,7 +32,11 @@ try:
         _w = torch.zeros(1, 1, 3, device="cuda")
         _ = torch.nn.functional.conv1d(_x, _w)
     python_ok = True
-    python_detail = f"Python + PyTorch {torch.__version__}" + (" (CUDA)" if cuda else " (CPU)")
+    python_detail = (
+        f"พร้อมใช้งาน · ระบบประมวลผลด้วยการ์ดจอ (PyTorch GPU {torch.__version__})"
+        if cuda
+        else f"พร้อมใช้งาน · ระบบประมวลผลด้วยซีพียู (PyTorch CPU {torch.__version__})"
+    )
 except Exception as e:
     python_detail = str(e)
 
@@ -61,13 +66,19 @@ print(json.dumps({
                 let line = stdout.lines().last().unwrap_or("").trim();
                 let v: serde_json::Value = serde_json::from_str(line)
                     .map_err(|e| format!("failed to parse check_ctc_env: {e} ({line})"))?;
+                let python_ok = v.get("pythonOk").and_then(|x| x.as_bool()).unwrap_or(false);
+                let raw_detail = v
+                    .get("pythonDetail")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("");
+                let python_detail = if python_ok {
+                    raw_detail.to_string()
+                } else {
+                    format_python_error_detail(raw_detail)
+                };
                 Ok(CtcEnvStatus {
-                    python_ok: v.get("pythonOk").and_then(|x| x.as_bool()).unwrap_or(false),
-                    python_detail: v
-                        .get("pythonDetail")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("")
-                        .to_string(),
+                    python_ok,
+                    python_detail,
                     cuda: v.get("cuda").and_then(|x| x.as_bool()).unwrap_or(false),
                     model_ready: v
                         .get("modelReady")
@@ -83,7 +94,9 @@ print(json.dumps({
             }
             Ok(o) => Ok(CtcEnvStatus {
                 python_ok: false,
-                python_detail: String::from_utf8_lossy(&o.stderr).trim().to_string(),
+                python_detail: format_python_error_detail(
+                    &String::from_utf8_lossy(&o.stderr).trim().to_string(),
+                ),
                 cuda: false,
                 model_ready: false,
                 model_path: String::new(),
@@ -91,7 +104,9 @@ print(json.dumps({
             }),
             Err(e) => Ok(CtcEnvStatus {
                 python_ok: false,
-                python_detail: format!("ไม่พบ {py}: {e}"),
+                python_detail: format!(
+                    "ไม่พบโปรแกรมประมวลผลในเครื่อง — กรุณากด “ติดตั้งทั้งหมดอัตโนมัติ” ({py}: {e})"
+                ),
                 cuda: false,
                 model_ready: false,
                 model_path: String::new(),
@@ -106,29 +121,27 @@ print(json.dumps({
 async fn download_ctc_model_with_python(app: &AppHandle, py: String) -> Result<(), String> {
     let app_c = app.clone();
     tokio::task::spawn_blocking(move || {
-        emit_progress(
-            &app_c,
-            "กำลังเตรียมดาวน์โหลดโมเดล CTC Forced Aligner (~1.17 GB)…",
-        );
+        let title = "ดาวน์โหลดโมเดลจับเวลาซับ (MMS-300M)";
+        emit_progress(&app_c, format_step(5, title, "กำลังเตรียมดาวน์โหลด (~1.17 GB)…"));
         let script = r#"
 import os, sys
 from huggingface_hub import snapshot_download
 local_dir = os.path.expanduser("~/.cache/huggingface/mms-300m-1130-forced-aligner")
 os.makedirs(local_dir, exist_ok=True)
-sys.stderr.write("กำลังดาวน์โหลดไฟล์โมเดลจาก Hugging Face…\n")
+sys.stderr.write("กำลังดาวน์โหลดโมเดลจากเซิร์ฟเวอร์…\n")
 sys.stderr.flush()
 snapshot_download(repo_id="MahmoudAshraf/mms-300m-1130-forced-aligner", local_dir=local_dir)
-sys.stderr.write("ดาวน์โหลดโมเดลเสร็จสมบูรณ์\n")
+sys.stderr.write("ดาวน์โหลดเสร็จสมบูรณ์\n")
 sys.stderr.flush()
 "#;
         let mut cmd = Command::new(&py);
         cmd.args(["-c", script]);
-        run_streaming(&app_c, &mut cmd, "ดาวน์โหลดโมเดลซิงค์ซับ")?;
-        emit_progress(&app_c, "ดาวน์โหลดโมเดลเสร็จสมบูรณ์");
+        run_step_streaming(&app_c, &mut cmd, 5, title)?;
+        emit_progress(&app_c, format_step(5, title, "เสร็จแล้ว"));
         Ok::<(), String>(())
     })
     .await
-    .map_err(|e| format!("download_ctc_model task failed: {e}"))?
+    .map_err(|e| summarize_setup_error("ขั้นที่ 5/5 · ดาวน์โหลดโมเดลจับเวลาซับ (MMS-300M)", &e.to_string()))?
 }
 
 #[tauri::command]
@@ -165,7 +178,10 @@ pub async fn setup_ctc_all_in_one(
     let initial = check_ctc_env(python_path.clone()).await?;
 
     let active_py = if initial.python_ok {
-        emit_progress(&app, "พบ Python และ PyTorch พร้อมอยู่แล้ว — ข้ามขั้นตอนติดตั้ง Python");
+        emit_progress(
+            &app,
+            format_step(1, "เตรียมระบบประมวลผล (ขั้นตอนที่ 1–4)", "พร้อมอยู่แล้ว — ข้ามไปขั้นตอนที่ 5"),
+        );
         resolve_python(&python_path)
     } else {
         let venv_py = setup_managed_python_env(&app, &root).await?;
@@ -173,25 +189,31 @@ pub async fn setup_ctc_all_in_one(
     };
 
     // Download the model if missing, or verify/re-download when user explicitly triggered
-    // setup while both Python and model were already ready.
+    // setup while both engine and model were already ready.
     if !initial.model_ready || (initial.python_ok && initial.model_ready) {
         download_ctc_model_with_python(&app, active_py.clone()).await?;
     } else {
-        emit_progress(&app, "พบโมเดลซิงค์ซับพร้อมอยู่แล้ว — ข้ามการดาวน์โหลดโมเดล");
+        emit_progress(
+            &app,
+            format_step(5, "โมเดลจับเวลาซับ (MMS-300M)", "พร้อมอยู่แล้ว — ข้ามขั้นตอน"),
+        );
     }
 
     emit_progress(&app, "กำลังตรวจสอบความพร้อมหลังติดตั้ง…");
     let final_status = check_ctc_env(active_py).await?;
     if !final_status.python_ok {
-        return Err(format!(
-            "ติดตั้งเสร็จแล้วแต่ยังโหลด PyTorch/ไลบรารีไม่ได้: {}",
-            final_status.python_detail
+        return Err(summarize_setup_error(
+            "ตรวจสอบระบบหลังติดตั้ง",
+            &final_status.python_detail,
         ));
     }
     if !final_status.model_ready {
-        return Err("ดาวน์โหลดโมเดลไม่สมบูรณ์ — ไม่พบไฟล์น้ำหนักโมเดล".to_string());
+        return Err(
+            "ติดตั้งโมเดลจับเวลาซับ (MMS-300M) ไม่สมบูรณ์ — ไม่พบไฟล์โมเดล กรุณากดลองใหม่อีกครั้ง"
+                .to_string(),
+        );
     }
-    emit_progress(&app, "ติดตั้งระบบและโมเดลซิงค์ซับเสร็จสมบูรณ์พร้อมใช้งาน!");
+    emit_progress(&app, "ติดตั้งเสร็จสมบูรณ์ — ระบบและโมเดลจับเวลาซับ (MMS-300M) พร้อมใช้งานแล้ว!");
     Ok(final_status)
 }
 

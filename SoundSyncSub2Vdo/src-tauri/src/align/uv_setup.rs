@@ -1,3 +1,4 @@
+use super::progress::{format_friendly_line, format_step, summarize_setup_error};
 use super::{managed_venv_dir_from, managed_venv_python_from};
 use futures_util::StreamExt;
 use std::collections::VecDeque;
@@ -123,30 +124,33 @@ async fn ensure_uv(app: &AppHandle, root: &Path) -> Result<PathBuf, String> {
 
     if !cfg!(target_os = "windows") {
         return Err(
-            "ไม่พบคำสั่ง uv บนระบบ กรุณาติดตั้ง uv (https://docs.astral.sh/uv/) หรือระบุตำแหน่ง Python เอง"
+            "ไม่พบตัวช่วยติดตั้งอัตโนมัติ (uv) บนเครื่องนี้ กรุณาติดตั้ง uv หรือระบุตำแหน่งโปรแกรมประมวลผลเอง"
                 .to_string(),
         );
     }
 
     std::fs::create_dir_all(&bin_dir)
-        .map_err(|e| format!("cannot create {}: {e}", bin_dir.display()))?;
+        .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?;
 
-    emit_progress(app, "กำลังดาวน์โหลดตัวจัดการ Python (uv)…");
+    emit_progress(
+        app,
+        format_step(1, "เตรียมตัวช่วยติดตั้งอัตโนมัติ (uv)", "กำลังดาวน์โหลด…"),
+    );
 
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(30))
         .timeout(Duration::from_secs(600))
         .user_agent("SoundSyncSub2Vdo-Setup")
         .build()
-        .map_err(|e| format!("cannot create HTTP client: {e}"))?;
+        .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?;
 
     let resp = client
         .get(WINDOWS_UV_ZIP_URL)
         .send()
         .await
-        .map_err(|e| format!("ดาวน์โหลด uv ไม่สำเร็จ (เครือข่าย): {e}"))?
+        .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?
         .error_for_status()
-        .map_err(|e| format!("เซิร์ฟเวอร์ดาวน์โหลด uv ส่งข้อผิดพลาด: {e}"))?;
+        .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?;
 
     let total_bytes = resp.content_length();
     let part_path = bin_dir.join("uv-download.zip.part");
@@ -155,16 +159,17 @@ async fn ensure_uv(app: &AppHandle, root: &Path) -> Result<PathBuf, String> {
     let dl_res: Result<(), String> = async {
         let mut out = std::io::BufWriter::new(
             std::fs::File::create(&part_path)
-                .map_err(|e| format!("cannot create temp uv zip: {e}"))?,
+                .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?,
         );
         let mut stream = resp.bytes_stream();
         let mut downloaded: u64 = 0;
         let mut last_emit = Instant::now() - Duration::from_secs(1);
 
         while let Some(chunk) = stream.next().await {
-            let bytes = chunk.map_err(|e| format!("ดาวน์โหลด uv ถูกขัดจังหวะ: {e}"))?;
+            let bytes = chunk
+                .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?;
             out.write_all(&bytes)
-                .map_err(|e| format!("เขียนไฟล์ uv ไม่สำเร็จ: {e}"))?;
+                .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?;
             downloaded += bytes.len() as u64;
 
             if last_emit.elapsed() >= Duration::from_millis(200) {
@@ -174,16 +179,27 @@ async fn ensure_uv(app: &AppHandle, root: &Path) -> Result<PathBuf, String> {
                     let pct = ((downloaded as f64 / tot as f64) * 100.0).clamp(0.0, 100.0);
                     emit_progress(
                         app,
-                        format!("กำลังดาวน์โหลด uv… {mb:.1} / {tot_mb:.1} MB ({pct:.0}%)"),
+                        format_step(
+                            1,
+                            "เตรียมตัวช่วยติดตั้งอัตโนมัติ (uv)",
+                            &format!("กำลังดาวน์โหลด… ({mb:.1} / {tot_mb:.1} MB · {pct:.0}%)"),
+                        ),
                     );
                 } else {
-                    emit_progress(app, format!("กำลังดาวน์โหลด uv… {mb:.1} MB"));
+                    emit_progress(
+                        app,
+                        format_step(
+                            1,
+                            "เตรียมตัวช่วยติดตั้งอัตโนมัติ (uv)",
+                            &format!("กำลังดาวน์โหลด… ({mb:.1} MB)"),
+                        ),
+                    );
                 }
                 last_emit = Instant::now();
             }
         }
         out.flush()
-            .map_err(|e| format!("บันทึกไฟล์ uv ไม่สำเร็จ: {e}"))?;
+            .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?;
         Ok(())
     }
     .await;
@@ -193,21 +209,28 @@ async fn ensure_uv(app: &AppHandle, root: &Path) -> Result<PathBuf, String> {
         return Err(err);
     }
 
-    emit_progress(app, "กำลังแตกไฟล์ uv.exe…");
+    emit_progress(
+        app,
+        format_step(1, "เตรียมตัวช่วยติดตั้งอัตโนมัติ (uv)", "กำลังแตกไฟล์…"),
+    );
     let zip_clone = part_path.clone();
     let dir_clone = bin_dir.clone();
     let extracted = tokio::task::spawn_blocking(move || extract_uv_binary(&zip_clone, &dir_clone))
         .await
-        .map_err(|e| format!("uv extract task failed: {e}"))?;
+        .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?;
     let _ = std::fs::remove_file(&part_path);
-    let uv_path = extracted?;
+    let uv_path = extracted
+        .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e))?;
 
     let verify_path = uv_path.clone();
     let ok = tokio::task::spawn_blocking(move || verify_command_runs(&verify_path, &["--version"]))
         .await
-        .map_err(|e| format!("uv verify task failed: {e}"))?;
+        .map_err(|e| summarize_setup_error("ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)", &e.to_string()))?;
     if !ok {
-        return Err("แตกไฟล์ uv.exe แล้วแต่ไม่สามารถรันตรวจสอบเวอร์ชันได้".to_string());
+        return Err(summarize_setup_error(
+            "ขั้นที่ 1/5 · เตรียมตัวช่วยติดตั้ง (uv)",
+            "uv --version failed after extraction",
+        ));
     }
     Ok(uv_path)
 }
@@ -263,11 +286,15 @@ if torch.cuda.is_available():
         .unwrap_or(false)
 }
 
-pub(crate) fn run_streaming(
+/// Run a subprocess while emitting friendly 5-step progress messages
+/// (never exposing raw sub-package names like `sympy`, `cublas`, or `triton`).
+pub(crate) fn run_step_streaming(
     app: &AppHandle,
     cmd: &mut Command,
-    stage_label: &str,
+    step: u8,
+    step_title: &str,
 ) -> Result<(), String> {
+    let stage_label = format!("ขั้นที่ {step}/5 · {step_title}");
     crate::no_window(cmd);
     let mut child = cmd
         .env("NO_COLOR", "1")
@@ -276,10 +303,11 @@ pub(crate) fn run_streaming(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("{stage_label}: ไม่สามารถเรียกโปรแกรมได้ ({e})"))?;
+        .map_err(|e| summarize_setup_error(&stage_label, &e.to_string()))?;
 
     let mut tail: VecDeque<String> = VecDeque::with_capacity(16);
     let mut last_emit = Instant::now() - Duration::from_secs(1);
+    let mut last_msg = String::new();
 
     if let Some(stderr) = child.stderr.take() {
         let reader = BufReader::new(stderr);
@@ -294,9 +322,10 @@ pub(crate) fn run_streaming(
             }
             tail.push_back(trimmed.to_string());
 
-            if last_emit.elapsed() >= Duration::from_millis(200) {
-                let short: String = trimmed.chars().take(120).collect();
-                emit_progress(app, format!("{stage_label}: {short}"));
+            let msg = format_friendly_line(step, step_title, trimmed);
+            if msg != last_msg || last_emit.elapsed() >= Duration::from_millis(250) {
+                emit_progress(app, msg.clone());
+                last_msg = msg;
                 last_emit = Instant::now();
             }
         }
@@ -304,77 +333,86 @@ pub(crate) fn run_streaming(
 
     let status = child
         .wait()
-        .map_err(|e| format!("{stage_label}: รอผลการทำงานล้มเหลว ({e})"))?;
+        .map_err(|e| summarize_setup_error(&stage_label, &e.to_string()))?;
     if !status.success() {
         let detail = tail.into_iter().collect::<Vec<_>>().join("\n");
-        return Err(if detail.is_empty() {
-            format!("{stage_label} ไม่สำเร็จ (exit {})", status)
+        let raw = if detail.is_empty() {
+            format!("exit {status}")
         } else {
-            format!("{stage_label} ไม่สำเร็จ:\n{detail}")
-        });
+            detail
+        };
+        return Err(summarize_setup_error(&stage_label, &raw));
     }
     Ok(())
 }
 
 /// Ensure `uv`, an isolated Python 3.12 venv, PyTorch (CUDA or CPU), and
-/// alignment packages (`transformers`, `uroman`, `huggingface_hub`) are ready.
+/// alignment/transcription libraries are ready (Steps 1–4 of 5).
 pub(crate) async fn setup_managed_python_env(
     app: &AppHandle,
     root: &Path,
 ) -> Result<PathBuf, String> {
     let uv_bin = ensure_uv(app, root).await?;
+    emit_progress(
+        app,
+        format_step(1, "เตรียมตัวช่วยติดตั้งอัตโนมัติ (uv)", "พร้อมใช้งานแล้ว"),
+    );
+
     let venv_dir = managed_venv_dir_from(root);
     let venv_py = managed_venv_python_from(root);
     let venv_py_str = venv_py.to_string_lossy().into_owned();
 
-    // 1. Create isolated Python 3.12 venv if not already working.
+    // Step 2/5: Create isolated Python 3.12 environment if not already working.
     let venv_ready = {
         let vp = venv_py.clone();
         tokio::task::spawn_blocking(move || {
             vp.is_file() && verify_command_runs(&vp, &["--version"])
         })
         .await
-        .map_err(|e| format!("venv check task failed: {e}"))?
+        .map_err(|e| summarize_setup_error("ขั้นที่ 2/5 · เตรียมสภาพแวดล้อมประมวลผล (Python 3.12)", &e.to_string()))?
     };
 
     if !venv_ready {
-        emit_progress(app, "กำลังสร้างสภาพแวดล้อม Python 3.12 (uv venv)…");
+        let title = "เตรียมสภาพแวดล้อมประมวลผล (Python 3.12)";
+        emit_progress(app, format_step(2, title, "กำลังเตรียมพื้นที่…"));
         let app_c = app.clone();
         let uv_c = uv_bin.clone();
         let dir_c = venv_dir.clone();
         tokio::task::spawn_blocking(move || {
             let mut cmd = Command::new(&uv_c);
             cmd.args(["venv", "--python", "3.12", "--clear"]).arg(&dir_c);
-            run_streaming(&app_c, &mut cmd, "สร้าง Python 3.12 venv")
+            run_step_streaming(&app_c, &mut cmd, 2, title)
         })
         .await
-        .map_err(|e| format!("uv venv task failed: {e}"))??;
+        .map_err(|e| summarize_setup_error("ขั้นที่ 2/5 · เตรียมสภาพแวดล้อมประมวลผล (Python 3.12)", &e.to_string()))??;
     } else {
-        emit_progress(app, "พบ Python 3.12 venv เดิมอยู่แล้ว — ตรวจสอบไลบรารี…");
+        emit_progress(
+            app,
+            format_step(2, "เตรียมสภาพแวดล้อมประมวลผล (Python 3.12)", "พร้อมอยู่แล้ว — ข้ามขั้นตอน"),
+        );
     }
 
-    // 2. Install PyTorch + torchaudio (auto-detect NVIDIA CUDA vs CPU) if missing
-    //    or if the installed PyTorch CUDA kernels are incompatible with the GPU (e.g. RTX 50-series sm_120).
+    // Step 3/5: Install PyTorch + torchaudio (auto-detect NVIDIA GPU vs CPU).
     let torch_ready = {
         let py_c = venv_py_str.clone();
         tokio::task::spawn_blocking(move || probe_torch_working(&py_c))
             .await
-            .map_err(|e| format!("torch probe task failed: {e}"))?
+            .map_err(|e| summarize_setup_error("ขั้นที่ 3/5 · ตรวจสอบระบบประมวลผล (PyTorch)", &e.to_string()))?
     };
 
     if !torch_ready {
         let has_cuda = tokio::task::spawn_blocking(detect_nvidia_gpu)
             .await
-            .map_err(|e| format!("gpu detect task failed: {e}"))?;
-        let (index_url, label) = if has_cuda {
+            .map_err(|e| summarize_setup_error("ขั้นที่ 3/5 · ตรวจสอบการ์ดจอ", &e.to_string()))?;
+        let (index_url, title) = if has_cuda {
             (
                 PYTORCH_CUDA_INDEX,
-                "ตรวจพบการ์ดจอ NVIDIA — กำลังติดตั้ง PyTorch (CUDA 12.8)",
+                "ระบบประมวลผลด้วยการ์ดจอ (PyTorch GPU)",
             )
         } else {
-            (PYTORCH_CPU_INDEX, "กำลังติดตั้ง PyTorch (CPU)")
+            (PYTORCH_CPU_INDEX, "ระบบประมวลผลด้วยซีพียู (PyTorch CPU)")
         };
-        emit_progress(app, format!("{label}…"));
+        emit_progress(app, format_step(3, title, "กำลังดาวน์โหลด…"));
         let app_c = app.clone();
         let uv_c = uv_bin.clone();
         let py_c = venv_py_str.clone();
@@ -391,13 +429,18 @@ pub(crate) async fn setup_managed_python_env(
                 "torch",
                 "torchaudio",
             ]);
-            run_streaming(&app_c, &mut cmd, label)
+            run_step_streaming(&app_c, &mut cmd, 3, title)
         })
         .await
-        .map_err(|e| format!("torch install task failed: {e}"))??;
+        .map_err(|e| summarize_setup_error(&format!("ขั้นที่ 3/5 · {title}"), &e.to_string()))??;
+    } else {
+        emit_progress(
+            app,
+            format_step(3, "ระบบประมวลผล (PyTorch)", "พร้อมอยู่แล้ว — ข้ามขั้นตอน"),
+        );
     }
 
-    // 3. Install transformers, uroman, huggingface_hub, google-genai if missing.
+    // Step 4/5: Install supporting AI libraries (transformers, uroman, huggingface_hub, google-genai).
     let libs_ready = {
         let py_c = venv_py_str.clone();
         tokio::task::spawn_blocking(move || {
@@ -407,12 +450,12 @@ pub(crate) async fn setup_managed_python_env(
             )
         })
         .await
-        .map_err(|e| format!("libs probe task failed: {e}"))?
+        .map_err(|e| summarize_setup_error("ขั้นที่ 4/5 · ตรวจสอบชุดคำสั่งเสริม (AI & Gemini)", &e.to_string()))?
     };
 
     if !libs_ready {
-        let label = "กำลังติดตั้ง transformers, uroman, huggingface_hub, google-genai";
-        emit_progress(app, format!("{label}…"));
+        let title = "ติดตั้งชุดคำสั่งเสริม (AI & Gemini)";
+        emit_progress(app, format_step(4, title, "กำลังติดตั้ง…"));
         let app_c = app.clone();
         let uv_c = uv_bin.clone();
         let py_c = venv_py_str.clone();
@@ -428,10 +471,15 @@ pub(crate) async fn setup_managed_python_env(
                 "huggingface_hub",
                 "google-genai",
             ]);
-            run_streaming(&app_c, &mut cmd, label)
+            run_step_streaming(&app_c, &mut cmd, 4, title)
         })
         .await
-        .map_err(|e| format!("libs install task failed: {e}"))??;
+        .map_err(|e| summarize_setup_error(&format!("ขั้นที่ 4/5 · {title}"), &e.to_string()))??;
+    } else {
+        emit_progress(
+            app,
+            format_step(4, "ชุดคำสั่งเสริม (AI & Gemini)", "พร้อมอยู่แล้ว — ข้ามขั้นตอน"),
+        );
     }
 
     Ok(venv_py)
@@ -446,7 +494,7 @@ pub(crate) async fn ensure_google_genai(app: &AppHandle, py: &str) -> Result<(),
         probe_python_modules(&py_check, &["google.genai"])
     })
     .await
-    .map_err(|e| format!("google-genai check failed: {e}"))?;
+    .map_err(|e| format!("ตรวจสอบชุดคำสั่งระบบถอดเสียง (Gemini) ไม่สำเร็จ: {e}"))?;
 
     if has_genai {
         return Ok(());
@@ -458,15 +506,15 @@ pub(crate) async fn ensure_google_genai(app: &AppHandle, py: &str) -> Result<(),
 
     if !is_managed {
         return Err(format!(
-            "Python ({py}) ยังไม่ได้ติดตั้งแพ็กเกจ google-genai — กรุณารัน: \"{py}\" -m pip install google-genai"
+            "ยังไม่ได้ติดตั้งชุดคำสั่งสำหรับระบบถอดเสียง (Gemini) — กรุณารัน: \"{py}\" -m pip install google-genai"
         ));
     }
 
     let root = super::managed_env_root()
-        .ok_or_else(|| "ไม่สามารถระบุโฟลเดอร์ AppData สำหรับติดตั้ง google-genai ได้".to_string())?;
+        .ok_or_else(|| "ไม่สามารถระบุโฟลเดอร์สำหรับติดตั้งชุดคำสั่งเสริม (Gemini) ได้".to_string())?;
     let _ = app.emit(
         "align-progress",
-        "กำลังติดตั้งแพ็กเกจ Google Gemini (google-genai) เพิ่มเติม…",
+        "กำลังติดตั้งชุดคำสั่งเสริมสำหรับระบบถอดเสียง (Gemini)…",
     );
     let uv_bin = ensure_uv(app, &root).await?;
     let app_c = app.clone();
@@ -474,10 +522,10 @@ pub(crate) async fn ensure_google_genai(app: &AppHandle, py: &str) -> Result<(),
     tokio::task::spawn_blocking(move || {
         let mut cmd = Command::new(&uv_bin);
         cmd.args(["pip", "install", "--python", &py_c, "google-genai"]);
-        run_streaming(&app_c, &mut cmd, "ติดตั้ง google-genai")
+        run_step_streaming(&app_c, &mut cmd, 4, "ติดตั้งชุดคำสั่งเสริม (Gemini)")
     })
     .await
-    .map_err(|e| format!("google-genai install task failed: {e}"))??;
+    .map_err(|e| summarize_setup_error("ขั้นที่ 4/5 · ติดตั้งชุดคำสั่งเสริม (Gemini)", &e.to_string()))??;
     Ok(())
 }
 

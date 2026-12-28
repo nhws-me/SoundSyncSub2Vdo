@@ -77,7 +77,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     ],
     [t("about.ffmpeg"), env.ffmpeg ?? t("about.unavailable")],
     [
-      "Python & PyTorch",
+      t("about.engine"),
       ctcEnv
         ? ctcEnv.pythonOk
           ? ctcEnv.pythonDetail
@@ -88,7 +88,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
       t("about.alignModel"),
       ctcEnv
         ? ctcEnv.modelReady
-          ? `mms-300m-1130-forced-aligner (${ctcEnv.modelSizeMb} MB)`
+          ? t("about.alignModelReady", { size: ctcEnv.modelSizeMb })
           : t("about.alignModelMissing")
         : t("about.checking"),
     ],

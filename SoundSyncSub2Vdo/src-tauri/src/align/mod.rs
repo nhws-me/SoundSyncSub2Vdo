@@ -1,6 +1,7 @@
 mod ctc;
 mod env;
 mod gemini_transcribe;
+mod progress;
 mod silence;
 mod uv_setup;
 mod whisper;

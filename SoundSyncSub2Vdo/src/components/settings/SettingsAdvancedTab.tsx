@@ -177,12 +177,11 @@ export function SettingsAdvancedTab({
         <div className="muted" style={{ fontSize: "var(--fs-sm)", lineHeight: 1.7 }}>
           <div>
             • <strong>{t("settings.advModelTxt")}</strong>{" "}
-            <code>MahmoudAshraf/mms-300m-1130-forced-aligner</code>
+            {t("about.alignModel")} (MMS-300M)
           </div>
           <div>
             • <strong>{t("settings.advModelApi")}</strong>{" "}
-            <code>gemini-transcribe-1</code> +{" "}
-            <code>mms-300m-1130-forced-aligner</code>
+            Gemini + MMS-300M
           </div>
         </div>
       </div>
@@ -225,7 +224,7 @@ export function SettingsAdvancedTab({
                 <AlertCircle size={15} style={{ color: "var(--err)" }} />
               )}
               <span>
-                <strong>Python &amp; PyTorch:</strong>{" "}
+                <strong>{t("settings.advEngineLabel")}</strong>{" "}
                 {ctcEnv.pythonDetail || t("settings.advNotFound")}
               </span>
             </div>
@@ -279,7 +278,7 @@ export function SettingsAdvancedTab({
       >
         <strong>{t("settings.advSec4")}</strong>
         <label>
-          <span>Gemini API Key</span>
+          <span>{t("settings.advGeminiKeyLabel")}</span>
           <span className="field-row">
             <span className="input-with-button" style={{ flex: 1 }}>
               <input
