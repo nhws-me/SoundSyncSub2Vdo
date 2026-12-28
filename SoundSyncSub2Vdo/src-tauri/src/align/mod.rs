@@ -2,14 +2,17 @@ mod ctc;
 mod env;
 mod gemini_transcribe;
 mod silence;
+mod uv_setup;
 mod whisper;
 
 use crate::audio;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Manager};
 
 pub use ctc::*;
 pub use env::*;
@@ -18,6 +21,64 @@ pub use whisper::*;
 
 pub(crate) const HTTP_TIMEOUT: Duration = Duration::from_secs(900);
 pub(crate) static ALIGN_CANCELLED: AtomicBool = AtomicBool::new(false);
+static MANAGED_ENV_ROOT: OnceLock<PathBuf> = OnceLock::new();
+
+/// Register the app data directory at boot so `resolve_python` and the
+/// all-in-one `uv` setup know where the managed venv and `uv` binary live.
+pub fn init_env_dir(app: &AppHandle) {
+    if let Ok(dir) = app.path().app_data_dir() {
+        let _ = MANAGED_ENV_ROOT.set(dir);
+    }
+}
+
+pub(crate) fn managed_env_root() -> Option<PathBuf> {
+    MANAGED_ENV_ROOT.get().cloned()
+}
+
+pub(crate) fn managed_venv_dir_from(root: &Path) -> PathBuf {
+    root.join("align-venv")
+}
+
+pub(crate) fn managed_venv_python_from(root: &Path) -> PathBuf {
+    let venv = managed_venv_dir_from(root);
+    if cfg!(windows) {
+        venv.join("Scripts").join("python.exe")
+    } else {
+        venv.join("bin").join("python")
+    }
+}
+
+pub(crate) fn managed_venv_python() -> Option<PathBuf> {
+    managed_env_root().map(|root| managed_venv_python_from(&root))
+}
+
+pub(crate) fn is_default_python_spec(python_path: &str) -> bool {
+    let trimmed = python_path.trim();
+    trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("python")
+        || trimmed.eq_ignore_ascii_case("python3")
+        || trimmed.eq_ignore_ascii_case("python.exe")
+}
+
+pub(crate) fn resolve_python_with_managed(
+    python_path: &str,
+    managed_py: Option<&Path>,
+) -> String {
+    let trimmed = python_path.trim();
+    if is_default_python_spec(trimmed) {
+        if let Some(mp) = managed_py {
+            if mp.is_file() {
+                return mp.to_string_lossy().into_owned();
+            }
+        }
+        return if trimmed.is_empty() {
+            "python".to_string()
+        } else {
+            trimmed.to_string()
+        };
+    }
+    trimmed.to_string()
+}
 
 #[tauri::command]
 pub fn cancel_alignment() {
@@ -34,11 +95,8 @@ pub(crate) async fn wait_for_alignment_cancel() {
 }
 
 pub(crate) fn resolve_python(python_path: &str) -> String {
-    if python_path.trim().is_empty() {
-        "python".to_string()
-    } else {
-        python_path.trim().to_string()
-    }
+    let managed = managed_venv_python();
+    resolve_python_with_managed(python_path, managed.as_deref())
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

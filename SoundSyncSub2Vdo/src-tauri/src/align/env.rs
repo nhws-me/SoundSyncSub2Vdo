@@ -1,6 +1,17 @@
-use super::{resolve_python, CtcEnvStatus, WhisperCheckResult};
+use super::uv_setup::{emit_progress, run_streaming, setup_managed_python_env};
+use super::{managed_env_root, resolve_python, CtcEnvStatus, WhisperCheckResult};
 use std::process::Command;
-use tauri::{AppHandle, Emitter};
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{AppHandle, Manager};
+
+static CTC_SETUP_RUNNING: AtomicBool = AtomicBool::new(false);
+
+struct SetupFlagGuard;
+impl Drop for SetupFlagGuard {
+    fn drop(&mut self) {
+        CTC_SETUP_RUNNING.store(false, Ordering::SeqCst);
+    }
+}
 
 #[tauri::command]
 pub async fn check_ctc_env(python_path: String) -> Result<CtcEnvStatus, String> {
@@ -13,8 +24,12 @@ python_ok = False
 python_detail = ""
 cuda = False
 try:
-    import torch, torchaudio.functional, transformers, uroman
+    import torch, torchaudio.functional, transformers, uroman, google.genai
     cuda = bool(torch.cuda.is_available())
+    if cuda:
+        _x = torch.zeros(1, 1, 16, device="cuda")
+        _w = torch.zeros(1, 1, 3, device="cuda")
+        _ = torch.nn.functional.conv1d(_x, _w)
     python_ok = True
     python_detail = f"Python + PyTorch {torch.__version__}" + (" (CUDA)" if cuda else " (CPU)")
 except Exception as e:
@@ -88,17 +103,11 @@ print(json.dumps({
     .map_err(|e| format!("check_ctc_env task failed: {e}"))?
 }
 
-#[tauri::command]
-pub async fn download_ctc_model(
-    app: AppHandle,
-    python_path: String,
-) -> Result<CtcEnvStatus, String> {
-    let py = resolve_python(&python_path);
-
-    let py_dl = py.clone();
+async fn download_ctc_model_with_python(app: &AppHandle, py: String) -> Result<(), String> {
+    let app_c = app.clone();
     tokio::task::spawn_blocking(move || {
-        let _ = app.emit(
-            "ctc-download-progress",
+        emit_progress(
+            &app_c,
             "กำลังเตรียมดาวน์โหลดโมเดล CTC Forced Aligner (~1.17 GB)…",
         );
         let script = r#"
@@ -112,27 +121,78 @@ snapshot_download(repo_id="MahmoudAshraf/mms-300m-1130-forced-aligner", local_di
 sys.stderr.write("ดาวน์โหลดโมเดลเสร็จสมบูรณ์\n")
 sys.stderr.flush()
 "#;
-        let mut cmd = Command::new(&py_dl);
-        crate::no_window(&mut cmd);
-        let out = cmd
-            .env("PYTHONUTF8", "1")
-            .env("PYTHONIOENCODING", "utf-8")
-            .args(["-c", script])
-            .output()
-            .map_err(|e| format!("cannot launch {py_dl}: {e}"))?;
-        if !out.status.success() {
-            return Err(format!(
-                "ดาวน์โหลดโมเดลไม่สำเร็จ: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ));
-        }
-        let _ = app.emit("ctc-download-progress", "ดาวน์โหลดโมเดลเสร็จสมบูรณ์");
+        let mut cmd = Command::new(&py);
+        cmd.args(["-c", script]);
+        run_streaming(&app_c, &mut cmd, "ดาวน์โหลดโมเดลซิงค์ซับ")?;
+        emit_progress(&app_c, "ดาวน์โหลดโมเดลเสร็จสมบูรณ์");
         Ok::<(), String>(())
     })
     .await
-    .map_err(|e| format!("download_ctc_model task failed: {e}"))??;
+    .map_err(|e| format!("download_ctc_model task failed: {e}"))?
+}
 
+#[tauri::command]
+pub async fn download_ctc_model(
+    app: AppHandle,
+    python_path: String,
+) -> Result<CtcEnvStatus, String> {
+    let py = resolve_python(&python_path);
+    download_ctc_model_with_python(&app, py.clone()).await?;
     check_ctc_env(py).await
+}
+
+/// All-in-one setup: ensures `uv` + isolated Python 3.12 venv + PyTorch (auto CUDA/CPU)
+/// + `transformers` / `uroman` / `huggingface_hub` AND downloads the CTC Forced Aligner
+/// model in one command, skipping steps that are already ready.
+#[tauri::command]
+pub async fn setup_ctc_all_in_one(
+    app: AppHandle,
+    python_path: String,
+) -> Result<CtcEnvStatus, String> {
+    if CTC_SETUP_RUNNING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("กำลังติดตั้งระบบอยู่แล้ว กรุณารอสักครู่".to_string());
+    }
+    let _guard = SetupFlagGuard;
+
+    let root = managed_env_root()
+        .or_else(|| app.path().app_data_dir().ok())
+        .ok_or_else(|| "cannot resolve app data directory for managed Python env".to_string())?;
+
+    emit_progress(&app, "กำลังตรวจสอบความพร้อมของระบบ…");
+    let initial = check_ctc_env(python_path.clone()).await?;
+
+    let active_py = if initial.python_ok {
+        emit_progress(&app, "พบ Python และ PyTorch พร้อมอยู่แล้ว — ข้ามขั้นตอนติดตั้ง Python");
+        resolve_python(&python_path)
+    } else {
+        let venv_py = setup_managed_python_env(&app, &root).await?;
+        venv_py.to_string_lossy().into_owned()
+    };
+
+    // Download the model if missing, or verify/re-download when user explicitly triggered
+    // setup while both Python and model were already ready.
+    if !initial.model_ready || (initial.python_ok && initial.model_ready) {
+        download_ctc_model_with_python(&app, active_py.clone()).await?;
+    } else {
+        emit_progress(&app, "พบโมเดลซิงค์ซับพร้อมอยู่แล้ว — ข้ามการดาวน์โหลดโมเดล");
+    }
+
+    emit_progress(&app, "กำลังตรวจสอบความพร้อมหลังติดตั้ง…");
+    let final_status = check_ctc_env(active_py).await?;
+    if !final_status.python_ok {
+        return Err(format!(
+            "ติดตั้งเสร็จแล้วแต่ยังโหลด PyTorch/ไลบรารีไม่ได้: {}",
+            final_status.python_detail
+        ));
+    }
+    if !final_status.model_ready {
+        return Err("ดาวน์โหลดโมเดลไม่สมบูรณ์ — ไม่พบไฟล์น้ำหนักโมเดล".to_string());
+    }
+    emit_progress(&app, "ติดตั้งระบบและโมเดลซิงค์ซับเสร็จสมบูรณ์พร้อมใช้งาน!");
+    Ok(final_status)
 }
 
 #[tauri::command]

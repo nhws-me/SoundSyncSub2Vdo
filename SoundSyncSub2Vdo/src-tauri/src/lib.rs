@@ -34,6 +34,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             audio::init_ffmpeg_dir(&handle);
+            align::init_env_dir(&handle);
             app.manage(db::init(&handle)?);
             audio::purge_old_temp_chunks();
             ambient::purge_old_ambient_temp_dirs();
@@ -64,6 +65,7 @@ pub fn run() {
             align::check_faster_whisper,
             align::check_ctc_env,
             align::download_ctc_model,
+            align::setup_ctc_all_in_one,
             align::align_whisper_local,
             align::align_ctc_local,
             align::gemini_transcribe_1,

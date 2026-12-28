@@ -77,6 +77,12 @@ export async function downloadCtcModel(
   return invoke<CtcEnvStatus>("download_ctc_model", { pythonPath });
 }
 
+export async function setupCtcAllInOne(
+  pythonPath: string,
+): Promise<CtcEnvStatus> {
+  return invoke<CtcEnvStatus>("setup_ctc_all_in_one", { pythonPath });
+}
+
 export async function geminiTranscribe1(
   mediaPath: string,
   pythonPath: string,

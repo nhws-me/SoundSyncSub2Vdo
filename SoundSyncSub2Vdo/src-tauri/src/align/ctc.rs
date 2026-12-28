@@ -51,6 +51,16 @@ from transformers import AutoModelForCTC, AutoTokenizer
 wav_path, lines_path, device, lang = sys.argv[1:5]
 if device == "auto":
     device = "cuda" if torch.cuda.is_available() else "cpu"
+if device == "cuda":
+    try:
+        _x = torch.zeros(1, 1, 16, device="cuda")
+        _w = torch.zeros(1, 1, 3, device="cuda")
+        _ = torch.nn.functional.conv1d(_x, _w)
+        del _x, _w
+    except Exception as cuda_err:
+        sys.stderr.write(f"CUDA ไม่รองรับ ({cuda_err}) — สลับไปใช้ CPU อัตโนมัติ…\n")
+        sys.stderr.flush()
+        device = "cpu"
 
 with open(lines_path, "r", encoding="utf-8") as f:
     lines = json.load(f)

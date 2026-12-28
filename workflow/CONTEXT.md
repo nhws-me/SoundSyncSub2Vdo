@@ -83,9 +83,11 @@ scripts/
 src-tauri/src/
   lib.rs          Tauri setup, updater/process plugins & command registration
   acp.rs          Agent Client Protocol subprocess bridge
-  align/          alignment & transcription modules: mod (types/cancel/wav),
-                  env (CTC/Whisper env & model download), whisper (local/HTTP),
-                  ctc (MMS-300M local), silence (volumedetect/silencedetect/chunks),
+  align/          alignment & transcription modules: mod (types/cancel/wav/resolve_python),
+                  env (CTC/Whisper env, model download & all-in-one setup),
+                  uv_setup (managed uv download, Python 3.12 venv, CUDA/CPU PyTorch & libs),
+                  whisper (local/HTTP), ctc (MMS-300M local),
+                  silence (volumedetect/silencedetect/chunks),
                   gemini_transcribe (+ gemini_transcribe_script.py)
   ambient/        ambient video Python check & render/preview/cover-export commands:
                   mod (commands, process lifecycle, cancellation), args (AmbientJobSpec & CLI args),

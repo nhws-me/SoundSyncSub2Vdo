@@ -21,6 +21,7 @@ pub async fn gemini_transcribe_1(
 ) -> Result<WhisperOutput, String> {
     ALIGN_CANCELLED.store(false, Ordering::SeqCst);
     let py = resolve_python(&python_path);
+    super::uv_setup::ensure_google_genai(&app, &py).await?;
 
     tokio::task::spawn_blocking(move || {
         let _ = app.emit("align-progress", "กำลังย่อขนาดไฟล์เสียงก่อนอัปโหลด…");

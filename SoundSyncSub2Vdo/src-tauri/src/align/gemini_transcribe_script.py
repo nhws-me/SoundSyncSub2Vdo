@@ -121,6 +121,14 @@ try:
             sys.stderr.write("กำลังซิงค์เวลาคำพูดกับเสียงจริงด้วย CTC Aligner…\n")
             sys.stderr.flush()
             device = "cuda" if torch.cuda.is_available() else "cpu"
+            if device == "cuda":
+                try:
+                    _x = torch.zeros(1, 1, 16, device="cuda")
+                    _w = torch.zeros(1, 1, 3, device="cuda")
+                    _ = torch.nn.functional.conv1d(_x, _w)
+                    del _x, _w
+                except Exception:
+                    device = "cpu"
             dtype = torch.float16 if device == "cuda" else torch.float32
             with wave.open(ctc_wav_path, "rb") as wf:
                 frames = wf.readframes(wf.getnframes())

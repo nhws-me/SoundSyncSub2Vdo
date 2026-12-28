@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   checkCtcEnv,
-  downloadCtcModel,
+  setupCtcAllInOne,
   type CtcEnvStatus,
 } from "../../lib/align/client";
 import { GPU_PROFILES, matchGpuProfile } from "../../lib/align/types";
@@ -59,16 +59,27 @@ export function SettingsAdvancedTab({
     void refreshCtcEnv(draft.alignment.pythonPath);
   }, [draft.alignment.pythonPath, refreshCtcEnv]);
 
-  const handleDownloadCtc = async () => {
+  const needsCtcSetup = !ctcEnv || !ctcEnv.pythonOk || !ctcEnv.modelReady;
+
+  const handleSetupAllCtc = async () => {
+    const prevPythonOk = ctcEnv?.pythonOk ?? false;
     setCtcDownloading(true);
-    setCtcProgressMsg(t("settings.ctcDownloadingStart"));
+    setCtcProgressMsg(t("settings.ctcSetupStart"));
     const unlisten = await listen<string>("ctc-download-progress", (e) => {
       setCtcProgressMsg(e.payload);
     });
     try {
-      const res = await downloadCtcModel(draft.alignment.pythonPath);
+      const res = await setupCtcAllInOne(draft.alignment.pythonPath);
       setCtcEnv(res);
-      toast.ok(t("settings.ctcDownloadOk"));
+      if (
+        !prevPythonOk &&
+        res.pythonOk &&
+        draft.alignment.pythonPath.trim() &&
+        !/^(python3?(\.exe)?)$/i.test(draft.alignment.pythonPath.trim())
+      ) {
+        onPatch({ alignment: { ...draft.alignment, pythonPath: "python" } });
+      }
+      toast.ok(t("settings.ctcSetupOk"));
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e));
     } finally {
@@ -233,21 +244,26 @@ export function SettingsAdvancedTab({
             </div>
           </div>
         )}
+        {needsCtcSetup && (
+          <div className="muted" style={{ fontSize: "var(--fs-sm)", lineHeight: 1.5 }}>
+            {t("settings.advInstallAllHint")}
+          </div>
+        )}
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <button
             type="button"
             className="primary"
             disabled={ctcDownloading}
-            onClick={() => void handleDownloadCtc()}
+            onClick={() => void handleSetupAllCtc()}
           >
             {ctcDownloading ? (
               <Loader2 size={14} className="spin" />
             ) : (
               <Download size={14} />
             )}
-            {ctcEnv?.modelReady
-              ? t("settings.advRedownload")
-              : t("settings.advDownload")}
+            {needsCtcSetup
+              ? t("settings.advInstallAll")
+              : t("settings.advRedownload")}
           </button>
           {ctcProgressMsg && (
             <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>
