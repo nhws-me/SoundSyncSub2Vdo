@@ -141,6 +141,15 @@ export function VideoTab() {
     if (ratio === "16:9") setVideoField({ videoUse16x9: checked });
     else if (ratio === "1:1") setVideoField({ videoUse1x1: checked });
     else setVideoField({ videoUse9x16: checked });
+    if (checked) {
+      setActiveAspectTab(ratio);
+    } else if (activeAspectTab === ratio) {
+      const remaining = (["16:9", "1:1", "9:16"] as const).filter((r) => {
+        if (r === ratio) return false;
+        return r === "16:9" ? use16x9 : r === "1:1" ? use1x1 : use9x16;
+      });
+      if (remaining[0]) setActiveAspectTab(remaining[0]);
+    }
   };
 
   const aspectConfigMap = {
@@ -335,6 +344,7 @@ export function VideoTab() {
         </div>
 
         <VideoOutputColumn
+          activeAspect={activeAspectTab}
           effectiveAudio={effectiveAudio}
           effectivePhotosCount={effectivePhotos.length}
           hasSubtitles={hasSubtitles}

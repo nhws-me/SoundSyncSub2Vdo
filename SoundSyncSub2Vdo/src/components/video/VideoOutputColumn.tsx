@@ -22,6 +22,7 @@ import { VideoTitleCard } from "./VideoTitleCard";
 import type { ExportCoverProgress } from "./useVideoPreviewCover";
 
 type VideoOutputColumnProps = {
+  activeAspect: AspectRatioKey;
   effectiveAudio: string;
   effectivePhotosCount: number;
   hasSubtitles: boolean;
@@ -44,6 +45,7 @@ type VideoOutputColumnProps = {
 };
 
 export function VideoOutputColumn({
+  activeAspect,
   effectiveAudio,
   effectivePhotosCount,
   hasSubtitles,
@@ -233,11 +235,7 @@ export function VideoOutputColumn({
             <>
               <button
                 type="button"
-                onClick={() =>
-                  onPreviewFrame(
-                    use16x9 ? "16:9" : use9x16 ? "9:16" : "1:1",
-                  )
-                }
+                onClick={() => onPreviewFrame(activeAspect)}
                 disabled={effectivePhotosCount === 0 || previewLoading || exportingCover}
                 title={t("video.previewHint")}
               >
