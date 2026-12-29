@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, Image as ImageIcon, Rocket } from "lucide-react";
+import { FolderOpen, Image as ImageIcon, Loader2, Rocket } from "lucide-react";
+import { useAutopilotStore } from "../../state/autopilotStore";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
-import { AutopilotModal } from "../autopilot/AutopilotModal";
 import { BatchVideoDialog } from "../BatchVideoDialog";
 import { PHOTO_EXT } from "./constants";
 
@@ -153,7 +153,8 @@ export function VideoTabActions() {
   const running = useAppStore((s) => s.videoRunning);
   const showBatchVideo = useAppStore((s) => s.videoBatchDialogOpen);
   const setVideoField = useAppStore((s) => s.setVideoField);
-  const [showAutopilot, setShowAutopilot] = useState(false);
+  const autopilotRunning = useAutopilotStore((s) => s.running);
+  const openAutopilotModal = useAutopilotStore((s) => s.openModal);
   const t = useT();
 
   return (
@@ -167,19 +168,22 @@ export function VideoTabActions() {
       </button>
       <button
         type="button"
-        onClick={() => setShowAutopilot(true)}
+        className={autopilotRunning ? "primary" : undefined}
+        onClick={() => openAutopilotModal()}
         disabled={running}
         title={t("autopilot.openBtnHint")}
       >
-        <Rocket size={14} /> {t("autopilot.openBtn")}
+        {autopilotRunning ? (
+          <Loader2 size={14} className="spin" />
+        ) : (
+          <Rocket size={14} />
+        )}{" "}
+        {t("autopilot.openBtn")}
       </button>
       {showBatchVideo && (
         <BatchVideoDialog
           onClose={() => setVideoField({ videoBatchDialogOpen: false })}
         />
-      )}
-      {showAutopilot && (
-        <AutopilotModal onClose={() => setShowAutopilot(false)} />
       )}
     </>
   );

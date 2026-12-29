@@ -226,4 +226,41 @@ describe("stale state recovery helpers", () => {
     expect(res.state.items[1].status).toBe("pending");
     expect(res.state.updatedAt).toBe("2027-01-05T00:00:00.000Z");
   });
+
+  it("handles absolute outputRelPath outside OneDrive root in parseAutopilotState & recoverStaleAutopilotState", async () => {
+    const base = createEmptyAutopilotState("2027-01-01T00:00:00.000Z");
+    base.items = [
+      makeItem("001-100/EP.001.mp3", {
+        status: "uploading",
+        outputRelPath: "D:/LocalVideos/EP.001_16x9.mp4",
+      }),
+      makeItem("001-100/EP.002.mp3", {
+        status: "uploading",
+        outputRelPath: "/tmp/renders/EP.002_16x9.mp4",
+      }),
+    ];
+
+    const parsed = parseAutopilotState(JSON.stringify(base))!;
+    expect(parsed.items[0].outputRelPath).toBe("D:/LocalVideos/EP.001_16x9.mp4");
+    expect(parsed.items[1].outputRelPath).toBe("/tmp/renders/EP.002_16x9.mp4");
+
+    const checkedPaths: string[] = [];
+    const res = await recoverStaleAutopilotState(
+      parsed,
+      "C:\\OneDrive\\Show",
+      async (abs) => {
+        checkedPaths.push(abs);
+        return abs === "D:\\LocalVideos\\EP.001_16x9.mp4";
+      },
+      "2027-01-05T00:00:00.000Z",
+    );
+
+    expect(checkedPaths).toEqual([
+      "D:\\LocalVideos\\EP.001_16x9.mp4",
+      "/tmp/renders/EP.002_16x9.mp4",
+    ]);
+    expect(res.recoveredCount).toBe(2);
+    expect(res.state.items[0].status).toBe("rendered");
+    expect(res.state.items[1].status).toBe("pending");
+  });
 });

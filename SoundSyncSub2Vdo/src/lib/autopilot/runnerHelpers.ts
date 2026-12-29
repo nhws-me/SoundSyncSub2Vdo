@@ -235,6 +235,7 @@ export function buildAutopilotRenderRequest(
   const subfolder = getSubfolderKey(item.relPath);
   const outDir =
     options?.outputDir?.trim() ||
+    videoState.videoOutDir?.trim() ||
     (subfolder ? joinRootAndRelPath(folderPath, subfolder) : folderPath);
 
   return {

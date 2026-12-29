@@ -103,6 +103,13 @@
   --warn-bg: rgba(245, 158, 11, 0.14);
   --warn-border: rgba(245, 158, 11, 0.55);
   --warn-text: #fcd34d;
+  /* Autopilot 2-lane active status colors (dark default) */
+  --ap-lane-render: #a78bfa;
+  --ap-lane-render-bg: rgba(167, 139, 250, 0.14);
+  --ap-lane-render-border: rgba(167, 139, 250, 0.45);
+  --ap-lane-upload: #38bdf8;
+  --ap-lane-upload-bg: rgba(56, 189, 248, 0.14);
+  --ap-lane-upload-border: rgba(56, 189, 248, 0.45);
   --neu-card: 0 2px 8px rgba(0, 0, 0, 0.25);
   --neu-btn: 0 1px 3px rgba(0, 0, 0, 0.2);
   --neu-inset: inset 0 1px 3px rgba(0, 0, 0, 0.28);
@@ -477,4 +484,22 @@
   --wave: #ebb4ca;
   --wave-progress: #d46591;
   --wave-cursor: #592d42;
+}
+
+/* Light-theme overrides for Autopilot 2-lane status colors */
+:root[data-theme="light"],
+:root[data-theme="dhamma"],
+:root[data-theme="indigo"],
+:root[data-theme="calm"],
+:root[data-theme="clean-sky"],
+:root[data-theme="tactile-teal"],
+:root[data-theme="mint-sage"],
+:root[data-theme="cozy-planner"],
+:root[data-theme="sakura"] {
+  --ap-lane-render: #7c3aed;
+  --ap-lane-render-bg: rgba(124, 58, 237, 0.1);
+  --ap-lane-render-border: rgba(124, 58, 237, 0.4);
+  --ap-lane-upload: #0284c7;
+  --ap-lane-upload-bg: rgba(2, 132, 199, 0.1);
+  --ap-lane-upload-border: rgba(2, 132, 199, 0.4);
 }

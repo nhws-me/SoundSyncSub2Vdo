@@ -34,7 +34,10 @@ import { TimingDialog } from "./components/TimingDialog";
 import { Splitter } from "./components/Splitter";
 import { Toasts } from "./components/Toasts";
 import { YouTubeUploadFloat } from "./components/YouTubeUploadFloat";
+import { AutopilotFloat } from "./components/autopilot/AutopilotFloat";
+import { AutopilotModal } from "./components/autopilot/AutopilotModal";
 import { FfmpegSetupModal } from "./components/FfmpegSetupModal";
+import { useAutopilotStore } from "./state/autopilotStore";
 import "./styles/tokens.css";
 import "./App.css";
 
@@ -74,6 +77,7 @@ function App() {
   const [showFind, setShowFind] = useState(false);
   const [showTiming, setShowTiming] = useState(false);
   const [showBatchAlign, setShowBatchAlign] = useState(false);
+  const autopilotModalOpen = useAutopilotStore((s) => s.modalOpen);
   const t = useT();
 
   // ⌘F opens find & replace; ⌘Z / ⇧⌘Z (and Ctrl+Y) step the block history.
@@ -439,6 +443,8 @@ function App() {
       {dragging && <div className="drop-overlay">{t("player.drop")}</div>}
       <Toasts />
       <YouTubeUploadFloat />
+      <AutopilotFloat />
+      {autopilotModalOpen && <AutopilotModal />}
       <FfmpegSetupModal />
     </div>
   );

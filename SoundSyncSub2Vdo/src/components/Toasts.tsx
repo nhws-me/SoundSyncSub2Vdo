@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { useAutopilotStore } from "../state/autopilotStore";
 import { useToasts, type ToastKind } from "../state/toasts";
 import { useYouTubeQueueStore } from "../state/youtubeQueue";
 
@@ -17,18 +18,24 @@ export function Toasts() {
     (s) => s.items.length > 0 || s.minimizedSingle !== null,
   );
   const ytFloatHeight = useYouTubeQueueStore((s) => s.floatHeight);
+  const apFloatHeight = useAutopilotStore((s) => s.floatHeight);
+  const hasAnyFloat = hasYtFloat || apFloatHeight > 0;
 
   if (toasts.length === 0) return null;
 
-  const style: CSSProperties | undefined = hasYtFloat
+  const combinedFloatHeight =
+    (hasYtFloat ? Math.max(ytFloatHeight, 108) : 0) +
+    (apFloatHeight > 0 ? apFloatHeight + (hasYtFloat ? 10 : 0) : 0);
+
+  const style: CSSProperties | undefined = hasAnyFloat
     ? ({
-        "--yt-float-offset": `${Math.max(ytFloatHeight, 108) + 12}px`,
+        "--yt-float-offset": `${combinedFloatHeight + 12}px`,
       } as CSSProperties)
     : undefined;
 
   return (
     <div
-      className={`toasts${hasYtFloat ? " toasts-above-float" : ""}`}
+      className={`toasts${hasAnyFloat ? " toasts-above-float" : ""}`}
       style={style}
       role="status"
       aria-live="polite"

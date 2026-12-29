@@ -3,9 +3,11 @@ import {
   advanceScheduleStartDate,
   assignPublishSchedule,
   computePublishAt,
+  isAbsolutePath,
   isYouTubeQuotaError,
   joinRootAndRelPath,
   naturalCompare,
+  normalizeAutopilotOutputPath,
   normalizePosixRelPath,
   normalizeScheduleTimes,
   parseTimezoneOffsetMinutes,
@@ -52,6 +54,43 @@ describe("autopilot path helpers", () => {
     expect(joinRootAndRelPath("/Users/alice/OneDrive", "001-100/EP.001.mp3")).toBe(
       "/Users/alice/OneDrive/001-100/EP.001.mp3",
     );
+  });
+
+  it("preserves absolute output paths outside OneDrive root in toRelativePosixPath & joinRootAndRelPath", () => {
+    expect(isAbsolutePath("D:\\Videos\\EP.001.mp4")).toBe(true);
+    expect(isAbsolutePath("D:/Videos/EP.001.mp4")).toBe(true);
+    expect(isAbsolutePath("/tmp/videos/EP.001.mp4")).toBe(true);
+    expect(isAbsolutePath("\\\\NAS\\Share\\EP.001.mp4")).toBe(true);
+    expect(isAbsolutePath("001-100/EP.001.mp4")).toBe(false);
+
+    expect(
+      toRelativePosixPath(
+        "C:\\Users\\kitti\\OneDrive\\Show",
+        "D:\\LocalRenders\\EP.001_16x9.mp4",
+      ),
+    ).toBe("D:/LocalRenders/EP.001_16x9.mp4");
+    expect(
+      toRelativePosixPath(
+        "/Users/alice/OneDrive/Show",
+        "/tmp/renders/EP.001_16x9.mp4",
+      ),
+    ).toBe("/tmp/renders/EP.001_16x9.mp4");
+
+    expect(
+      joinRootAndRelPath(
+        "C:\\Users\\kitti\\OneDrive\\Show",
+        "D:/LocalRenders/EP.001_16x9.mp4",
+      ),
+    ).toBe("D:\\LocalRenders\\EP.001_16x9.mp4");
+    expect(
+      joinRootAndRelPath(
+        "/Users/alice/OneDrive/Show",
+        "/tmp/renders/EP.001_16x9.mp4",
+      ),
+    ).toBe("/tmp/renders/EP.001_16x9.mp4");
+    expect(
+      normalizeAutopilotOutputPath("\\\\NAS\\Videos\\EP.001.mp4"),
+    ).toBe("//NAS/Videos/EP.001.mp4");
   });
 });
 

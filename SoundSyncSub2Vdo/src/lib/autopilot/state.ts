@@ -1,6 +1,7 @@
 import {
   joinRootAndRelPath,
   naturalCompare,
+  normalizeAutopilotOutputPath,
   normalizePosixRelPath,
 } from "./schedule";
 import {
@@ -56,8 +57,8 @@ export function recoverStaleAutopilotItems(
 ): StaleRecoveryResult {
   const normalizedExisting = new Set<string>();
   for (const p of existingOutputRelPaths) {
-    const norm = normalizePosixRelPath(p);
-    if (norm) normalizedExisting.add(norm);
+    const norm = normalizeAutopilotOutputPath(p);
+    if (norm) normalizedExisting.add(norm.toLowerCase());
   }
 
   let recoveredCount = 0;
@@ -67,9 +68,10 @@ export function recoverStaleAutopilotItems(
   const nextItems = items.map((item) => {
     if (!ORPHAN_ACTIVE_STATUSES.has(item.status)) return item;
     const outputNorm = item.outputRelPath
-      ? normalizePosixRelPath(item.outputRelPath)
+      ? normalizeAutopilotOutputPath(item.outputRelPath)
       : "";
-    const hasMp4 = Boolean(outputNorm) && normalizedExisting.has(outputNorm);
+    const hasMp4 =
+      Boolean(outputNorm) && normalizedExisting.has(outputNorm.toLowerCase());
     const nextStatus: AutopilotItemStatus = hasMp4 ? "rendered" : "pending";
     recoveredCount++;
     if (hasMp4) recoveredToRendered++;
@@ -122,7 +124,7 @@ export async function recoverStaleAutopilotState(
     const absPath = joinRootAndRelPath(folderPath, item.outputRelPath);
     const exists = await existsFn(absPath).catch(() => false);
     if (exists) {
-      existingOutputs.add(normalizePosixRelPath(item.outputRelPath));
+      existingOutputs.add(normalizeAutopilotOutputPath(item.outputRelPath));
     }
   }
 
@@ -182,7 +184,7 @@ export function mergeScannedItems(
         ? normalizePosixRelPath(item.txtRelPath)
         : undefined,
       outputRelPath: item.outputRelPath
-        ? normalizePosixRelPath(item.outputRelPath)
+        ? normalizeAutopilotOutputPath(item.outputRelPath)
         : undefined,
     });
   }
@@ -196,7 +198,7 @@ export function mergeScannedItems(
       ? normalizePosixRelPath(incoming.txtRelPath)
       : undefined;
     const incomingOutput = incoming.outputRelPath
-      ? normalizePosixRelPath(incoming.outputRelPath)
+      ? normalizeAutopilotOutputPath(incoming.outputRelPath)
       : undefined;
 
     const prev = byRelPath.get(relPath);
@@ -435,7 +437,7 @@ export function parseAutopilotState(raw: string): AutopilotState | null {
             : undefined,
         outputRelPath:
           typeof obj.outputRelPath === "string" && obj.outputRelPath.trim()
-            ? normalizePosixRelPath(obj.outputRelPath)
+            ? normalizeAutopilotOutputPath(obj.outputRelPath)
             : undefined,
         title: typeof obj.title === "string" ? obj.title : "",
         included: typeof obj.included === "boolean" ? obj.included : true,

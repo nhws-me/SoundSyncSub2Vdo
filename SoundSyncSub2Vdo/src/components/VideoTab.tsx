@@ -14,8 +14,7 @@ import {
   loadAutopilotState,
   loadLastAutopilotFolder,
 } from "../lib/autopilot/storage";
-import type { AutopilotState } from "../lib/autopilot/types";
-import { AutopilotModal } from "./autopilot/AutopilotModal";
+import { useAutopilotStore } from "../state/autopilotStore";
 import { AspectConfigCard } from "./video/AspectConfigCard";
 import { VideoAspectPillTabs } from "./video/VideoAspectPillTabs";
 import { VideoStylePresetsBar } from "./video/VideoStylePresetsBar";
@@ -38,15 +37,35 @@ export {
 export function VideoTab() {
   const [activeAspectTab, setActiveAspectTab] = useState<AspectRatioKey>("16:9");
   const [selectedOnly, setSelectedOnly] = useState(false);
-  const [autopilotOpen, setAutopilotOpen] = useState(false);
   const [resumeBanner, setResumeBanner] = useState<{
     folder: string;
     pending: number;
     done: number;
     total: number;
   } | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+
+  const openAutopilotModal = useAutopilotStore((s) => s.openModal);
+  const apInitialized = useAutopilotStore((s) => s.initialized);
+  const apFolder = useAutopilotStore((s) => s.folder);
+  const apItems = useAutopilotStore((s) => s.state.items);
 
   useEffect(() => {
+    if (apInitialized && apFolder) {
+      const pending = countUnfinishedIncluded(apItems);
+      if (pending <= 0) {
+        setResumeBanner(null);
+      } else {
+        const summary = summarizeAutopilotItems(apItems);
+        setResumeBanner({
+          folder: apFolder,
+          pending,
+          done: summary.done,
+          total: summary.total,
+        });
+      }
+      return;
+    }
     let active = true;
     const lastFolder = loadLastAutopilotFolder();
     if (!lastFolder) return;
@@ -70,22 +89,7 @@ export function VideoTab() {
     return () => {
       active = false;
     };
-  }, []);
-
-  const syncResumeBanner = (dir: string, next: AutopilotState) => {
-    const pending = countUnfinishedIncluded(next.items);
-    if (pending <= 0) {
-      setResumeBanner(null);
-      return;
-    }
-    const summary = summarizeAutopilotItems(next.items);
-    setResumeBanner({
-      folder: dir,
-      pending,
-      done: summary.done,
-      total: summary.total,
-    });
-  };
+  }, [apFolder, apInitialized, apItems]);
 
   const mediaPath = useAppStore((s) => s.mediaPath);
   const blocks = useAppStore((s) => s.blocks);
@@ -315,7 +319,7 @@ export function VideoTab() {
 
   return (
     <div className="video-tab">
-      {resumeBanner && (
+      {resumeBanner && !bannerDismissed && (
         <div className="ap-resume-banner" role="status">
           <span className="ap-resume-banner-info">
             <Rocket size={14} />
@@ -332,13 +336,13 @@ export function VideoTab() {
             <button
               type="button"
               className="primary"
-              onClick={() => setAutopilotOpen(true)}
+              onClick={() => openAutopilotModal(resumeBanner.folder)}
             >
               {t("autopilot.resumeOpen")}
             </button>
             <button
               type="button"
-              onClick={() => setResumeBanner(null)}
+              onClick={() => setBannerDismissed(true)}
             >
               {t("autopilot.dismiss")}
             </button>
@@ -517,14 +521,6 @@ export function VideoTab() {
           onClose={() => yt.setYtUploadFile(null)}
           onEnqueueSingle={yt.enqueueSingleYouTubeUpload}
           onStartUpload={() => void yt.runYouTubeUpload()}
-        />
-      )}
-
-      {autopilotOpen && (
-        <AutopilotModal
-          initialFolder={resumeBanner?.folder}
-          onStateUpdated={syncResumeBanner}
-          onClose={() => setAutopilotOpen(false)}
         />
       )}
     </div>

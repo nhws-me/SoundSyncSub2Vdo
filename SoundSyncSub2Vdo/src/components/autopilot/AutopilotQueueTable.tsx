@@ -5,7 +5,10 @@ import {
   ArrowUp,
   CheckCheck,
   Cloud,
+  CloudUpload,
   ExternalLink,
+  Film,
+  Loader2,
   RotateCcw,
 } from "lucide-react";
 import {
@@ -22,6 +25,8 @@ import { useT } from "../../state/useT";
 interface AutopilotQueueTableProps {
   items: readonly AutopilotItem[];
   disabled: boolean;
+  renderProgressPct?: number | null;
+  uploadProgressPct?: number | null;
   onToggleItem: (relPath: string, included: boolean) => void;
   onChangeTitle: (relPath: string, title: string) => void;
   onMoveItem: (relPath: string, dir: -1 | 1) => void;
@@ -33,9 +38,9 @@ interface AutopilotQueueTableProps {
 
 const STATUS_BADGE_CLASS: Record<AutopilotItemStatus, string> = {
   pending: "ap-badge",
-  rendering: "ap-badge ap-badge-accent",
+  rendering: "ap-badge ap-badge-render",
   rendered: "ap-badge ap-badge-warn",
-  uploading: "ap-badge ap-badge-accent",
+  uploading: "ap-badge ap-badge-upload",
   done: "ap-badge ap-badge-ok",
   failed: "ap-badge ap-badge-err",
   skipped: "ap-badge",
@@ -44,6 +49,8 @@ const STATUS_BADGE_CLASS: Record<AutopilotItemStatus, string> = {
 export function AutopilotQueueTable({
   items,
   disabled,
+  renderProgressPct = null,
+  uploadProgressPct = null,
   onToggleItem,
   onChangeTitle,
   onMoveItem,
@@ -66,11 +73,19 @@ export function AutopilotQueueTable({
       case "pending":
         return t("autopilot.statusPending");
       case "rendering":
-        return t("autopilot.statusRendering");
+        return renderProgressPct !== null
+          ? t("autopilot.statusRenderingPct", {
+              pct: Math.max(0, Math.min(100, Math.round(renderProgressPct))),
+            })
+          : t("autopilot.statusRendering");
       case "rendered":
         return t("autopilot.statusRendered");
       case "uploading":
-        return t("autopilot.statusUploading");
+        return uploadProgressPct !== null
+          ? t("autopilot.statusUploadingPct", {
+              pct: Math.max(0, Math.min(100, Math.round(uploadProgressPct))),
+            })
+          : t("autopilot.statusUploading");
       case "done":
         return t("autopilot.statusDone");
       case "failed":
@@ -152,12 +167,11 @@ export function AutopilotQueueTable({
             <tbody>
               {visibleItems.map((it) => {
                 const realIdx = items.indexOf(it);
-                const isRunningRow =
-                  it.status === "rendering" || it.status === "uploading";
                 const rowClass = [
                   it.status === "done" ? "is-done" : "",
                   !it.included ? "is-excluded" : "",
-                  isRunningRow ? "is-active-run" : "",
+                  it.status === "rendering" ? "is-lane-render" : "",
+                  it.status === "uploading" ? "is-lane-upload" : "",
                 ]
                   .filter(Boolean)
                   .join(" ");
@@ -225,6 +239,13 @@ export function AutopilotQueueTable({
                     </td>
                     <td>
                       <span className={STATUS_BADGE_CLASS[it.status]}>
+                        {it.status === "rendering" && (
+                          <>
+                            <Film size={11} />
+                            <Loader2 size={10} className="spin" />
+                          </>
+                        )}
+                        {it.status === "uploading" && <CloudUpload size={11} />}
                         {statusLabel(it.status)}
                       </span>
                     </td>

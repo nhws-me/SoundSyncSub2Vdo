@@ -13,6 +13,20 @@ const SCHEDULE_ELIGIBLE_STATUSES = new Set<AutopilotItemStatus>([
 ]);
 
 /**
+ * Return true when `input` is a Windows drive path (`D:\...` / `D:/...`),
+ * UNC path (`\\server\share\...` / `//server/share/...`), or POSIX root path (`/...`).
+ */
+export function isAbsolutePath(input: string): boolean {
+  const s = input.trim();
+  if (!s) return false;
+  return (
+    /^[A-Za-z]:[\\/]/.test(s) ||
+    /^(\\\\|\/\/)[^\\/]+/.test(s) ||
+    /^\/[^/]/.test(s)
+  );
+}
+
+/**
  * Normalize any Windows/POSIX path into a clean POSIX relative path
  * (forward slashes, no leading `./` or `/`, no duplicate or trailing slashes).
  */
@@ -27,13 +41,38 @@ export function normalizePosixRelPath(input: string): string {
 }
 
 /**
+ * Normalize a stored Autopilot output path: preserves absolute paths (for
+ * local output folders outside the OneDrive root) in POSIX form while
+ * normalizing relative paths with `normalizePosixRelPath`.
+ */
+export function normalizeAutopilotOutputPath(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return "";
+  if (isAbsolutePath(trimmed)) {
+    const slashes = trimmed.replace(/\\/g, "/");
+    if (slashes.startsWith("//")) {
+      const rest = slashes.slice(2).replace(/\/+/g, "/").replace(/\/+$/, "");
+      return `//${rest}`;
+    }
+    if (slashes.startsWith("/")) {
+      const rest = slashes.slice(1).replace(/\/+/g, "/").replace(/\/+$/, "");
+      return `/${rest}`;
+    }
+    return slashes.replace(/\/+/g, "/").replace(/\/+$/, "");
+  }
+  return normalizePosixRelPath(trimmed);
+}
+
+/**
  * Convert an absolute file path inside `rootDir` into a POSIX relative path.
  * Case-insensitive prefix matching handles Windows drive-letter casing differences.
+ * If `fullPath` is an absolute path outside `rootDir`, preserves it as a clean
+ * absolute POSIX path (e.g. `D:/Videos/EP.001.mp4` or `/tmp/videos/EP.001.mp4`).
  */
 export function toRelativePosixPath(rootDir: string, fullPath: string): string {
   const normRoot = rootDir.trim().replace(/\\/g, "/").replace(/\/+$/, "");
   const normFull = fullPath.trim().replace(/\\/g, "/");
-  if (!normRoot) return normalizePosixRelPath(normFull);
+  if (!normRoot) return normalizeAutopilotOutputPath(normFull);
 
   const rootLower = normRoot.toLowerCase();
   const fullLower = normFull.toLowerCase();
@@ -41,16 +80,28 @@ export function toRelativePosixPath(rootDir: string, fullPath: string): string {
   if (fullLower.startsWith(`${rootLower}/`)) {
     return normalizePosixRelPath(normFull.slice(normRoot.length + 1));
   }
-  return normalizePosixRelPath(normFull);
+  return normalizeAutopilotOutputPath(normFull);
 }
 
 /**
  * Join a platform root directory with a POSIX relative path, preserving
  * backslashes for Windows root paths.
+ * When `relPath` is already an absolute path (e.g. an output `.mp4` saved to a
+ * local drive outside OneDrive), returns it formatted for its platform without
+ * prefixing `rootDir`.
  */
 export function joinRootAndRelPath(rootDir: string, relPath: string): string {
+  const rawRel = relPath.trim();
+  if (isAbsolutePath(rawRel)) {
+    const norm = normalizeAutopilotOutputPath(rawRel);
+    if (/^[A-Za-z]:\//.test(norm) || norm.startsWith("//")) {
+      return norm.replace(/\//g, "\\");
+    }
+    return norm;
+  }
+
   const cleanRoot = rootDir.trim().replace(/[\\/]+$/, "");
-  const cleanRel = normalizePosixRelPath(relPath);
+  const cleanRel = normalizePosixRelPath(rawRel);
   if (!cleanRoot) return cleanRel;
   if (!cleanRel) return cleanRoot;
   const useBackslash = cleanRoot.includes("\\") || /^[A-Za-z]:$/.test(cleanRoot);

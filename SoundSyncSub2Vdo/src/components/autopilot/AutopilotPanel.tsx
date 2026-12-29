@@ -5,17 +5,21 @@ import {
   ChevronDown,
   ChevronRight,
   FolderOpen,
+  FolderOutput,
   Loader2,
+  PauseCircle,
   Play,
   RefreshCw,
   RotateCcw,
   Save,
   Square,
   Upload,
+  X,
 } from "lucide-react";
 import { formatPublishAtLocal } from "../../lib/autopilot/scan";
 import type { AutopilotState } from "../../lib/autopilot/types";
 import type { YouTubePrivacyStatus } from "../../lib/youtube/prefs";
+import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { AutopilotQueueTable } from "./AutopilotQueueTable";
 import { useAutopilotController } from "./useAutopilotController";
@@ -37,7 +41,9 @@ export function AutopilotPanel({
   const t = useT();
   const [showAdvancedSchedule, setShowAdvancedSchedule] = useState(false);
   const ctrl = useAutopilotController({ initialFolder, onStateUpdated });
+  const videoOutDir = useAppStore((s) => s.videoOutDir);
   const { state, summary, lockCheck } = ctrl;
+  const effectiveOutDir = ctrl.outputDir.trim() || videoOutDir.trim();
 
   const runnableCount = state.items.filter(
     (it) =>
@@ -96,6 +102,37 @@ export function AutopilotPanel({
                 : t("autopilot.stateNew")}
             </span>
           )}
+        </div>
+
+        {/* Local Output Folder bar (T-162: stored per-PC in localStorage, never written to OneDrive JSON) */}
+        <div className="ap-output-bar">
+          <button
+            type="button"
+            disabled={ctrl.running}
+            onClick={() => void ctrl.pickOutputDir()}
+            title={t("autopilot.outputDirHint")}
+          >
+            <FolderOutput size={14} /> {t("autopilot.pickOutputDir")}
+          </button>
+          <div
+            className="ap-folder-path"
+            title={effectiveOutDir || t("autopilot.outputDirSameAsSource")}
+          >
+            {effectiveOutDir || t("autopilot.outputDirSameAsSource")}
+          </div>
+          {ctrl.outputDir ? (
+            <button
+              type="button"
+              disabled={ctrl.running}
+              onClick={ctrl.clearOutputDir}
+              title={t("autopilot.outputDirResetHint")}
+            >
+              <X size={12} /> {t("autopilot.outputDirReset")}
+            </button>
+          ) : videoOutDir.trim() ? (
+            <span className="ap-badge">{t("autopilot.outputDirFromVideoTab")}</span>
+          ) : null}
+          <span className="ap-hint">{t("autopilot.outputDirLocalOnly")}</span>
         </div>
 
         {/* Cross-PC Lock warning */}
@@ -385,6 +422,8 @@ export function AutopilotPanel({
         <AutopilotQueueTable
           items={state.items}
           disabled={ctrl.running}
+          renderProgressPct={ctrl.renderProgress?.pct ?? null}
+          uploadProgressPct={ctrl.uploadProgress?.pct ?? null}
           onToggleItem={ctrl.toggleItemIncluded}
           onChangeTitle={ctrl.updateItemTitle}
           onMoveItem={ctrl.moveItem}
@@ -429,9 +468,45 @@ export function AutopilotPanel({
           </button>
         )}
         {ctrl.running ? (
-          <button type="button" className="danger" onClick={ctrl.stopRun}>
-            <Square size={14} /> {t("autopilot.stopBtn")}
-          </button>
+          ctrl.stopMode === "immediate" ? (
+            <button type="button" className="danger" disabled>
+              <Loader2 size={14} className="spin" />{" "}
+              {t("autopilot.stoppingImmediate")}
+            </button>
+          ) : ctrl.stopMode === "after-current" ? (
+            <>
+              <span className="ap-badge ap-badge-warn">
+                <Loader2 size={12} className="spin" />{" "}
+                {t("autopilot.stoppingAfterCurrent")}
+              </span>
+              <button
+                type="button"
+                className="danger"
+                onClick={ctrl.stopImmediate}
+                title={t("autopilot.stopImmediateHint")}
+              >
+                <Square size={14} /> {t("autopilot.stopImmediateBtn")}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={ctrl.stopAfterCurrent}
+                title={t("autopilot.stopAfterCurrentHint")}
+              >
+                <PauseCircle size={14} /> {t("autopilot.stopAfterCurrentBtn")}
+              </button>
+              <button
+                type="button"
+                className="danger"
+                onClick={ctrl.stopImmediate}
+                title={t("autopilot.stopImmediateHint")}
+              >
+                <Square size={14} /> {t("autopilot.stopImmediateBtn")}
+              </button>
+            </>
+          )
         ) : (
           <button
             type="button"

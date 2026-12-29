@@ -1040,4 +1040,75 @@ describe("runAutopilotQueue", () => {
     expect(renderCalls[0].outName).toBe("มีท้องและถูกทิ้ง (EP.081 มีท้องและถูกทิ้ง)");
     expect(uploadCalls[0].title).toBe("มีท้องและถูกทิ้ง");
   });
+
+  it("renders to custom local outputDir (outside OneDrive) and supports skip-if-rendered resume", async () => {
+    const localOutDir = "D:\\RenderedVideos";
+    const ep1 = makeItem({
+      relPath: "001-100/EP.001.mp3",
+      srtRelPath: "001-100/EP.001.srt",
+      title: "EP.001",
+    });
+    const ep2 = makeItem({
+      relPath: "001-100/EP.002.mp3",
+      srtRelPath: "001-100/EP.002.srt",
+      title: "EP.002",
+      status: "rendered",
+      outputRelPath: "D:/RenderedVideos/EP.002_16x9.mp4",
+    });
+
+    const { files, fileOps } = createVirtualFs({
+      [`${FOLDER}\\001-100\\EP.001.srt`]: SAMPLE_SRT,
+      [`${FOLDER}\\001-100\\EP.002.srt`]: SAMPLE_SRT,
+      ["D:\\RenderedVideos\\EP.002_16x9.mp4"]: "PRE_RENDERED_LOCAL_MP4",
+    });
+
+    const renderCalls: AutopilotRenderRequest[] = [];
+    const uploadCalls: AutopilotUploadRequest[] = [];
+
+    // Also verify fallback to videoState.videoOutDir when options.outputDir is omitted
+    const reqFromVideoOutDir = buildAutopilotRenderRequest(
+      makeMockVideoState({ videoOutDir: localOutDir }),
+      ep1,
+      FOLDER,
+      SAMPLE_SRT,
+    );
+    expect(reqFromVideoOutDir.outDir).toBe(localOutDir);
+
+    const result = await runAutopilotQueue({
+      folderPath: FOLDER,
+      outputDir: localOutDir,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        items: [ep1, ep2],
+      },
+      videoState: makeMockVideoState({ videoOutDir: "E:\\OtherDir" }),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        renderAmbientVideo: async (req) => {
+          renderCalls.push(req);
+          const mp4 = `${req.outDir}\\${req.outName}_16x9.mp4`;
+          files.set(mp4.toLowerCase(), "LOCAL_MP4");
+          return { files: [mp4] };
+        },
+        uploadYouTubeVideo: async (req) => {
+          uploadCalls.push(req);
+          return { videoId: `vid-${uploadCalls.length}`, url: `https://youtu.be/vid-${uploadCalls.length}` };
+        },
+      },
+    });
+
+    expect(result.stopReason).toBe("completed");
+    expect(result.succeeded).toBe(2);
+    expect(result.skippedRender).toBe(1);
+    expect(renderCalls).toHaveLength(1);
+    expect(renderCalls[0].outDir).toBe(localOutDir);
+    expect(result.state.items[0].outputRelPath).toBe("D:/RenderedVideos/EP.001_16x9.mp4");
+    expect(uploadCalls.map((u) => u.videoPath).sort()).toEqual([
+      "D:\\RenderedVideos\\EP.001_16x9.mp4",
+      "D:\\RenderedVideos\\EP.002_16x9.mp4",
+    ]);
+  });
 });

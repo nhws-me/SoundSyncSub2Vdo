@@ -31,6 +31,12 @@
   font-size: var(--fs-lg);
 }
 
+.ap-modal-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .ap-panel {
   display: flex;
   flex-direction: column;
@@ -47,7 +53,8 @@
 }
 
 /* Folder toolbar */
-.ap-folder-bar {
+.ap-folder-bar,
+.ap-output-bar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -112,6 +119,18 @@
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   background: var(--accent-soft);
+}
+
+.ap-badge-render {
+  color: var(--ap-lane-render);
+  border-color: var(--ap-lane-render-border);
+  background: var(--ap-lane-render-bg);
+}
+
+.ap-badge-upload {
+  color: var(--ap-lane-upload);
+  border-color: var(--ap-lane-upload-border);
+  background: var(--ap-lane-upload-bg);
 }
 
 /* Lock / Quota warning banners */
@@ -373,8 +392,20 @@
   opacity: 0.55;
 }
 
-.ap-table tbody tr.is-active-run {
-  background: var(--accent-soft);
+.ap-table tbody tr.is-lane-render {
+  background: var(--ap-lane-render-bg);
+}
+
+.ap-table tbody tr.is-lane-render td:first-child {
+  box-shadow: inset 3px 0 0 var(--ap-lane-render);
+}
+
+.ap-table tbody tr.is-lane-upload {
+  background: var(--ap-lane-upload-bg);
+}
+
+.ap-table tbody tr.is-lane-upload td:first-child {
+  box-shadow: inset 3px 0 0 var(--ap-lane-upload);
 }
 
 .ap-order-btns {
@@ -461,4 +492,145 @@
 
 .ap-last-log.is-ok {
   color: var(--ok);
+}
+
+/* Floating background Autopilot widget (bottom-right, matches YouTubeUploadFloat) */
+.ap-float-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1310;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  transition: bottom 0.18s ease;
+}
+
+.ap-float-card {
+  width: 360px;
+}
+
+.ap-float-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ap-float-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.ap-float-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-float-count,
+.ap-float-sub {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+.ap-float-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ap-float-lane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+}
+
+.ap-float-lane.is-render {
+  border-color: var(--ap-lane-render-border);
+  border-left-color: var(--ap-lane-render);
+  background: var(--ap-lane-render-bg);
+}
+
+.ap-float-lane.is-upload {
+  border-color: var(--ap-lane-upload-border);
+  border-left-color: var(--ap-lane-upload);
+  background: var(--ap-lane-upload-bg);
+}
+
+.ap-float-lane-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ap-lane-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.ap-lane-icon.is-render {
+  color: var(--ap-lane-render);
+}
+
+.ap-lane-icon.is-upload {
+  color: var(--ap-lane-upload);
+}
+
+.ap-float-lane-text {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.ap-lane-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+  overflow: hidden;
+}
+
+.ap-lane-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 200ms ease-out;
+}
+
+.ap-lane-bar-fill.is-render {
+  background: var(--ap-lane-render);
+}
+
+.ap-lane-bar-fill.is-upload {
+  background: var(--ap-lane-upload);
+}
+
+.ap-float-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ap-float-actions button {
+  padding: var(--space-1) var(--space-2);
+  min-height: var(--ctrl-h-xs);
+  font-size: var(--fs-xs);
 }

@@ -12,6 +12,9 @@ import {
 export const AUTOPILOT_LAST_FOLDER_KEY =
   "soundsyncsub2vdo.autopilot-last-folder";
 
+export const AUTOPILOT_OUTPUT_DIR_KEY =
+  "soundsyncsub2vdo.autopilot-output-dir";
+
 export interface AutopilotFileOps {
   exists: (path: string) => Promise<boolean>;
   readText: (path: string) => Promise<string>;
@@ -130,6 +133,39 @@ export function saveLastAutopilotFolder(
     const clean = folderPath.trim();
     if (clean) storage?.setItem(AUTOPILOT_LAST_FOLDER_KEY, clean);
     else storage?.removeItem(AUTOPILOT_LAST_FOLDER_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Read this PC's custom Autopilot local output folder from `localStorage`.
+ * Stored per-machine only — never persisted into OneDrive's `autopilot-state.json`.
+ */
+export function loadAutopilotOutputDir(
+  storage: StorageLike | undefined =
+    typeof localStorage !== "undefined" ? localStorage : undefined,
+): string {
+  try {
+    return storage?.getItem(AUTOPILOT_OUTPUT_DIR_KEY)?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Persist this PC's custom Autopilot local output folder in `localStorage`.
+ * Passing an empty string clears the override so Autopilot falls back to VideoTab's `videoOutDir`.
+ */
+export function saveAutopilotOutputDir(
+  outputDir: string,
+  storage: StorageLike | undefined =
+    typeof localStorage !== "undefined" ? localStorage : undefined,
+): void {
+  try {
+    const clean = outputDir.trim();
+    if (clean) storage?.setItem(AUTOPILOT_OUTPUT_DIR_KEY, clean);
+    else storage?.removeItem(AUTOPILOT_OUTPUT_DIR_KEY);
   } catch {
     // ignore storage errors
   }

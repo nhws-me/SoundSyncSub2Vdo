@@ -56,6 +56,7 @@ src/
     openFiles.ts  shared file-open handler
     toasts.ts     toast notifications store
     useT.ts       i18n hook
+    autopilotStore.ts  persistent Autopilot background queue, 2-lane progress & modal state
     youtubeQueue.ts  YouTube upload queue & float height state
   components/     SoundSubTab, VideoTab, AlignPanel, PlayerPane, CaptionPreview,
                   Toolbar, OpProgress, ProcessPanel, FindReplaceBar, TimingDialog,
@@ -65,7 +66,7 @@ src/
     align/        AlignPanel subcomponents & hooks: useAlignRunner, batchAlignRunner,
                   AlignModals (transcript, saved SRT, vocab, inline status)
     autopilot/    decoupled Autopilot UI: AutopilotPanel (tab-ready), AutopilotModal,
-                  AutopilotQueueTable, useAutopilotController
+                  AutopilotFloat, AutopilotQueueTable, useAutopilotController
     settings/     SettingsDialog subcomponents: ProviderFields, SettingsAdvancedTab,
                   SettingsAccountsTab, SettingsGeneralTab, SettingsModelTabs
     sound/        SoundSubTab subcomponents & hooks: useClipPreview,
