@@ -3,7 +3,6 @@ import {
   evaluateLockStatus,
   summarizeAutopilotItems,
 } from "../../lib/autopilot/state";
-import { loadLastAutopilotFolder } from "../../lib/autopilot/storage";
 import type { AutopilotState } from "../../lib/autopilot/types";
 import { useAutopilotStore } from "../../state/autopilotStore";
 
@@ -20,6 +19,8 @@ export function useAutopilotController(
   const { initialFolder, onStateUpdated } = options;
 
   const hostId = useAutopilotStore((s) => s.hostId);
+  const profiles = useAutopilotStore((s) => s.profiles);
+  const activeProfileId = useAutopilotStore((s) => s.activeProfileId);
   const folder = useAutopilotStore((s) => s.folder);
   const outputDir = useAutopilotStore((s) => s.outputDir);
   const state = useAutopilotStore((s) => s.state);
@@ -36,8 +37,11 @@ export function useAutopilotController(
   const quotaPausedMsg = useAutopilotStore((s) => s.quotaPausedMsg);
   const initialized = useAutopilotStore((s) => s.initialized);
 
-  const loadYouTubeMeta = useAutopilotStore((s) => s.loadYouTubeMeta);
-  const scanFolderAndMerge = useAutopilotStore((s) => s.scanFolderAndMerge);
+  const ensureInitialized = useAutopilotStore((s) => s.ensureInitialized);
+  const createProfile = useAutopilotStore((s) => s.createProfile);
+  const switchProfile = useAutopilotStore((s) => s.switchProfile);
+  const renameProfile = useAutopilotStore((s) => s.renameProfile);
+  const deleteProfile = useAutopilotStore((s) => s.deleteProfile);
   const pickFolder = useAutopilotStore((s) => s.pickFolder);
   const pickOutputDir = useAutopilotStore((s) => s.pickOutputDir);
   const clearOutputDir = useAutopilotStore((s) => s.clearOutputDir);
@@ -60,23 +64,10 @@ export function useAutopilotController(
   const stopAfterCurrent = useAutopilotStore((s) => s.stopAfterCurrent);
   const stopImmediate = useAutopilotStore((s) => s.stopImmediate);
 
-  // Ensure YouTube metadata and initial folder are loaded when panel mounts standalone
+  // Hydrate active profile (if any), YouTube metadata, and initial folder on mount
   useEffect(() => {
-    void loadYouTubeMeta();
-    if (running) return;
-    const target = initialFolder?.trim() || folder || loadLastAutopilotFolder();
-    if (!target) return;
-    if (!initialized || (initialFolder && initialFolder.trim() !== folder)) {
-      void scanFolderAndMerge(target, true, { loadExisting: true });
-    }
-  }, [
-    folder,
-    initialFolder,
-    initialized,
-    loadYouTubeMeta,
-    running,
-    scanFolderAndMerge,
-  ]);
+    ensureInitialized(initialFolder);
+  }, [ensureInitialized, initialFolder]);
 
   // Keep optional parent callback in sync
   useEffect(() => {
@@ -96,6 +87,8 @@ export function useAutopilotController(
   );
 
   return {
+    profiles,
+    activeProfileId,
     folder,
     outputDir,
     state,
@@ -112,6 +105,10 @@ export function useAutopilotController(
     ytPlaylists,
     lastLog,
     quotaPausedMsg,
+    createProfile,
+    switchProfile,
+    renameProfile,
+    deleteProfile,
     pickFolder,
     pickOutputDir,
     clearOutputDir,

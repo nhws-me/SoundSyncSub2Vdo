@@ -36,7 +36,7 @@ src/
     align/        forced alignment logic, glossary replacements, end-timing helpers
     ambient/      video title/output-name, layouts, subtitle mode/font helpers
     audio/        chunk merge, audio clip export helpers, Tauri invoke wrappers
-    autopilot/    portable OneDrive state schema, schedule/sort/quota logic, merge & lock helpers, scan/reorder/format helpers (`scan.ts`), atomic-like file storage + last-folder pref, sequential render→upload runner (`runner.ts`, `runnerHelpers.ts`)
+    autopilot/    portable OneDrive state schema, schedule/sort/quota logic, merge & lock helpers, scan/reorder/format helpers (`scan.ts`), atomic-like file storage + cross-project defaults (`storage.ts`), multi-job profiles (`profiles.ts`), sequential render→upload runner (`runner.ts`, `runnerHelpers.ts`)
     blocks/       pure block ops (setBlockTimes, merge, split, translations, QC & >20s auto-split)
     captions/     caption types, word layout & line wrapping (used by CaptionPreview)
     db/           typed SQLite project wrappers
@@ -66,8 +66,8 @@ src/
     align/        AlignPanel subcomponents & hooks: useAlignRunner, batchAlignRunner,
                   AlignModals (transcript, saved SRT, vocab, inline status)
     autopilot/    decoupled Autopilot UI: AutopilotPanel (full-height table-left + resizable right sidebar),
-                  AutopilotConfigCards, AutopilotPreFlightStrip, AutopilotFloat, AutopilotQueueTable,
-                  useAutopilotController, useAutopilotSidebarResize
+                  AutopilotProfileBar, AutopilotConfigCards, AutopilotPreFlightStrip, AutopilotFloat,
+                  AutopilotQueueTable, useAutopilotController, useAutopilotSidebarResize
     settings/     SettingsDialog subcomponents: ProviderFields, SettingsAdvancedTab,
                   SettingsAccountsTab, SettingsGeneralTab, SettingsModelTabs
     sound/        SoundSubTab subcomponents & hooks: useClipPreview,

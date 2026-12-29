@@ -2,8 +2,27 @@ import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { parseAmbientProgressLine } from "../lib/align/progress";
-import { scanVideoFolder } from "../lib/ambient/batch";
+import {
+  saveBatchSaveCoversPref,
+  scanVideoFolder,
+} from "../lib/ambient/batch";
 import { humanizeAmbientLog } from "../lib/ambient/log";
+import {
+  captureVideoSnapshot,
+  createAutopilotProfile,
+  deleteAutopilotProfile,
+  findAutopilotProfile,
+  loadActiveAutopilotProfileId,
+  loadAutopilotProfiles,
+  renameAutopilotProfile,
+  saveActiveAutopilotProfileId,
+  saveAutopilotProfiles,
+  snapshotToVideoPatch,
+  suggestProfileName,
+  updateAutopilotProfile,
+  upsertAutopilotProfile,
+  type AutopilotJobProfile,
+} from "../lib/autopilot/profiles";
 import {
   runAutopilotQueue,
   type AutopilotActiveLanes,
@@ -27,11 +46,14 @@ import {
   recoverStaleAutopilotState,
 } from "../lib/autopilot/state";
 import {
+  applyAutopilotDefaults,
   defaultAutopilotFileOps,
   getOrCreateLocalHostId,
+  loadAutopilotDefaults,
   loadAutopilotOutputDir,
   loadAutopilotState,
   loadLastAutopilotFolder,
+  saveAutopilotDefaults,
   saveAutopilotOutputDir,
   saveAutopilotState,
   saveLastAutopilotFolder,
@@ -86,14 +108,27 @@ function tr(key: TKey, vars?: Record<string, string | number>): string {
 function makeInitialAutopilotState(): AutopilotState {
   const empty = createEmptyAutopilotState();
   empty.schedule.startDate = formatLocalDateInput(1);
-  return empty;
+  return applyAutopilotDefaults(empty, loadAutopilotDefaults());
 }
+
+function applyProfileVideoToAppStore(profile: AutopilotJobProfile): void {
+  const patch = snapshotToVideoPatch(profile.video);
+  useAppStore.getState().setVideoField(patch);
+  saveBatchSaveCoversPref(patch.videoBatchSaveCovers);
+}
+
+const initialProfiles = loadAutopilotProfiles();
+const initialActiveProfileId =
+  findAutopilotProfile(initialProfiles, loadActiveAutopilotProfileId())?.id ??
+  null;
 
 interface AutopilotStoreState {
   hostId: string;
   floatHeight: number;
   floatDismissed: boolean;
   initialized: boolean;
+  profiles: AutopilotJobProfile[];
+  activeProfileId: string | null;
   folder: string;
   /** Per-PC local output folder override (localStorage only; never written to autopilot-state.json). */
   outputDir: string;
@@ -112,6 +147,12 @@ interface AutopilotStoreState {
   lastRunSummary: AutopilotLastRunSummary | null;
 
   openTab: (initialFolder?: string) => void;
+  ensureInitialized: (initialFolder?: string) => void;
+  syncActiveProfileSnapshot: () => void;
+  createProfile: (name: string) => void;
+  switchProfile: (profileId: string) => Promise<void>;
+  renameProfile: (profileId: string, newName: string) => void;
+  deleteProfile: (profileId: string) => void;
   setFloatHeight: (height: number) => void;
   dismissFloat: () => void;
   loadYouTubeMeta: () => Promise<void>;
@@ -153,6 +194,8 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
   floatHeight: 0,
   floatDismissed: false,
   initialized: false,
+  profiles: initialProfiles,
+  activeProfileId: initialActiveProfileId,
   folder: loadLastAutopilotFolder(),
   outputDir: loadAutopilotOutputDir(),
   state: makeInitialAutopilotState(),
@@ -169,17 +212,150 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
   quotaPausedMsg: null,
   lastRunSummary: null,
 
-  openTab: (initialFolder) => {
-    useAppStore.getState().setWorkspaceTab("autopilot");
-    set({ floatDismissed: false });
+  ensureInitialized: (initialFolder) => {
     void get().loadYouTubeMeta();
     const s = get();
     if (s.running) return;
-    const target = initialFolder?.trim() || s.folder || loadLastAutopilotFolder();
-    if (!target) return;
-    if (!s.initialized || target !== s.folder) {
-      void get().scanFolderAndMerge(target, true, { loadExisting: true });
+
+    if (!s.initialized) {
+      const active = findAutopilotProfile(s.profiles, s.activeProfileId);
+      if (active) {
+        applyProfileVideoToAppStore(active);
+        saveAutopilotOutputDir(active.outputDir);
+        set({ outputDir: active.outputDir });
+      }
+      const target =
+        initialFolder?.trim() ||
+        active?.folderPath ||
+        s.folder ||
+        loadLastAutopilotFolder();
+      if (target) {
+        void get().scanFolderAndMerge(target, true, { loadExisting: true });
+      } else {
+        set({ initialized: true });
+      }
+      return;
     }
+
+    // Already initialized: sync any recent VideoTab visual edits into the active profile
+    get().syncActiveProfileSnapshot();
+    const override = initialFolder?.trim();
+    if (override && override !== s.folder) {
+      void get().scanFolderAndMerge(override, true, { loadExisting: true });
+    }
+  },
+
+  openTab: (initialFolder) => {
+    useAppStore.getState().setWorkspaceTab("autopilot");
+    set({ floatDismissed: false });
+    get().ensureInitialized(initialFolder);
+  },
+
+  syncActiveProfileSnapshot: () => {
+    const { initialized, activeProfileId, profiles, folder, outputDir } = get();
+    if (!initialized || !activeProfileId) return;
+    if (!findAutopilotProfile(profiles, activeProfileId)) return;
+    const video = captureVideoSnapshot(useAppStore.getState());
+    const nextProfiles = updateAutopilotProfile(profiles, activeProfileId, {
+      folderPath: folder,
+      outputDir,
+      video,
+    });
+    saveAutopilotProfiles(nextProfiles);
+    set({ profiles: nextProfiles });
+  },
+
+  createProfile: (name) => {
+    const { running, profiles, folder, outputDir } = get();
+    if (running) return;
+    get().syncActiveProfileSnapshot();
+    const latestProfiles = get().profiles;
+    const cleanName =
+      name.trim() ||
+      suggestProfileName(
+        folder,
+        latestProfiles.map((p) => p.name),
+      );
+    const created = createAutopilotProfile({
+      name: cleanName,
+      folderPath: folder,
+      outputDir,
+      video: captureVideoSnapshot(useAppStore.getState()),
+    });
+    const nextProfiles = upsertAutopilotProfile(profiles.length ? latestProfiles : [], created);
+    saveAutopilotProfiles(nextProfiles);
+    saveActiveAutopilotProfileId(created.id);
+    set({
+      profiles: nextProfiles,
+      activeProfileId: created.id,
+      initialized: true,
+    });
+    toast.ok(tr("autopilot.profileCreatedToast", { name: created.name }));
+  },
+
+  switchProfile: async (profileId) => {
+    const { running, scanning, activeProfileId, profiles, folder, state, hasSavedFile } =
+      get();
+    if (running || scanning || profileId === activeProfileId) return;
+    const target = findAutopilotProfile(profiles, profileId);
+    if (!target) return;
+
+    // Auto-save current active profile snapshot + current folder state before switching
+    get().syncActiveProfileSnapshot();
+    if (folder && (hasSavedFile || state.items.length > 0)) {
+      await saveAutopilotState(folder, state).catch(() => {});
+    }
+
+    // Apply target profile's VideoTab visual snapshot & local output folder
+    applyProfileVideoToAppStore(target);
+    saveAutopilotOutputDir(target.outputDir);
+    saveActiveAutopilotProfileId(target.id);
+    set({
+      activeProfileId: target.id,
+      outputDir: target.outputDir,
+    });
+
+    if (target.folderPath) {
+      await get().scanFolderAndMerge(target.folderPath, true, {
+        loadExisting: true,
+      });
+    } else {
+      saveLastAutopilotFolder("");
+      set({
+        folder: "",
+        state: makeInitialAutopilotState(),
+        hasSavedFile: false,
+        initialized: true,
+      });
+    }
+
+    toast.ok(tr("autopilot.profileSwitchedToast", { name: target.name }));
+  },
+
+  renameProfile: (profileId, newName) => {
+    const { running, profiles } = get();
+    const clean = newName.trim();
+    if (running || !clean) return;
+    const nextProfiles = renameAutopilotProfile(profiles, profileId, clean);
+    saveAutopilotProfiles(nextProfiles);
+    set({ profiles: nextProfiles });
+    toast.ok(tr("autopilot.profileRenamedToast", { name: clean }));
+  },
+
+  deleteProfile: (profileId) => {
+    const { running, profiles, activeProfileId } = get();
+    if (running) return;
+    const target = findAutopilotProfile(profiles, profileId);
+    if (!target) return;
+    const nextProfiles = deleteAutopilotProfile(profiles, profileId);
+    const nextActiveId = activeProfileId === profileId ? null : activeProfileId;
+    saveAutopilotProfiles(nextProfiles);
+    saveActiveAutopilotProfileId(nextActiveId);
+    set({
+      profiles: nextProfiles,
+      activeProfileId: nextActiveId,
+    });
+    toast.info(tr("autopilot.profileDeletedToast", { name: target.name }));
   },
 
   setFloatHeight: (height) => {
@@ -301,6 +477,7 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
     await get().scanFolderAndMerge(picked, get().state.recursive, {
       loadExisting: true,
     });
+    get().syncActiveProfileSnapshot();
   },
 
   pickOutputDir: async () => {
@@ -314,11 +491,13 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
     if (typeof picked !== "string" || !picked) return;
     saveAutopilotOutputDir(picked);
     set({ outputDir: picked });
+    get().syncActiveProfileSnapshot();
   },
 
   clearOutputDir: () => {
     saveAutopilotOutputDir("");
     set({ outputDir: "" });
+    get().syncActiveProfileSnapshot();
   },
 
   rescan: () => {
@@ -345,13 +524,15 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
             preserveExisting: false,
           })
         : s.state.items;
-      return { state: { ...s.state, schedule, items } };
+      const nextState = { ...s.state, schedule, items };
+      saveAutopilotDefaults(nextState);
+      return { state: nextState };
     });
   },
 
   applyScheduleToQueue: () => {
-    set((s) => ({
-      state: {
+    set((s) => {
+      const nextState = {
         ...s.state,
         schedule: {
           ...s.state.schedule,
@@ -360,23 +541,29 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
         items: assignPublishSchedule(s.state.items, s.state.schedule, {
           preserveExisting: false,
         }),
-      },
-    }));
+      };
+      saveAutopilotDefaults(nextState);
+      return { state: nextState };
+    });
   },
 
   updateYouTube: (patch) => {
-    set((s) => ({
-      state: {
+    set((s) => {
+      const nextState = {
         ...s.state,
         youtube: { ...s.state.youtube, ...patch },
-      },
-    }));
+      };
+      saveAutopilotDefaults(nextState);
+      return { state: nextState };
+    });
   },
 
   setDeleteMp4AfterUpload: (checked) => {
-    set((s) => ({
-      state: { ...s.state, deleteMp4AfterUpload: checked },
-    }));
+    set((s) => {
+      const nextState = { ...s.state, deleteMp4AfterUpload: checked };
+      saveAutopilotDefaults(nextState);
+      return { state: nextState };
+    });
   },
 
   toggleItemIncluded: (relPath, checked) => {
@@ -470,6 +657,8 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
     const { folder, state } = get();
     if (!folder) return;
     try {
+      saveAutopilotDefaults(state);
+      get().syncActiveProfileSnapshot();
       await saveAutopilotState(folder, state);
       set({ hasSavedFile: true });
       toast.ok(tr("autopilot.savedToast"));
@@ -481,6 +670,7 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
   startRun: async (opts) => {
     const { folder, running } = get();
     if (!folder || running) return;
+    get().syncActiveProfileSnapshot();
 
     const videoState = useAppStore.getState();
     const hasPhotos =

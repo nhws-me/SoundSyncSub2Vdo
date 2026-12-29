@@ -958,3 +958,135 @@
   min-height: var(--ctrl-h-xs);
   font-size: var(--fs-xs);
 }
+
+/* Top Job Profiles Bar (T-170) */
+.ap-profile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.ap-profile-bar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.ap-profile-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ap-profile-empty {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.ap-profile-pills {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ap-profile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-3);
+  min-height: var(--ctrl-h-xs);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 220px;
+}
+
+.ap-profile-pill:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ap-profile-pill.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ap-profile-pill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-profile-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.ap-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-2);
+  min-height: var(--ctrl-h-xs);
+  font-size: var(--fs-xs);
+}
+
+.ap-profile-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  min-height: var(--ctrl-h-xs);
+  min-width: var(--ctrl-h-xs);
+}
+
+.ap-profile-del-btn:hover:not(:disabled) {
+  color: var(--err);
+  border-color: color-mix(in srgb, var(--err) 50%, var(--border));
+}
+
+.ap-profile-inline-form {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.ap-profile-name-input {
+  width: 180px;
+  min-height: var(--ctrl-h-xs);
+  padding: 2px var(--space-2);
+  font-size: var(--fs-xs);
+}
+
+.ap-profile-delete-ask {
+  font-size: var(--fs-xs);
+  color: var(--err);
+  font-weight: 600;
+  margin-right: var(--space-1);
+}

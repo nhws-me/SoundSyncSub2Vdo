@@ -18,6 +18,7 @@ import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { AutopilotConfigCards } from "./AutopilotConfigCards";
 import { AutopilotPreFlightStrip } from "./AutopilotPreFlightStrip";
+import { AutopilotProfileBar } from "./AutopilotProfileBar";
 import { AutopilotQueueTable } from "./AutopilotQueueTable";
 import { useAutopilotController } from "./useAutopilotController";
 import { useAutopilotSidebarResize } from "./useAutopilotSidebarResize";
@@ -71,6 +72,21 @@ export function AutopilotPanel({
 
   return (
     <div className={`ap-panel${standalone ? " ap-panel-standalone" : ""}`}>
+      <AutopilotProfileBar
+        profiles={ctrl.profiles}
+        activeProfileId={ctrl.activeProfileId}
+        folder={ctrl.folder}
+        running={ctrl.running}
+        scanning={ctrl.scanning}
+        onCreateProfile={ctrl.createProfile}
+        onSwitchProfile={(id) => {
+          setPreFlightConfirmed(false);
+          void ctrl.switchProfile(id);
+        }}
+        onRenameProfile={ctrl.renameProfile}
+        onDeleteProfile={ctrl.deleteProfile}
+      />
+
       {/* Full-width Alerts (only rendered when active) */}
       {(lockCheck.isLockedByOther && lockCheck.lock && !ctrl.running) ||
       (lockCheck.state === "stale" && lockCheck.lock && !ctrl.running) ||
