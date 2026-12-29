@@ -19,10 +19,94 @@ use tauri::{AppHandle, Emitter};
 
 static AMBIENT_CHILD_PID: AtomicU32 = AtomicU32::new(0);
 static AMBIENT_CANCELLED: AtomicBool = AtomicBool::new(false);
+static ACTIVE_OUTPUT_PATHS: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 static LAST_PHOTO_ORDER: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+
+fn active_output_paths_lock() -> &'static Mutex<Vec<String>> {
+    ACTIVE_OUTPUT_PATHS.get_or_init(|| Mutex::new(Vec::new()))
+}
 
 fn last_photo_order_lock() -> &'static Mutex<Vec<String>> {
     LAST_PHOTO_ORDER.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn parse_output_path_line(line: &str) -> Option<String> {
+    line.split("Output: ")
+        .nth(1)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+fn parse_saved_path_line(line: &str) -> Option<String> {
+    line.split("Saved to: ")
+        .nth(1)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+fn remove_partial_output_files(paths: &[String]) -> usize {
+    let mut removed = 0;
+    for raw in paths {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let path = PathBuf::from(trimmed);
+        let is_mp4 = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("mp4"))
+            .unwrap_or(false);
+        if !is_mp4 || !path.is_file() {
+            continue;
+        }
+        // On Windows, ffmpeg may release the handle a few ms after taskkill.
+        for attempt in 0..5 {
+            if std::fs::remove_file(&path).is_ok() {
+                removed += 1;
+                break;
+            }
+            if !path.exists() {
+                break;
+            }
+            if attempt < 4 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+    }
+    removed
+}
+
+fn register_active_output_path(path: &str) {
+    if let Ok(mut guard) = active_output_paths_lock().lock() {
+        if !guard.iter().any(|p| p == path) {
+            guard.push(path.to_string());
+        }
+    }
+}
+
+fn unmark_active_output_path(path: &str) {
+    if let Ok(mut guard) = active_output_paths_lock().lock() {
+        guard.retain(|p| p != path);
+    }
+}
+
+fn take_active_output_paths() -> Vec<String> {
+    if let Ok(mut guard) = active_output_paths_lock().lock() {
+        std::mem::take(&mut *guard)
+    } else {
+        Vec::new()
+    }
+}
+
+fn incomplete_output_paths(started: &[String], completed: &[String]) -> Vec<String> {
+    started
+        .iter()
+        .filter(|p| !completed.iter().any(|done| done == *p))
+        .cloned()
+        .collect()
 }
 
 pub(super) struct TempDirGuard(pub(super) PathBuf);
@@ -85,6 +169,10 @@ pub fn cancel_ambient_video() {
                 .args(["-TERM", &pid.to_string()])
                 .output();
         }
+    }
+    let active_paths = take_active_output_paths();
+    if !active_paths.is_empty() {
+        let _ = remove_partial_output_files(&active_paths);
     }
 }
 
@@ -217,9 +305,12 @@ pub async fn render_ambient_video(
         }
         for job in &jobs {
             if AMBIENT_CANCELLED.load(Ordering::SeqCst) {
+                let active_paths = take_active_output_paths();
+                let _ = remove_partial_output_files(&active_paths);
                 let _ = std::fs::remove_dir_all(&temp_dir);
                 return Err("Stopped by user".to_string());
             }
+            let _ = take_active_output_paths();
             let mut cmd = Command::new(&py);
             crate::no_window(&mut cmd);
             cmd.arg(&script_path)
@@ -271,14 +362,22 @@ pub async fn render_ambient_video(
             let stdout_handle = child.stdout.take().map(|out| {
                 let app_clone = app.clone();
                 std::thread::spawn(move || {
+                    let mut started_files = Vec::new();
                     let mut saved_files = Vec::new();
                     let mut job_photo_order = Vec::new();
                     for line in BufReader::new(out).lines().map_while(Result::ok) {
                         let trimmed = line.trim().to_string();
                         if !trimmed.is_empty() {
                             let _ = app_clone.emit("ambient-progress", trimmed.clone());
-                            if let Some(rest) = trimmed.split("Saved to: ").nth(1) {
-                                saved_files.push(rest.trim().to_string());
+                            if let Some(out_path) = parse_output_path_line(&trimmed) {
+                                register_active_output_path(&out_path);
+                                if !started_files.iter().any(|p| p == &out_path) {
+                                    started_files.push(out_path);
+                                }
+                            }
+                            if let Some(saved_path) = parse_saved_path_line(&trimmed) {
+                                unmark_active_output_path(&saved_path);
+                                saved_files.push(saved_path);
                             }
                             if let Some(rest) = trimmed.split("Photos order: ").nth(1) {
                                 let names: Vec<String> = rest
@@ -292,7 +391,7 @@ pub async fn render_ambient_video(
                             }
                         }
                     }
-                    (saved_files, job_photo_order)
+                    (started_files, saved_files, job_photo_order)
                 })
             });
 
@@ -310,12 +409,22 @@ pub async fn render_ambient_video(
                 .map_err(|e| format!("make_video.py failed: {e}"))?;
             AMBIENT_CHILD_PID.store(0, Ordering::SeqCst);
 
-            let (files, job_photo_order) = stdout_handle
+            let (started_files, files, job_photo_order) = stdout_handle
                 .and_then(|h| h.join().ok())
                 .unwrap_or_default();
             let stderr_lines = stderr_handle.and_then(|h| h.join().ok()).unwrap_or_default();
+            let remaining_active = take_active_output_paths();
 
             if AMBIENT_CANCELLED.load(Ordering::SeqCst) {
+                let mut to_remove = incomplete_output_paths(&started_files, &files);
+                for p in remaining_active {
+                    if !files.iter().any(|done| done == &p)
+                        && !to_remove.iter().any(|x| x == &p)
+                    {
+                        to_remove.push(p);
+                    }
+                }
+                let _ = remove_partial_output_files(&to_remove);
                 let _ = std::fs::remove_dir_all(&temp_dir);
                 return Err("Stopped by user".to_string());
             }
@@ -350,4 +459,53 @@ pub async fn render_ambient_video(
     })
     .await
     .map_err(|e| format!("ambient render task failed: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_output_and_saved_paths_from_make_video_logs() {
+        assert_eq!(
+            parse_output_path_line("[long] Output: D:\\Out\\EP.001_16x9.mp4").as_deref(),
+            Some("D:\\Out\\EP.001_16x9.mp4")
+        );
+        assert_eq!(
+            parse_saved_path_line("[long] Done! Saved to: D:\\Out\\EP.001_16x9.mp4").as_deref(),
+            Some("D:\\Out\\EP.001_16x9.mp4")
+        );
+        assert_eq!(parse_output_path_line("[long] Progress: 10/100"), None);
+    }
+
+    #[test]
+    fn removes_only_incomplete_mp4_files_on_cancel() {
+        let dir = std::env::temp_dir().join(format!(
+            "soundsync-cancel-test-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let partial = dir.join("ep02_16x9.mp4");
+        let completed = dir.join("ep01_16x9.mp4");
+        std::fs::write(&partial, b"partial-bytes").unwrap();
+        std::fs::write(&completed, b"done-bytes").unwrap();
+
+        let started = vec![
+            completed.to_string_lossy().into_owned(),
+            partial.to_string_lossy().into_owned(),
+        ];
+        let finished = vec![completed.to_string_lossy().into_owned()];
+        let targets = incomplete_output_paths(&started, &finished);
+        assert_eq!(targets, vec![partial.to_string_lossy().into_owned()]);
+
+        let removed = remove_partial_output_files(&targets);
+        assert_eq!(removed, 1);
+        assert!(!partial.exists());
+        assert!(completed.exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

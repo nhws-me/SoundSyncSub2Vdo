@@ -340,6 +340,7 @@ def generate_video(
         str(output_path),
     ]
 
+    print(f"[{mode}] Output: {output_path}", flush=True)
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
     assert proc.stdin is not None
     frame_queue = Queue(maxsize=3)

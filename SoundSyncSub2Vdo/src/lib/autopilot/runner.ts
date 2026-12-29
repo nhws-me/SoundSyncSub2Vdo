@@ -31,6 +31,7 @@ import {
 } from "./types";
 import {
   buildAutopilotCoverExportRequest,
+  buildAutopilotExpectedOutputPaths,
   buildAutopilotRenderRequest,
   DEFAULT_MAX_RENDERED_BUFFER,
   isEligibleAutopilotItem,
@@ -46,6 +47,7 @@ import {
 
 export {
   buildAutopilotCoverExportRequest,
+  buildAutopilotExpectedOutputPaths,
   buildAutopilotRenderRequest,
   DEFAULT_MAX_RENDERED_BUFFER,
   resolveAutopilotDescription,
@@ -337,6 +339,8 @@ export async function runAutopilotQueue(
         activeRenderRelPath = relPath;
         emitLanes();
 
+        let missingOutputPathsBeforeRender: string[] = [];
+
         try {
           const srtAbs = joinRootAndRelPath(folderPath, current.srtRelPath);
           cachedSrtContent = await deps.fileOps.readText(srtAbs);
@@ -351,6 +355,18 @@ export async function runAutopilotQueue(
               prevPhotoOrder,
             },
           );
+          const candidateOutputPaths = buildAutopilotExpectedOutputPaths(renderReq);
+          if (outputAbsPath && !candidateOutputPaths.includes(outputAbsPath)) {
+            candidateOutputPaths.push(outputAbsPath);
+          }
+          for (const candidate of candidateOutputPaths) {
+            const existedBefore = await deps.fileOps
+              .exists(candidate)
+              .catch(() => false);
+            if (!existedBefore) {
+              missingOutputPathsBeforeRender.push(candidate);
+            }
+          }
           const renderRes = await deps.renderAmbientVideo(renderReq);
           activeRenderRelPath = null;
           emitLanes();
@@ -407,13 +423,23 @@ export async function runAutopilotQueue(
           emitLanes();
 
           if (isImmediateAbort() || quotaStopped) {
-            const mp4Exists =
-              Boolean(outputAbsPath) &&
-              (await deps.fileOps.exists(outputAbsPath).catch(() => false));
+            for (const candidate of missingOutputPathsBeforeRender) {
+              const existsNow = await deps.fileOps
+                .exists(candidate)
+                .catch(() => false);
+              if (existsNow) {
+                await deps.fileOps.deleteFile(candidate).catch(() => false);
+              }
+            }
+            const shouldClearOutputPath =
+              prevStatus !== "rendered" && prevStatus !== "done";
             const reverted = updateAutopilotItemInState(
               state,
               relPath,
-              { status: mp4Exists ? "rendered" : prevStatus },
+              {
+                status: prevStatus,
+                ...(shouldClearOutputPath ? { outputRelPath: undefined } : {}),
+              },
               deps.now().toISOString(),
             );
             emitState(reverted.state);

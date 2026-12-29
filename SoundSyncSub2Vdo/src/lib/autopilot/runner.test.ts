@@ -1265,4 +1265,162 @@ describe("runAutopilotQueue", () => {
       "D:\\RenderedVideos\\EP.002_16x9.mp4",
     ]);
   });
+
+  it("deletes incomplete .mp4 of an aborted render while preserving completed .mp4 files and pre-existing files", async () => {
+    const ep1Done = makeItem({
+      relPath: "001-100/EP.001.mp3",
+      srtRelPath: "001-100/EP.001.srt",
+      title: "EP.001",
+      status: "done",
+      outputRelPath: "001-100/EP.001_16x9.mp4",
+    });
+    const ep2Rendered = makeItem({
+      relPath: "001-100/EP.002.mp3",
+      srtRelPath: "001-100/EP.002.srt",
+      title: "EP.002",
+      status: "rendered",
+      outputRelPath: "001-100/EP.002_16x9.mp4",
+    });
+    const ep3Rendering = makeItem({
+      relPath: "001-100/EP.003.mp3",
+      srtRelPath: "001-100/EP.003.srt",
+      title: "EP.003",
+      status: "pending",
+    });
+
+    const ep1Mp4 = `${FOLDER}\\001-100\\EP.001_16x9.mp4`;
+    const ep2Mp4 = `${FOLDER}\\001-100\\EP.002_16x9.mp4`;
+    const ep3Mp4 = `${FOLDER}\\001-100\\EP.003_16x9.mp4`;
+
+    const { files, deletedPaths, fileOps } = createVirtualFs({
+      [ep1Mp4]: "DONE_MP4",
+      [ep2Mp4]: "RENDERED_MP4",
+      [`${FOLDER}\\001-100\\EP.002.srt`]: SAMPLE_SRT,
+      [`${FOLDER}\\001-100\\EP.003.srt`]: SAMPLE_SRT,
+    });
+
+    const abortController = new AbortController();
+    let rejectEp3Render!: (err: Error) => void;
+    let rejectEp2Upload!: (err: Error) => void;
+    let bothReady!: () => void;
+    let readyCount = 0;
+    const bothReadyPromise = new Promise<void>((r) => {
+      bothReady = r;
+    });
+    const markReady = () => {
+      readyCount++;
+      if (readyCount === 2) bothReady();
+    };
+
+    const runPromise = runAutopilotQueue({
+      folderPath: FOLDER,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        items: [ep1Done, ep2Rendered, ep3Rendering],
+      },
+      videoState: makeMockVideoState(),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      signal: abortController.signal,
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        cancelAmbientVideo: async () => {
+          rejectEp3Render?.(new Error("Stopped by user"));
+        },
+        cancelYouTubeUpload: async () => {
+          rejectEp2Upload?.(new Error("Upload cancelled"));
+        },
+        renderAmbientVideo: async (req) => {
+          if (req.outName.includes("EP.003")) {
+            // Simulate ffmpeg having already written a partial .mp4 before cancel
+            files.set(ep3Mp4.toLowerCase(), "PARTIAL_BROKEN_MP4");
+            markReady();
+            return await new Promise((_, reject) => {
+              rejectEp3Render = reject;
+            });
+          }
+          return { files: [] };
+        },
+        uploadYouTubeVideo: async () => {
+          markReady();
+          return await new Promise((_, reject) => {
+            rejectEp2Upload = reject;
+          });
+        },
+      },
+    });
+
+    await bothReadyPromise;
+    abortController.abort();
+    const result = await runPromise;
+
+    expect(result.stopReason).toBe("aborted");
+    // Only the incomplete EP.003 .mp4 is deleted
+    expect(deletedPaths).toEqual([ep3Mp4]);
+    expect(files.has(ep3Mp4.toLowerCase())).toBe(false);
+    // Completed/rendered episodes remain untouched
+    expect(files.has(ep1Mp4.toLowerCase())).toBe(true);
+    expect(files.has(ep2Mp4.toLowerCase())).toBe(true);
+    expect(result.state.items[0].status).toBe("done");
+    expect(result.state.items[1].status).toBe("rendered");
+    expect(result.state.items[2].status).toBe("pending");
+    expect(result.state.items[2].outputRelPath).toBeUndefined();
+  });
+
+  it("does not delete a pre-existing .mp4 if abort occurs during a render where outputRelPath was unset", async () => {
+    const ep = makeItem({
+      relPath: "001-100/EP.004.mp3",
+      srtRelPath: "001-100/EP.004.srt",
+      title: "EP.004",
+      status: "pending",
+      outputRelPath: undefined,
+    });
+    const preexistingMp4 = `${FOLDER}\\001-100\\EP.004_16x9.mp4`;
+    const { files, deletedPaths, fileOps } = createVirtualFs({
+      [preexistingMp4]: "PREEXISTING_COMPLETE_MP4",
+      [`${FOLDER}\\001-100\\EP.004.srt`]: SAMPLE_SRT,
+    });
+
+    const abortController = new AbortController();
+    let rejectRender!: (err: Error) => void;
+    let renderStarted!: () => void;
+    const renderStartedPromise = new Promise<void>((r) => {
+      renderStarted = r;
+    });
+
+    const runPromise = runAutopilotQueue({
+      folderPath: FOLDER,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        items: [ep],
+      },
+      videoState: makeMockVideoState(),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      signal: abortController.signal,
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        cancelAmbientVideo: async () => {
+          rejectRender?.(new Error("Stopped by user"));
+        },
+        renderAmbientVideo: async () => {
+          renderStarted();
+          return await new Promise((_, reject) => {
+            rejectRender = reject;
+          });
+        },
+      },
+    });
+
+    await renderStartedPromise;
+    abortController.abort();
+    const result = await runPromise;
+
+    expect(result.stopReason).toBe("aborted");
+    expect(deletedPaths).toEqual([]);
+    expect(files.has(preexistingMp4.toLowerCase())).toBe(true);
+    expect(result.state.items[0].status).toBe("pending");
+  });
 });

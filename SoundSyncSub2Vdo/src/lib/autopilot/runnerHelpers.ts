@@ -274,6 +274,39 @@ export function buildAutopilotRenderRequest(
 }
 
 /**
+ * Build the expected `.mp4` output path(s) for a `render_ambient_video` request,
+ * matching `scripts/make_video.py`'s aspect suffix naming (`16x9`, `1x1`, `9x16`).
+ */
+export function buildAutopilotExpectedOutputPaths(
+  renderReq: Pick<AutopilotRenderRequest, "outDir" | "outName" | "jobs">,
+): string[] {
+  const outDir = renderReq.outDir.trim();
+  const outName = renderReq.outName.trim();
+  if (!outDir || !outName) return [];
+
+  const sep = outDir.includes("\\") ? "\\" : "/";
+  const baseDir = outDir.replace(/[\\/]+$/, "");
+  const suffixByMode: Record<string, string[]> = {
+    long: ["16x9"],
+    short: ["1x1"],
+    vertical: ["9x16"],
+    both: ["16x9", "1x1"],
+  };
+
+  const results: string[] = [];
+  for (const job of renderReq.jobs) {
+    const aspects = suffixByMode[job.mode] ?? [];
+    for (const aspect of aspects) {
+      const candidate = `${baseDir}${sep}${outName}_${aspect}.mp4`;
+      if (!results.includes(candidate)) {
+        results.push(candidate);
+      }
+    }
+  }
+  return results;
+}
+
+/**
  * Build an `export_ambient_cover` payload matching a freshly rendered
  * Autopilot episode (same output folder, sanitized filename stem, aspect jobs,
  * and formatted cover title, using the first photo as the cover base photo).
