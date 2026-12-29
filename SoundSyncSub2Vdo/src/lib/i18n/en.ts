@@ -773,6 +773,7 @@ export const en = {
   "soundSub.rowTextLabel": "Cue {index} text",
   "soundSub.resizerLabel": "Resize right sidebar",
   "soundSub.resizerHint": "Drag to resize right sidebar",
+  "table.resizeColHint": "Drag to resize column • Double-click to reset",
   "soundSub.listenChecked": "Listen Checked",
   "soundSub.listenHighlighted": "Listen Highlighted",
   "soundSub.transportLabel": "Preview playback controls",

@@ -645,31 +645,26 @@
 }
 
 .ap-table .ap-col-include {
-  width: 44px;
   text-align: center;
 }
 
 .ap-table .ap-col-order {
-  width: 92px;
   white-space: nowrap;
 }
 
 .ap-table .ap-col-episode {
-  width: auto;
+  min-width: 0;
 }
 
 .ap-table .ap-col-status {
-  width: 112px;
   white-space: nowrap;
 }
 
 .ap-table .ap-col-schedule {
-  width: 142px;
   white-space: nowrap;
 }
 
 .ap-table .ap-col-actions {
-  width: 118px;
   white-space: nowrap;
   text-align: right;
 }
@@ -739,7 +734,7 @@
 
 .ap-title-input {
   width: 100%;
-  min-width: 180px;
+  min-width: 0;
   font-size: var(--fs-xs);
   padding: var(--space-1) var(--space-2);
 }

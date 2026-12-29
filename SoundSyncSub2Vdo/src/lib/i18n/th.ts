@@ -763,6 +763,7 @@ export const th: Dict = {
   "soundSub.rowTextLabel": "ข้อความท่อน {index}",
   "soundSub.resizerLabel": "ปรับความกว้างแถบด้านขวา",
   "soundSub.resizerHint": "ลากเพื่อปรับความกว้างแถบด้านขวา",
+  "table.resizeColHint": "ลากเพื่อปรับความกว้างคอลัมน์ • ดับเบิลคลิกเพื่อรีเซ็ต",
   "soundSub.listenChecked": "ฟังที่เลือกทั้งหมด",
   "soundSub.listenHighlighted": "ฟังเฉพาะที่เลือกอยู่",
   "soundSub.transportLabel": "ควบคุมการพรีวิว",

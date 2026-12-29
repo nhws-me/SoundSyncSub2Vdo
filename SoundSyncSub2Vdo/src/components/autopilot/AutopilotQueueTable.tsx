@@ -21,6 +21,21 @@ import type {
   AutopilotItemStatus,
 } from "../../lib/autopilot/types";
 import { useT } from "../../state/useT";
+import {
+  useResizableColumns,
+  type ResizableColumnDef,
+} from "../useResizableColumns";
+
+const AP_TABLE_COLUMNS: readonly ResizableColumnDef[] = [
+  { key: "include", defaultWidth: 44, minWidth: 36, maxWidth: 120 },
+  { key: "order", defaultWidth: 92, minWidth: 72, maxWidth: 200 },
+  { key: "episode", minWidth: 160, maxWidth: 1200 },
+  { key: "status", defaultWidth: 112, minWidth: 80, maxWidth: 260 },
+  { key: "schedule", defaultWidth: 142, minWidth: 96, maxWidth: 320 },
+  { key: "actions", defaultWidth: 118, minWidth: 84, maxWidth: 320 },
+];
+
+const AP_TABLE_STORAGE_KEY = "soundsyncsub2vdo.tableCols.autopilot";
 
 interface AutopilotQueueTableProps {
   items: readonly AutopilotItem[];
@@ -63,6 +78,11 @@ export function AutopilotQueueTable({
 }: AutopilotQueueTableProps) {
   const t = useT();
   const [folderFilter, setFolderFilter] = useState<string>("__ALL__");
+  const { getColStyle, getResizerProps } = useResizableColumns(
+    AP_TABLE_STORAGE_KEY,
+    AP_TABLE_COLUMNS,
+  );
+  const resizeHint = t("table.resizeColHint");
 
   const groups = useMemo(() => groupSubfolders(items), [items]);
   const visibleItems = useMemo(() => {
@@ -158,12 +178,48 @@ export function AutopilotQueueTable({
           <table className="ap-table">
             <thead>
               <tr>
-                <th className="ap-col-include">{t("autopilot.colInclude")}</th>
-                <th className="ap-col-order">{t("autopilot.colOrder")}</th>
-                <th className="ap-col-episode">{t("autopilot.colEpisode")}</th>
-                <th className="ap-col-status">{t("autopilot.colStatus")}</th>
-                <th className="ap-col-schedule">{t("autopilot.colSchedule")}</th>
-                <th className="ap-col-actions">{t("autopilot.colActions")}</th>
+                <th
+                  className="ap-col-include col-resizable-th"
+                  style={getColStyle("include")}
+                >
+                  {t("autopilot.colInclude")}
+                  <span {...getResizerProps("include", resizeHint)} />
+                </th>
+                <th
+                  className="ap-col-order col-resizable-th"
+                  style={getColStyle("order")}
+                >
+                  {t("autopilot.colOrder")}
+                  <span {...getResizerProps("order", resizeHint)} />
+                </th>
+                <th
+                  className="ap-col-episode col-resizable-th"
+                  style={getColStyle("episode")}
+                >
+                  {t("autopilot.colEpisode")}
+                  <span {...getResizerProps("episode", resizeHint)} />
+                </th>
+                <th
+                  className="ap-col-status col-resizable-th"
+                  style={getColStyle("status")}
+                >
+                  {t("autopilot.colStatus")}
+                  <span {...getResizerProps("status", resizeHint)} />
+                </th>
+                <th
+                  className="ap-col-schedule col-resizable-th"
+                  style={getColStyle("schedule")}
+                >
+                  {t("autopilot.colSchedule")}
+                  <span {...getResizerProps("schedule", resizeHint)} />
+                </th>
+                <th
+                  className="ap-col-actions col-resizable-th"
+                  style={getColStyle("actions")}
+                >
+                  {t("autopilot.colActions")}
+                  <span {...getResizerProps("actions", resizeHint)} />
+                </th>
               </tr>
             </thead>
             <tbody>

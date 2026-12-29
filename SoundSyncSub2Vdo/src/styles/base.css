@@ -199,6 +199,53 @@ textarea:focus {
   min-width: 8px;
 }
 
+/* Shared resizable table column handle (T-173) */
+body.col-resizing,
+body.col-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+.col-resizable-th {
+  position: sticky;
+  padding-right: var(--space-3);
+}
+
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  z-index: 3;
+}
+
+.col-resizer::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  right: 2px;
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  transition: background-color 0.12s ease;
+}
+
+.col-resizable-th:hover .col-resizer::after {
+  background: color-mix(in srgb, var(--border) 90%, var(--muted));
+}
+
+.col-resizer:hover::after,
+.col-resizer.is-dragging::after {
+  top: 10%;
+  bottom: 10%;
+  background: var(--accent);
+}
+
 /* Divides the media→generate→translate action group from the rest of the nav.
    Collapses on a wrapped row so it never dangles at a line start/end. */
 .toolbar-sep {

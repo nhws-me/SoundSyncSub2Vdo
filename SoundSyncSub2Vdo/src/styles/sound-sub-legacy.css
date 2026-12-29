@@ -89,6 +89,7 @@
 .sermon-table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
 }
 
 .sermon-table th {
@@ -128,11 +129,12 @@
 
 .sermon-table .time-field {
   width: 78px;
+  max-width: 100%;
   font-size: var(--fs-md);
 }
 
 .sermon-text-cell {
-  min-width: 160px;
+  min-width: 0;
 }
 
 .sermon-split-dur-btn {

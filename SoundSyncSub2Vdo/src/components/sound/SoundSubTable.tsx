@@ -7,6 +7,22 @@ import { DEFAULT_QC_MAX_GAP_SEC, type QcIssueKind } from "../../lib/blocks/qc";
 import type { SubtitleBlock } from "../../lib/blocks/types";
 import type { ClipRange } from "../../lib/audio/clips";
 import { TimeField } from "../TimeField";
+import {
+  useResizableColumns,
+  type ResizableColumnDef,
+} from "../useResizableColumns";
+
+const SOUND_TABLE_COLUMNS: readonly ResizableColumnDef[] = [
+  { key: "check", defaultWidth: 34, minWidth: 30, maxWidth: 100 },
+  { key: "index", defaultWidth: 46, minWidth: 36, maxWidth: 120 },
+  { key: "start", defaultWidth: 92, minWidth: 74, maxWidth: 180 },
+  { key: "end", defaultWidth: 92, minWidth: 74, maxWidth: 180 },
+  { key: "len", defaultWidth: 64, minWidth: 48, maxWidth: 160 },
+  { key: "gap", defaultWidth: 64, minWidth: 48, maxWidth: 160 },
+  { key: "text", minWidth: 160, maxWidth: 1400 },
+];
+
+const SOUND_TABLE_STORAGE_KEY = "soundsyncsub2vdo.tableCols.soundSub";
 
 export interface VisibleBlockEntry {
   block: SubtitleBlock;
@@ -63,6 +79,11 @@ export function SoundSubTable({
   onPlayRanges,
 }: SoundSubTableProps) {
   const t = useT();
+  const { getColStyle, getResizerProps } = useResizableColumns(
+    SOUND_TABLE_STORAGE_KEY,
+    SOUND_TABLE_COLUMNS,
+  );
+  const resizeHint = t("table.resizeColHint");
 
   if (blocks.length === 0) {
     return (
@@ -96,13 +117,34 @@ export function SoundSubTable({
       <table className="sermon-table">
         <thead>
           <tr>
-            <th style={{ width: 34 }}>✓</th>
-            <th style={{ width: 46 }}>#</th>
-            <th style={{ width: 92 }}>{t("soundSub.colStart")}</th>
-            <th style={{ width: 92 }}>{t("soundSub.colEnd")}</th>
-            <th style={{ width: 64 }}>{t("soundSub.colLen")}</th>
-            <th style={{ width: 64 }}>{t("soundSub.colGap")}</th>
-            <th>{t("soundSub.colText")}</th>
+            <th className="col-resizable-th" style={getColStyle("check")}>
+              ✓
+              <span {...getResizerProps("check", resizeHint)} />
+            </th>
+            <th className="col-resizable-th" style={getColStyle("index")}>
+              #
+              <span {...getResizerProps("index", resizeHint)} />
+            </th>
+            <th className="col-resizable-th" style={getColStyle("start")}>
+              {t("soundSub.colStart")}
+              <span {...getResizerProps("start", resizeHint)} />
+            </th>
+            <th className="col-resizable-th" style={getColStyle("end")}>
+              {t("soundSub.colEnd")}
+              <span {...getResizerProps("end", resizeHint)} />
+            </th>
+            <th className="col-resizable-th" style={getColStyle("len")}>
+              {t("soundSub.colLen")}
+              <span {...getResizerProps("len", resizeHint)} />
+            </th>
+            <th className="col-resizable-th" style={getColStyle("gap")}>
+              {t("soundSub.colGap")}
+              <span {...getResizerProps("gap", resizeHint)} />
+            </th>
+            <th className="col-resizable-th" style={getColStyle("text")}>
+              {t("soundSub.colText")}
+              <span {...getResizerProps("text", resizeHint)} />
+            </th>
           </tr>
         </thead>
         <tbody>
