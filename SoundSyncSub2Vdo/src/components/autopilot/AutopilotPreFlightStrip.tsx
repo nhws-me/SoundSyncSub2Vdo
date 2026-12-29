@@ -2,12 +2,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  Cpu,
-  Image as ImageIcon,
-  ImageDown,
-  Layers,
-  Subtitles,
-  Type,
 } from "lucide-react";
 import { formatEpisodeTitle, type TitleRuleMode } from "../../lib/ambient/title";
 import type { SubtitleDisplayConfig } from "../../lib/ambient/subtitleMode";
@@ -20,11 +14,8 @@ import { useT } from "../../state/useT";
 export interface AutopilotPreFlightStripProps {
   /** Queue items used to pick a live before→after title rule example. */
   items: readonly AutopilotItem[];
-  /** Disable back navigation only when explicitly desired. */
+  /** Disable back navigation while running. */
   running: boolean;
-  /** Whether the user has ticked the mandatory pre-flight confirmation box. */
-  confirmed: boolean;
-  onConfirmedChange: (checked: boolean) => void;
   /** Callback to close the modal and return to VideoTab. */
   onBackToVideoTab?: () => void;
 }
@@ -66,8 +57,6 @@ function formatSubtitleSummary(
 export function AutopilotPreFlightStrip({
   items,
   running,
-  confirmed,
-  onConfirmedChange,
   onBackToVideoTab,
 }: AutopilotPreFlightStripProps) {
   const t = useT();
@@ -108,10 +97,10 @@ export function AutopilotPreFlightStrip({
 
   const encoderLabel =
     videoEncoder === "nvenc"
-      ? t("autopilot.preflightEncoderNvenc")
+      ? "NVENC"
       : videoEncoder === "cpu"
-        ? t("autopilot.preflightEncoderCpu")
-        : t("autopilot.preflightEncoderAuto");
+        ? "CPU"
+        : "Auto";
 
   const sampleSource =
     items.find((it) => it.included && it.status !== "done")?.relPath ??
@@ -129,6 +118,20 @@ export function AutopilotPreFlightStrip({
   const missingRatios = enabledRatios.length === 0;
   const multiRatioWarning = enabledRatios.length > 1;
   const hasCriticalWarning = missingPhotos || missingRatios;
+
+  const summaryParts = [
+    missingPhotos
+      ? t("autopilot.preflightPhotosMissing")
+      : t("autopilot.preflightPhotos", { count: photosCount }),
+    missingRatios
+      ? t("autopilot.preflightRatiosMissing")
+      : enabledRatios.join(" · "),
+    subtitleLabel,
+    encoderLabel,
+    videoBatchSaveCovers
+      ? t("autopilot.preflightCoverOn")
+      : t("autopilot.preflightCoverOff"),
+  ];
 
   return (
     <section
@@ -151,64 +154,19 @@ export function AutopilotPreFlightStrip({
             disabled={running}
             onClick={onBackToVideoTab}
           >
-            <ArrowLeft size={13} /> {t("autopilot.preflightBackBtn")}
+            <ArrowLeft size={12} /> {t("autopilot.preflightBackBtn")}
           </button>
         )}
       </div>
 
-      <div className="ap-preflight-chips">
-        <span
-          className={`ap-badge${missingPhotos ? " ap-badge-err" : " ap-badge-ok"}`}
-        >
-          <ImageIcon size={11} />
-          {missingPhotos
-            ? t("autopilot.preflightPhotosMissing")
-            : t("autopilot.preflightPhotos", { count: photosCount })}
-        </span>
-
-        <span
-          className={`ap-badge${
-            missingRatios
-              ? " ap-badge-err"
-              : multiRatioWarning
-                ? " ap-badge-warn"
-                : " ap-badge-ok"
-          }`}
-        >
-          <Layers size={11} />
-          {missingRatios
-            ? t("autopilot.preflightRatiosMissing")
-            : t("autopilot.preflightRatios", {
-                ratios: enabledRatios.join(" · "),
-              })}
-        </span>
-
-        <span className="ap-badge">
-          <Type size={11} />
-          {t("autopilot.preflightTitleRule", { rule: titleRuleLabel })}
-        </span>
-
-        <span className="ap-badge">
-          <Subtitles size={11} />
-          {subtitleLabel}
-        </span>
-
-        <span className="ap-badge">
-          <Cpu size={11} />
-          {t("autopilot.preflightEncoder", { encoder: encoderLabel })}
-        </span>
-
-        <span
-          className={`ap-badge${videoBatchSaveCovers ? " ap-badge-ok" : ""}`}
-        >
-          <ImageDown size={11} />
-          {videoBatchSaveCovers
-            ? t("autopilot.preflightCoverOn")
-            : t("autopilot.preflightCoverOff")}
-        </span>
+      <div className="ap-preflight-summary" title={summaryParts.join(" · ")}>
+        {summaryParts.join(" · ")}
       </div>
 
-      <div className="ap-preflight-example" title={`${rawExample} → ${transformedExample}`}>
+      <div
+        className="ap-preflight-example"
+        title={`${titleRuleLabel}: ${rawExample} → ${transformedExample}`}
+      >
         <span className="muted">{t("autopilot.preflightExampleLabel")}</span>{" "}
         <span className="ap-preflight-raw">{rawExample}</span>
         <span className="ap-preflight-arrow">→</span>
@@ -236,18 +194,6 @@ export function AutopilotPreFlightStrip({
             </div>
           )}
         </div>
-      )}
-
-      {!running && (
-        <label className="ap-preflight-confirm">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            disabled={hasCriticalWarning}
-            onChange={(e) => onConfirmedChange(e.target.checked)}
-          />
-          <span>{t("autopilot.preflightConfirmLabel")}</span>
-        </label>
       )}
     </section>
   );

@@ -65,8 +65,9 @@ src/
                   FfmpegSetupModal, TimeField, Splitter
     align/        AlignPanel subcomponents & hooks: useAlignRunner, batchAlignRunner,
                   AlignModals (transcript, saved SRT, vocab, inline status)
-    autopilot/    decoupled Autopilot UI: AutopilotPanel (tab-ready), AutopilotModal,
-                  AutopilotFloat, AutopilotQueueTable, useAutopilotController
+    autopilot/    decoupled Autopilot UI: AutopilotPanel (tab-ready 2-column layout), AutopilotConfigCards,
+                  AutopilotPreFlightStrip, AutopilotModal, AutopilotFloat, AutopilotQueueTable,
+                  useAutopilotController
     settings/     SettingsDialog subcomponents: ProviderFields, SettingsAdvancedTab,
                   SettingsAccountsTab, SettingsGeneralTab, SettingsModelTabs
     sound/        SoundSubTab subcomponents & hooks: useClipPreview,

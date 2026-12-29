@@ -1,9 +1,6 @@
 import { useState } from "react";
 import {
   AlertTriangle,
-  CalendarClock,
-  ChevronDown,
-  ChevronRight,
   FolderOpen,
   FolderOutput,
   Loader2,
@@ -13,21 +10,13 @@ import {
   RotateCcw,
   Save,
   Square,
-  Upload,
   X,
 } from "lucide-react";
-import {
-  THAI_SHORT_MONTHS,
-  daysInMonth,
-  formatThaiDateTime,
-  parseIsoDateToThaiParts,
-  summarizeNextScheduledSlot,
-  thaiPartsToIsoDate,
-} from "../../lib/autopilot/scan";
+import { formatThaiDateTime } from "../../lib/autopilot/scan";
 import type { AutopilotState } from "../../lib/autopilot/types";
-import type { YouTubePrivacyStatus } from "../../lib/youtube/prefs";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
+import { AutopilotConfigCards } from "./AutopilotConfigCards";
 import { AutopilotPreFlightStrip } from "./AutopilotPreFlightStrip";
 import { AutopilotQueueTable } from "./AutopilotQueueTable";
 import { useAutopilotController } from "./useAutopilotController";
@@ -50,7 +39,6 @@ export function AutopilotPanel({
   onBackToVideoTab,
 }: AutopilotPanelProps) {
   const t = useT();
-  const [showAdvancedSchedule, setShowAdvancedSchedule] = useState(false);
   const [preFlightConfirmed, setPreFlightConfirmed] = useState(false);
   const ctrl = useAutopilotController({ initialFolder, onStateUpdated });
   const videoOutDir = useAppStore((s) => s.videoOutDir);
@@ -63,39 +51,8 @@ export function AutopilotPanel({
   const effectiveOutDir = ctrl.outputDir.trim() || videoOutDir.trim();
   const hasPhotos = videoPhotoPaths.length > 0 || Boolean(videoPhotoPath);
   const hasAnyRatio = videoUse16x9 || videoUse1x1 || videoUse9x16;
+  const hasCriticalWarning = !hasPhotos || !hasAnyRatio;
   const preFlightReady = hasPhotos && hasAnyRatio && preFlightConfirmed;
-
-  const thaiDateParts =
-    parseIsoDateToThaiParts(state.schedule.startDate) ??
-    (() => {
-      const now = new Date();
-      return {
-        day: now.getDate(),
-        month: now.getMonth() + 1,
-        yearBE: now.getFullYear() + 543,
-      };
-    })();
-  const maxDayInSelectedMonth = daysInMonth(
-    thaiDateParts.yearBE - 543,
-    thaiDateParts.month,
-  );
-  const currentYearBE = new Date().getFullYear() + 543;
-  const yearOptionsSet = new Set<number>();
-  for (let y = currentYearBE - 2; y <= currentYearBE + 5; y++) {
-    yearOptionsSet.add(y);
-  }
-  yearOptionsSet.add(thaiDateParts.yearBE);
-  const yearOptions = [...yearOptionsSet].sort((a, b) => a - b);
-
-  const nextSlotSummary = summarizeNextScheduledSlot(
-    state.items,
-    state.schedule.timezoneOffset,
-  );
-
-  const handleThaiDateChange = (patch: Partial<typeof thaiDateParts>) => {
-    const nextIso = thaiPartsToIsoDate({ ...thaiDateParts, ...patch });
-    ctrl.updateSchedule({ startDate: nextIso }, true);
-  };
 
   const runnableCount = state.items.filter(
     (it) =>
@@ -112,449 +69,210 @@ export function AutopilotPanel({
   return (
     <>
       <div className={`ap-panel${standalone ? " ap-panel-standalone" : ""}`}>
-        {/* Pre-flight VideoTab Settings Summary & Gate (T-159) */}
-        <AutopilotPreFlightStrip
-          items={state.items}
-          running={ctrl.running}
-          confirmed={preFlightConfirmed}
-          onConfirmedChange={setPreFlightConfirmed}
-          onBackToVideoTab={standalone ? undefined : onBackToVideoTab}
-        />
-
-        {/* Folder bar */}
-        <div className="ap-folder-bar">
-          <button
-            type="button"
-            disabled={ctrl.running || ctrl.scanning}
-            onClick={() => void ctrl.pickFolder()}
-          >
-            <FolderOpen size={14} /> {t("autopilot.pickFolder")}
-          </button>
-          <div className="ap-folder-path" title={ctrl.folder}>
-            {ctrl.folder || t("autopilot.noFolder")}
-          </div>
-          <label className="ap-check-inline">
-            <input
-              type="checkbox"
-              checked={state.recursive}
-              disabled={ctrl.running || ctrl.scanning}
-              onChange={(e) => ctrl.toggleRecursive(e.target.checked)}
-            />
-            {t("autopilot.recursive")}
-          </label>
-          <button
-            type="button"
-            disabled={!ctrl.folder || ctrl.running || ctrl.scanning}
-            onClick={ctrl.rescan}
-          >
-            {ctrl.scanning ? (
-              <Loader2 size={13} className="spin" />
-            ) : (
-              <RefreshCw size={13} />
-            )}{" "}
-            {t("autopilot.rescan")}
-          </button>
-          {ctrl.folder && (
-            <span
-              className={`ap-badge${ctrl.hasSavedFile ? " ap-badge-ok" : ""}`}
-            >
-              {ctrl.hasSavedFile
-                ? t("autopilot.stateLoaded")
-                : t("autopilot.stateNew")}
-            </span>
-          )}
-        </div>
-
-        {/* Local Output Folder bar (T-162: stored per-PC in localStorage, never written to OneDrive JSON) */}
-        <div className="ap-output-bar">
-          <button
-            type="button"
-            disabled={ctrl.running}
-            onClick={() => void ctrl.pickOutputDir()}
-            title={t("autopilot.outputDirHint")}
-          >
-            <FolderOutput size={14} /> {t("autopilot.pickOutputDir")}
-          </button>
-          <div
-            className="ap-folder-path"
-            title={effectiveOutDir || t("autopilot.outputDirSameAsSource")}
-          >
-            {effectiveOutDir || t("autopilot.outputDirSameAsSource")}
-          </div>
-          {ctrl.outputDir ? (
-            <button
-              type="button"
-              disabled={ctrl.running}
-              onClick={ctrl.clearOutputDir}
-              title={t("autopilot.outputDirResetHint")}
-            >
-              <X size={12} /> {t("autopilot.outputDirReset")}
-            </button>
-          ) : videoOutDir.trim() ? (
-            <span className="ap-badge">{t("autopilot.outputDirFromVideoTab")}</span>
-          ) : null}
-          <span className="ap-hint">{t("autopilot.outputDirLocalOnly")}</span>
-        </div>
-
-        {/* Cross-PC Lock warning */}
-        {lockCheck.isLockedByOther && lockCheck.lock && !ctrl.running && (
-          <div className="ap-alert" role="alert">
-            <span className="ap-alert-main">
-              <AlertTriangle size={15} />
-              <span>
-                {t("autopilot.lockOtherActive", {
-                  host: lockCheck.lock.activeHost,
-                  time: formatThaiDateTime(
-                    lockCheck.lock.heartbeatAt,
-                    state.schedule.timezoneOffset,
-                  ),
-                })}
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => void ctrl.startRun({ forceTakeOverLock: true })}
-            >
-              {t("autopilot.lockTakeOverBtn")}
-            </button>
-          </div>
-        )}
-
-        {lockCheck.state === "stale" && lockCheck.lock && !ctrl.running && (
-          <div className="ap-alert" role="status">
-            <span className="ap-alert-main">
-              <AlertTriangle size={15} />
-              <span>
-                {t("autopilot.lockStale", {
-                  host: lockCheck.lock.activeHost,
-                  time: formatThaiDateTime(
-                    lockCheck.lock.heartbeatAt,
-                    state.schedule.timezoneOffset,
-                  ),
-                })}
-              </span>
-            </span>
-          </div>
-        )}
-
-        {ctrl.quotaPausedMsg && (
-          <div className="ap-alert ap-alert-err" role="alert">
-            <span className="ap-alert-main">
-              <AlertTriangle size={15} />
-              <span>{t("autopilot.quotaPausedToast")}</span>
-            </span>
-          </div>
-        )}
-
-        {/* Summary strip */}
-        {state.items.length > 0 && (
-          <div className="ap-summary">
-            <span className="ap-badge">
-              {t("autopilot.summaryTotal", { count: summary.total })}
-            </span>
-            <span className="ap-badge ap-badge-accent">
-              {t("autopilot.summaryIncluded", { count: summary.included })}
-            </span>
-            <span className="ap-badge ap-badge-ok">
-              {t("autopilot.summaryDone", { count: summary.done })}
-            </span>
-            <span className="ap-badge ap-badge-warn">
-              {t("autopilot.summaryRendered", { count: summary.rendered })}
-            </span>
-            <span className="ap-badge">
-              {t("autopilot.summaryPending", { count: summary.pending })}
-            </span>
-            {summary.failed > 0 && (
-              <span className="ap-badge ap-badge-err">
-                {t("autopilot.summaryFailed", { count: summary.failed })}
-              </span>
+        {/* Full-width Alerts (only rendered when active) */}
+        {(lockCheck.isLockedByOther && lockCheck.lock && !ctrl.running) ||
+        (lockCheck.state === "stale" && lockCheck.lock && !ctrl.running) ||
+        ctrl.quotaPausedMsg ? (
+          <div className="ap-alerts-bar">
+            {lockCheck.isLockedByOther && lockCheck.lock && !ctrl.running && (
+              <div className="ap-alert" role="alert">
+                <span className="ap-alert-main">
+                  <AlertTriangle size={15} />
+                  <span>
+                    {t("autopilot.lockOtherActive", {
+                      host: lockCheck.lock.activeHost,
+                      time: formatThaiDateTime(
+                        lockCheck.lock.heartbeatAt,
+                        state.schedule.timezoneOffset,
+                      ),
+                    })}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void ctrl.startRun({ forceTakeOverLock: true })
+                  }
+                >
+                  {t("autopilot.lockTakeOverBtn")}
+                </button>
+              </div>
             )}
-            <div className="ap-summary-progress" aria-label="Autopilot progress">
-              <div
-                className="ap-summary-progress-fill"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
-        )}
 
-        {/* Schedule + YouTube Config Grid */}
-        <div className="ap-config-grid">
-          {/* Schedule Card */}
-          <div className="ap-card">
-            <div className="ap-card-head">
-              <span className="ap-card-title">
-                <CalendarClock size={14} /> {t("autopilot.scheduleTitle")}
-              </span>
-              <button
-                type="button"
-                disabled={ctrl.running || state.items.length === 0}
-                onClick={ctrl.applyScheduleToQueue}
+            {lockCheck.state === "stale" && lockCheck.lock && !ctrl.running && (
+              <div className="ap-alert" role="status">
+                <span className="ap-alert-main">
+                  <AlertTriangle size={15} />
+                  <span>
+                    {t("autopilot.lockStale", {
+                      host: lockCheck.lock.activeHost,
+                      time: formatThaiDateTime(
+                        lockCheck.lock.heartbeatAt,
+                        state.schedule.timezoneOffset,
+                      ),
+                    })}
+                  </span>
+                </span>
+              </div>
+            )}
+
+            {ctrl.quotaPausedMsg && (
+              <div className="ap-alert ap-alert-err" role="alert">
+                <span className="ap-alert-main">
+                  <AlertTriangle size={15} />
+                  <span>{t("autopilot.quotaPausedToast")}</span>
+                </span>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {/* 2-Column Main Workspace */}
+        <div className="ap-two-col">
+          {/* Left Column: Folders, Compact Pre-Flight Summary, Schedule, YouTube */}
+          <aside className="ap-col-left">
+            <div className="ap-card ap-folders-card">
+              <div className="ap-folder-bar">
+                <button
+                  type="button"
+                  disabled={ctrl.running || ctrl.scanning}
+                  onClick={() => void ctrl.pickFolder()}
+                >
+                  <FolderOpen size={14} /> {t("autopilot.pickFolder")}
+                </button>
+                <label className="ap-check-inline">
+                  <input
+                    type="checkbox"
+                    checked={state.recursive}
+                    disabled={ctrl.running || ctrl.scanning}
+                    onChange={(e) => ctrl.toggleRecursive(e.target.checked)}
+                  />
+                  {t("autopilot.recursive")}
+                </label>
+                <button
+                  type="button"
+                  disabled={!ctrl.folder || ctrl.running || ctrl.scanning}
+                  onClick={ctrl.rescan}
+                >
+                  {ctrl.scanning ? (
+                    <Loader2 size={13} className="spin" />
+                  ) : (
+                    <RefreshCw size={13} />
+                  )}{" "}
+                  {t("autopilot.rescan")}
+                </button>
+                {ctrl.folder && (
+                  <span
+                    className={`ap-badge${ctrl.hasSavedFile ? " ap-badge-ok" : ""}`}
+                  >
+                    {ctrl.hasSavedFile
+                      ? t("autopilot.stateLoaded")
+                      : t("autopilot.stateNew")}
+                  </span>
+                )}
+              </div>
+              <div className="ap-folder-path" title={ctrl.folder}>
+                {ctrl.folder || t("autopilot.noFolder")}
+              </div>
+
+              <div className="ap-folder-bar ap-output-row">
+                <button
+                  type="button"
+                  disabled={ctrl.running}
+                  onClick={() => void ctrl.pickOutputDir()}
+                  title={t("autopilot.outputDirHint")}
+                >
+                  <FolderOutput size={14} /> {t("autopilot.pickOutputDir")}
+                </button>
+                {ctrl.outputDir ? (
+                  <button
+                    type="button"
+                    disabled={ctrl.running}
+                    onClick={ctrl.clearOutputDir}
+                    title={t("autopilot.outputDirResetHint")}
+                  >
+                    <X size={12} /> {t("autopilot.outputDirReset")}
+                  </button>
+                ) : videoOutDir.trim() ? (
+                  <span className="ap-badge">
+                    {t("autopilot.outputDirFromVideoTab")}
+                  </span>
+                ) : null}
+                <span className="ap-hint">
+                  {t("autopilot.outputDirLocalOnly")}
+                </span>
+              </div>
+              <div
+                className="ap-folder-path"
+                title={effectiveOutDir || t("autopilot.outputDirSameAsSource")}
               >
-                {t("autopilot.applySchedule")}
-              </button>
+                {effectiveOutDir || t("autopilot.outputDirSameAsSource")}
+              </div>
             </div>
-            <div className="ap-field-row">
-              <div className="ap-field">
-                <span>{t("autopilot.startDateThai")}</span>
-                <div className="ap-thai-date">
-                  <select
-                    aria-label={t("autopilot.dateDay")}
-                    value={Math.min(thaiDateParts.day, maxDayInSelectedMonth)}
-                    disabled={ctrl.running}
-                    onChange={(e) =>
-                      handleThaiDateChange({ day: Number(e.target.value) })
-                    }
-                  >
-                    {Array.from(
-                      { length: maxDayInSelectedMonth },
-                      (_, i) => i + 1,
-                    ).map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label={t("autopilot.dateMonth")}
-                    value={thaiDateParts.month}
-                    disabled={ctrl.running}
-                    onChange={(e) =>
-                      handleThaiDateChange({ month: Number(e.target.value) })
-                    }
-                  >
-                    {THAI_SHORT_MONTHS.map((label, idx) => (
-                      <option key={label} value={idx + 1}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label={t("autopilot.dateYearBE")}
-                    value={thaiDateParts.yearBE}
-                    disabled={ctrl.running}
-                    onChange={(e) =>
-                      handleThaiDateChange({ yearBE: Number(e.target.value) })
-                    }
-                  >
-                    {yearOptions.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
+
+            <AutopilotPreFlightStrip
+              items={state.items}
+              running={ctrl.running}
+              onBackToVideoTab={standalone ? undefined : onBackToVideoTab}
+            />
+
+            <AutopilotConfigCards ctrl={ctrl} />
+          </aside>
+
+          {/* Right Column: Summary Progress Strip + Full-Height Queue Table */}
+          <section className="ap-col-right">
+            {state.items.length > 0 && (
+              <div className="ap-summary">
+                <span className="ap-badge">
+                  {t("autopilot.summaryTotal", { count: summary.total })}
+                </span>
+                <span className="ap-badge ap-badge-accent">
+                  {t("autopilot.summaryIncluded", { count: summary.included })}
+                </span>
+                <span className="ap-badge ap-badge-ok">
+                  {t("autopilot.summaryDone", { count: summary.done })}
+                </span>
+                <span className="ap-badge ap-badge-warn">
+                  {t("autopilot.summaryRendered", { count: summary.rendered })}
+                </span>
+                <span className="ap-badge">
+                  {t("autopilot.summaryPending", { count: summary.pending })}
+                </span>
+                {summary.failed > 0 && (
+                  <span className="ap-badge ap-badge-err">
+                    {t("autopilot.summaryFailed", { count: summary.failed })}
+                  </span>
+                )}
+                <div
+                  className="ap-summary-progress"
+                  aria-label="Autopilot progress"
+                >
+                  <div
+                    className="ap-summary-progress-fill"
+                    style={{ width: `${progressPct}%` }}
+                  />
                 </div>
               </div>
-              <label className="ap-field">
-                <span>{t("autopilot.dailyTime")}</span>
-                <input
-                  type="time"
-                  value={state.schedule.times[0] ?? "19:00"}
-                  disabled={ctrl.running}
-                  onChange={(e) =>
-                    ctrl.updateSchedule(
-                      {
-                        times:
-                          state.schedule.times.length > 1
-                            ? [e.target.value, ...state.schedule.times.slice(1)]
-                            : [e.target.value],
-                      },
-                      true,
-                    )
-                  }
-                />
-              </label>
-            </div>
-            {nextSlotSummary.nextItem && (
-              <div className="ap-next-slot" role="status">
-                {nextSlotSummary.lastDoneItem && nextSlotSummary.lastDoneDateThai
-                  ? t("autopilot.scheduleContinueSummary", {
-                      lastDate: nextSlotSummary.lastDoneDateThai,
-                      nextTitle: nextSlotSummary.nextItem.title,
-                      nextDate: nextSlotSummary.nextPublishAtThai || "—",
-                    })
-                  : t("autopilot.scheduleNextSummary", {
-                      nextTitle: nextSlotSummary.nextItem.title,
-                      nextDate: nextSlotSummary.nextPublishAtThai || "—",
-                    })}
-              </div>
             )}
-            <button
-              type="button"
-              className="ap-adv-toggle"
-              onClick={() => setShowAdvancedSchedule((v) => !v)}
-            >
-              {showAdvancedSchedule ? (
-                <ChevronDown size={13} />
-              ) : (
-                <ChevronRight size={13} />
-              )}
-              {showAdvancedSchedule
-                ? t("autopilot.advancedScheduleHide")
-                : t("autopilot.advancedScheduleShow")}
-            </button>
-            {showAdvancedSchedule && (
-              <div className="ap-adv-box">
-                <label className="ap-field">
-                  <span>{t("autopilot.intervalDays")}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={state.schedule.intervalDays}
-                    disabled={ctrl.running}
-                    onChange={(e) =>
-                      ctrl.updateSchedule(
-                        {
-                          intervalDays: Math.max(
-                            1,
-                            Number(e.target.value) || 1,
-                          ),
-                        },
-                        true,
-                      )
-                    }
-                  />
-                </label>
-                <label className="ap-field">
-                  <span>{t("autopilot.multiTimes")}</span>
-                  <input
-                    type="text"
-                    value={state.schedule.times.join(", ")}
-                    placeholder={t("autopilot.multiTimesPh")}
-                    disabled={ctrl.running}
-                    onChange={(e) =>
-                      ctrl.updateSchedule({
-                        times: e.target.value
-                          .split(",")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      })
-                    }
-                  />
-                </label>
-              </div>
-            )}
-          </div>
 
-          {/* YouTube Config Card */}
-          <div className="ap-card">
-            <div className="ap-card-head">
-              <span className="ap-card-title">
-                <Upload size={14} /> {t("autopilot.youtubeTitle")}
-              </span>
-              <span
-                className={`ap-badge${ctrl.ytChannel ? " ap-badge-ok" : " ap-badge-warn"}`}
-              >
-                {ctrl.ytChannel
-                  ? t("autopilot.ytConnected", { channel: ctrl.ytChannel })
-                  : t("autopilot.ytNotConnected")}
-              </span>
-            </div>
-            <label className="ap-field">
-              <span>{t("autopilot.descPrefix")}</span>
-              <textarea
-                rows={2}
-                value={state.youtube.descriptionPrefix}
-                placeholder={t("autopilot.descPrefixPh")}
-                disabled={ctrl.running}
-                onChange={(e) =>
-                  ctrl.updateYouTube({ descriptionPrefix: e.target.value })
-                }
-              />
-            </label>
-            <div className="ap-field-row">
-              <label className="ap-field">
-                <span>{t("autopilot.tags")}</span>
-                <input
-                  type="text"
-                  value={state.youtube.tags}
-                  disabled={ctrl.running}
-                  onChange={(e) => ctrl.updateYouTube({ tags: e.target.value })}
-                />
-              </label>
-              <label className="ap-field">
-                <span>{t("autopilot.playlist")}</span>
-                <select
-                  value={state.youtube.playlistId}
-                  disabled={ctrl.running}
-                  onChange={(e) =>
-                    ctrl.updateYouTube({ playlistId: e.target.value })
-                  }
-                >
-                  <option value="">{t("autopilot.noPlaylist")}</option>
-                  {ctrl.ytPlaylists.map((pl) => (
-                    <option key={pl.id} value={pl.id}>
-                      {pl.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="ap-field-row">
-              <label className="ap-field">
-                <span>{t("autopilot.privacyFallback")}</span>
-                <select
-                  value={state.youtube.privacyStatus}
-                  disabled={ctrl.running}
-                  onChange={(e) =>
-                    ctrl.updateYouTube({
-                      privacyStatus: e.target.value as YouTubePrivacyStatus,
-                    })
-                  }
-                >
-                  <option value="private">
-                    {t("settings.accPrivacyPrivate")}
-                  </option>
-                  <option value="unlisted">
-                    {t("settings.accPrivacyUnlisted")}
-                  </option>
-                  <option value="public">
-                    {t("settings.accPrivacyPublic")}
-                  </option>
-                </select>
-              </label>
-              <label className="ap-check-inline" style={{ alignSelf: "end" }}>
-                <input
-                  type="checkbox"
-                  checked={state.youtube.autoThumbnail}
-                  disabled={ctrl.running}
-                  onChange={(e) =>
-                    ctrl.updateYouTube({ autoThumbnail: e.target.checked })
-                  }
-                />
-                {t("autopilot.autoThumb")}
-              </label>
-            </div>
-            <label className="ap-check-inline">
-              <input
-                type="checkbox"
-                checked={state.deleteMp4AfterUpload}
-                disabled={ctrl.running}
-                onChange={(e) => ctrl.setDeleteMp4AfterUpload(e.target.checked)}
-              />
-              <span className="ap-hint">{t("autopilot.deleteMp4After")}</span>
-            </label>
-          </div>
+            <AutopilotQueueTable
+              items={state.items}
+              disabled={ctrl.running}
+              timezoneOffset={state.schedule.timezoneOffset}
+              renderProgressPct={ctrl.renderProgress?.pct ?? null}
+              uploadProgressPct={ctrl.uploadProgress?.pct ?? null}
+              onToggleItem={ctrl.toggleItemIncluded}
+              onChangeTitle={ctrl.updateItemTitle}
+              onMoveItem={ctrl.moveItem}
+              onToggleSubfolder={ctrl.toggleSubfolder}
+              onMarkUpToHere={ctrl.markUpToHereDone}
+              onMarkFolderDone={ctrl.markFolderDone}
+              onRetryOne={(rel) =>
+                void ctrl.startRun({ retryFailed: true, onlyRelPaths: [rel] })
+              }
+            />
+          </section>
         </div>
-
-        {/* Editable Queue Table */}
-        <AutopilotQueueTable
-          items={state.items}
-          disabled={ctrl.running}
-          timezoneOffset={state.schedule.timezoneOffset}
-          renderProgressPct={ctrl.renderProgress?.pct ?? null}
-          uploadProgressPct={ctrl.uploadProgress?.pct ?? null}
-          onToggleItem={ctrl.toggleItemIncluded}
-          onChangeTitle={ctrl.updateItemTitle}
-          onMoveItem={ctrl.moveItem}
-          onToggleSubfolder={ctrl.toggleSubfolder}
-          onMarkUpToHere={ctrl.markUpToHereDone}
-          onMarkFolderDone={ctrl.markFolderDone}
-          onRetryOne={(rel) =>
-            void ctrl.startRun({ retryFailed: true, onlyRelPaths: [rel] })
-          }
-        />
       </div>
 
       {/* Footer Actions */}
@@ -629,25 +347,38 @@ export function AutopilotPanel({
             </>
           )
         ) : (
-          <button
-            type="button"
-            className="primary"
-            disabled={
-              !ctrl.folder ||
-              runnableCount === 0 ||
-              lockCheck.isLockedByOther ||
-              !preFlightReady
-            }
-            title={
-              !preFlightConfirmed && hasPhotos && hasAnyRatio
-                ? t("autopilot.preflightConfirmRequiredHint")
-                : undefined
-            }
-            onClick={() => void ctrl.startRun()}
-          >
-            <Play size={14} />{" "}
-            {t("autopilot.startBtn", { count: runnableCount })}
-          </button>
+          <>
+            <label
+              className={`ap-footer-confirm${hasCriticalWarning ? " is-disabled" : ""}`}
+            >
+              <input
+                type="checkbox"
+                checked={preFlightConfirmed}
+                disabled={hasCriticalWarning}
+                onChange={(e) => setPreFlightConfirmed(e.target.checked)}
+              />
+              <span>{t("autopilot.preflightConfirmLabel")}</span>
+            </label>
+            <button
+              type="button"
+              className="primary"
+              disabled={
+                !ctrl.folder ||
+                runnableCount === 0 ||
+                lockCheck.isLockedByOther ||
+                !preFlightReady
+              }
+              title={
+                !preFlightConfirmed && hasPhotos && hasAnyRatio
+                  ? t("autopilot.preflightConfirmRequiredHint")
+                  : undefined
+              }
+              onClick={() => void ctrl.startRun()}
+            >
+              <Play size={14} />{" "}
+              {t("autopilot.startBtn", { count: runnableCount })}
+            </button>
+          </>
         )}
       </footer>
     </>

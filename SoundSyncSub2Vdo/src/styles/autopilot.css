@@ -4,8 +4,9 @@
    ========================================================================== */
 
 .ap-modal {
-  width: min(1140px, 95vw);
-  max-height: 90vh;
+  width: min(1320px, 96vw);
+  height: 88vh;
+  max-height: 92vh;
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -41,8 +42,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
   min-height: 0;
   flex: 1;
 }
@@ -52,15 +53,71 @@
   background: var(--bg);
 }
 
-/* Pre-flight video settings summary strip (T-159) */
-.ap-preflight {
+.ap-alerts-bar {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  flex-shrink: 0;
+}
+
+/* 2-Column Workspace Layout (T-166) */
+.ap-two-col {
+  display: grid;
+  grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
+  gap: var(--space-3);
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.ap-col-left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ap-col-right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 960px) {
+  .ap-panel {
+    overflow-y: auto;
+  }
+
+  .ap-two-col {
+    grid-template-columns: 1fr;
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+
+  .ap-col-left,
+  .ap-col-right {
+    overflow: visible;
+  }
+
+  .ap-table-wrap {
+    max-height: 420px;
+  }
+}
+
+/* Compact Pre-flight video settings summary strip (T-159 / T-166) */
+.ap-preflight {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: var(--bg-panel);
+  flex-shrink: 0;
 }
 
 .ap-preflight.is-warn {
@@ -79,8 +136,8 @@
 .ap-preflight-title {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-sm);
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text);
 }
@@ -96,13 +153,13 @@
 .ap-preflight-back {
   padding: 2px var(--space-2);
   min-height: var(--ctrl-h-xs);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-2xs);
 }
 
-.ap-preflight-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.ap-preflight-summary {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  line-height: 1.45;
 }
 
 .ap-preflight-example {
@@ -137,8 +194,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: var(--fs-xs);
-  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-2xs);
+  padding: 3px var(--space-2);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
 }
@@ -155,23 +212,45 @@
   background: color-mix(in srgb, var(--err) 10%, var(--bg-raised));
 }
 
-.ap-preflight-confirm {
+/* Single-click Thai Buddhist Era date picker (T-165) */
+.ap-date-picker {
+  position: relative;
+  display: flex;
+}
+
+.ap-date-trigger {
+  width: 100%;
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--space-2);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
+  text-align: left;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   color: var(--text);
-  padding-top: var(--space-1);
-  border-top: 1px solid var(--border);
   cursor: pointer;
 }
 
-/* Thai Buddhist Era date picker & next-slot summary (T-161) */
-.ap-thai-date {
-  display: grid;
-  grid-template-columns: 64px minmax(86px, 1fr) 82px;
-  gap: var(--space-1);
+.ap-date-trigger:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.ap-date-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.ap-date-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .ap-next-slot {
@@ -185,6 +264,10 @@
 }
 
 /* Folder toolbar */
+.ap-folders-card {
+  gap: 6px;
+}
+
 .ap-folder-bar,
 .ap-output-bar {
   display: flex;
@@ -193,18 +276,21 @@
   flex-wrap: wrap;
 }
 
+.ap-output-row {
+  margin-top: 2px;
+}
+
 .ap-folder-path {
-  flex: 1;
-  min-width: 180px;
-  font-size: var(--fs-xs);
+  width: 100%;
+  font-size: var(--fs-2xs);
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: var(--space-1) var(--space-2);
+  padding: 3px var(--space-2);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-panel);
+  background: var(--bg);
 }
 
 .ap-check-inline {
@@ -353,19 +439,6 @@
   transition: width 200ms ease-out;
 }
 
-/* Config grid (Schedule + YouTube) */
-.ap-config-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-@media (max-width: 820px) {
-  .ap-config-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .ap-card {
   display: flex;
   flex-direction: column;
@@ -477,14 +550,14 @@
   font-size: var(--fs-2xs);
 }
 
-/* Queue table */
+/* Queue table — stretches to fill right column height (T-166) */
 .ap-table-wrap {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg-panel);
   overflow: auto;
-  max-height: 360px;
-  min-height: 140px;
+  flex: 1;
+  min-height: 180px;
 }
 
 .ap-table {
@@ -606,6 +679,25 @@
   border-top: 1px solid var(--border);
   background: var(--bg-panel);
   flex-shrink: 0;
+}
+
+.ap-footer-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.ap-footer-confirm.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .ap-last-log {
