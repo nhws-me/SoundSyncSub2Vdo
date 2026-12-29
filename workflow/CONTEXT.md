@@ -27,15 +27,16 @@
 
 ```text
 src/
-  styles/            tokens.css + 16 feature-scoped CSS modules imported in cascade order by App.css:
+  styles/            tokens.css + 17 feature-scoped CSS modules imported in cascade order by App.css:
                      themes, base, player, caption-studio, process-modals, overlays-toasts,
                      batch-align, clips-video, video-ambient, video-design-tabs, tabs-layout,
-                     sound-sub-legacy, tactile-qc, sound-sub, dock-panels, updater-setup
+                     sound-sub-legacy, tactile-qc, sound-sub, dock-panels, updater-setup,
+                     autopilot
   lib/
     align/        forced alignment logic, glossary replacements, end-timing helpers
     ambient/      video title/output-name, layouts, subtitle mode/font helpers
     audio/        chunk merge, audio clip export helpers, Tauri invoke wrappers
-    autopilot/    portable OneDrive state schema, schedule/sort/quota logic, merge & lock helpers, atomic-like file storage, sequential render→upload runner (`runner.ts`, `runnerHelpers.ts`)
+    autopilot/    portable OneDrive state schema, schedule/sort/quota logic, merge & lock helpers, scan/reorder/format helpers (`scan.ts`), atomic-like file storage + last-folder pref, sequential render→upload runner (`runner.ts`, `runnerHelpers.ts`)
     blocks/       pure block ops (setBlockTimes, merge, split, translations, QC & >20s auto-split)
     captions/     caption types, word layout & line wrapping (used by CaptionPreview)
     db/           typed SQLite project wrappers
@@ -63,6 +64,8 @@ src/
                   FfmpegSetupModal, TimeField, Splitter
     align/        AlignPanel subcomponents & hooks: useAlignRunner, batchAlignRunner,
                   AlignModals (transcript, saved SRT, vocab, inline status)
+    autopilot/    decoupled Autopilot UI: AutopilotPanel (tab-ready), AutopilotModal,
+                  AutopilotQueueTable, useAutopilotController
     settings/     SettingsDialog subcomponents: ProviderFields, SettingsAdvancedTab,
                   SettingsAccountsTab, SettingsGeneralTab, SettingsModelTabs
     sound/        SoundSubTab subcomponents & hooks: useClipPreview,

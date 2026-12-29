@@ -9,6 +9,9 @@ import {
   type AutopilotState,
 } from "./types";
 
+export const AUTOPILOT_LAST_FOLDER_KEY =
+  "soundsyncsub2vdo.autopilot-last-folder";
+
 export interface AutopilotFileOps {
   exists: (path: string) => Promise<boolean>;
   readText: (path: string) => Promise<string>;
@@ -103,4 +106,31 @@ export function getOrCreateLocalHostId(
     // ignore storage errors
   }
   return hostId;
+}
+
+/** Read the last-used Autopilot (OneDrive) folder path from `localStorage`. */
+export function loadLastAutopilotFolder(
+  storage: StorageLike | undefined =
+    typeof localStorage !== "undefined" ? localStorage : undefined,
+): string {
+  try {
+    return storage?.getItem(AUTOPILOT_LAST_FOLDER_KEY)?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Persist the last-used Autopilot (OneDrive) folder path in `localStorage`. */
+export function saveLastAutopilotFolder(
+  folderPath: string,
+  storage: StorageLike | undefined =
+    typeof localStorage !== "undefined" ? localStorage : undefined,
+): void {
+  try {
+    const clean = folderPath.trim();
+    if (clean) storage?.setItem(AUTOPILOT_LAST_FOLDER_KEY, clean);
+    else storage?.removeItem(AUTOPILOT_LAST_FOLDER_KEY);
+  } catch {
+    // ignore storage errors
+  }
 }

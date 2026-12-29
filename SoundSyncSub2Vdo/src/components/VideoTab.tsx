@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { FolderOpen } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FolderOpen, Rocket } from "lucide-react";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import {
@@ -8,6 +8,14 @@ import {
 } from "../lib/ambient/types";
 import { formatEpisodeTitle } from "../lib/ambient/title";
 import type { AspectRatioKey } from "../lib/ambient/layouts";
+import { countUnfinishedIncluded } from "../lib/autopilot/scan";
+import { summarizeAutopilotItems } from "../lib/autopilot/state";
+import {
+  loadAutopilotState,
+  loadLastAutopilotFolder,
+} from "../lib/autopilot/storage";
+import type { AutopilotState } from "../lib/autopilot/types";
+import { AutopilotModal } from "./autopilot/AutopilotModal";
 import { AspectConfigCard } from "./video/AspectConfigCard";
 import { VideoAspectPillTabs } from "./video/VideoAspectPillTabs";
 import { VideoStylePresetsBar } from "./video/VideoStylePresetsBar";
@@ -30,6 +38,54 @@ export {
 export function VideoTab() {
   const [activeAspectTab, setActiveAspectTab] = useState<AspectRatioKey>("16:9");
   const [selectedOnly, setSelectedOnly] = useState(false);
+  const [autopilotOpen, setAutopilotOpen] = useState(false);
+  const [resumeBanner, setResumeBanner] = useState<{
+    folder: string;
+    pending: number;
+    done: number;
+    total: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const lastFolder = loadLastAutopilotFolder();
+    if (!lastFolder) return;
+    void (async () => {
+      try {
+        const saved = await loadAutopilotState(lastFolder);
+        if (!active || !saved) return;
+        const pending = countUnfinishedIncluded(saved.items);
+        if (pending <= 0) return;
+        const summary = summarizeAutopilotItems(saved.items);
+        setResumeBanner({
+          folder: lastFolder,
+          pending,
+          done: summary.done,
+          total: summary.total,
+        });
+      } catch {
+        // ignore missing/unreadable state silently
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const syncResumeBanner = (dir: string, next: AutopilotState) => {
+    const pending = countUnfinishedIncluded(next.items);
+    if (pending <= 0) {
+      setResumeBanner(null);
+      return;
+    }
+    const summary = summarizeAutopilotItems(next.items);
+    setResumeBanner({
+      folder: dir,
+      pending,
+      done: summary.done,
+      total: summary.total,
+    });
+  };
 
   const mediaPath = useAppStore((s) => s.mediaPath);
   const blocks = useAppStore((s) => s.blocks);
@@ -259,6 +315,37 @@ export function VideoTab() {
 
   return (
     <div className="video-tab">
+      {resumeBanner && (
+        <div className="ap-resume-banner" role="status">
+          <span className="ap-resume-banner-info">
+            <Rocket size={14} />
+            <span>
+              {t("autopilot.resumeBanner", {
+                pending: resumeBanner.pending,
+                folder: resumeBanner.folder.split(/[\\/]/).pop() || resumeBanner.folder,
+                done: resumeBanner.done,
+                total: resumeBanner.total,
+              })}
+            </span>
+          </span>
+          <span className="ap-resume-banner-actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setAutopilotOpen(true)}
+            >
+              {t("autopilot.resumeOpen")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setResumeBanner(null)}
+            >
+              {t("autopilot.dismiss")}
+            </button>
+          </span>
+        </div>
+      )}
+
       {missingItems.length > 0 && (
         <div className="video-missing-banner" role="status">
           <span>⚠️ {t("video.missingBanner", { items: missingItems.join(" • ") })}</span>
@@ -430,6 +517,14 @@ export function VideoTab() {
           onClose={() => yt.setYtUploadFile(null)}
           onEnqueueSingle={yt.enqueueSingleYouTubeUpload}
           onStartUpload={() => void yt.runYouTubeUpload()}
+        />
+      )}
+
+      {autopilotOpen && (
+        <AutopilotModal
+          initialFolder={resumeBanner?.folder}
+          onStateUpdated={syncResumeBanner}
+          onClose={() => setAutopilotOpen(false)}
         />
       )}
     </div>
