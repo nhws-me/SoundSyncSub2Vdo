@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   countUnfinishedIncluded,
+  daysInMonth,
   formatLocalDateInput,
   formatPublishAtLocal,
+  formatThaiDate,
+  formatThaiDateTime,
   groupSubfolders,
   moveAutopilotItem,
+  parseIsoDateToThaiParts,
   scannedMediaToAutopilotItems,
   setSubfolderIncluded,
+  summarizeNextScheduledSlot,
+  thaiPartsToIsoDate,
 } from "./scan";
 import type { AutopilotItem } from "./types";
 
@@ -107,5 +113,76 @@ describe("autopilot scan & queue helpers", () => {
     expect(formatPublishAtLocal("2026-12-29T12:00:00.000Z")).toMatch(
       /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
     );
+  });
+
+  it("applies titleMode/titleDelimiter to item.title while keeping relPath unchanged", () => {
+    const items = scannedMediaToAutopilotItems(
+      [
+        {
+          path: "C:\\OneDrive\\Show\\001-100\\EP.082 มีท้องและถูกทิ้ง.mp3",
+          name: "EP.082 มีท้องและถูกทิ้ง.mp3",
+          srtPath: "C:\\OneDrive\\Show\\001-100\\EP.082 มีท้องและถูกทิ้ง.srt",
+          txtPath: "",
+          hasSrt: true,
+          hasTxt: false,
+          isCloudOnly: false,
+          sizeBytes: 100,
+        },
+      ],
+      {
+        folderPath: "C:\\OneDrive\\Show",
+        titleMode: "strip-prefix",
+      },
+    );
+    expect(items[0].relPath).toBe("001-100/EP.082 มีท้องและถูกทิ้ง.mp3");
+    expect(items[0].title).toBe("มีท้องและถูกทิ้ง");
+  });
+
+  it("parses and formats Thai Buddhist Era dates and clamps leap-year day counts", () => {
+    expect(daysInMonth(2027, 2)).toBe(28);
+    expect(daysInMonth(2028, 2)).toBe(29);
+    expect(parseIsoDateToThaiParts("2027-01-04")).toEqual({
+      day: 4,
+      month: 1,
+      yearBE: 2570,
+    });
+    expect(parseIsoDateToThaiParts("2027-02-30")).toBeNull();
+    expect(thaiPartsToIsoDate({ day: 4, month: 1, yearBE: 2570 })).toBe("2027-01-04");
+    expect(thaiPartsToIsoDate({ day: 31, month: 2, yearBE: 2570 })).toBe("2027-02-28");
+    expect(thaiPartsToIsoDate({ day: 31, month: 2, yearBE: 2571 })).toBe("2028-02-29");
+
+    expect(formatThaiDate("2027-01-04")).toBe("4 ม.ค. 2570");
+    expect(formatThaiDate("2027-01-04T12:00:00.000Z", "+07:00")).toBe("4 ม.ค. 2570");
+    expect(formatThaiDateTime("2027-01-04T12:00:00.000Z", "+07:00")).toBe(
+      "4 ม.ค. 2570 19:00",
+    );
+    expect(formatThaiDateTime("")).toBe("");
+  });
+
+  it("summarizes next scheduled slot and latest done item in Thai BE format", () => {
+    const list = [
+      sampleItem("001-100/EP.080.mp3", {
+        title: "EP.080",
+        status: "done",
+        publishAt: "2027-01-02T12:00:00.000Z",
+      }),
+      sampleItem("001-100/EP.081.mp3", {
+        title: "EP.081",
+        status: "done",
+        publishAt: "2027-01-03T12:00:00.000Z",
+      }),
+      sampleItem("001-100/EP.082.mp3", {
+        title: "EP.082 มีท้องและถูกทิ้ง",
+        status: "pending",
+        publishAt: "2027-01-04T12:00:00.000Z",
+      }),
+    ];
+
+    const summary = summarizeNextScheduledSlot(list, "+07:00");
+    expect(summary.nextItem?.title).toBe("EP.082 มีท้องและถูกทิ้ง");
+    expect(summary.nextPublishAtThai).toBe("4 ม.ค. 2570 19:00");
+    expect(summary.lastDoneItem?.title).toBe("EP.081");
+    expect(summary.lastDoneDateThai).toBe("3 ม.ค. 2570");
+    expect(summary.lastDoneDateTimeThai).toBe("3 ม.ค. 2570 19:00");
   });
 });

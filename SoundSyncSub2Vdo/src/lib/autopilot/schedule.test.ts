@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  advanceScheduleStartDate,
   assignPublishSchedule,
   computePublishAt,
   isYouTubeQuotaError,
@@ -151,5 +152,71 @@ describe("isYouTubeQuotaError", () => {
     expect(isYouTubeQuotaError("dailyLimitExceeded")).toBe(true);
     expect(isYouTubeQuotaError("อัปโหลดไม่ได้ โควต้า YouTube เต็ม")).toBe(true);
     expect(isYouTubeQuotaError("network connection reset")).toBe(false);
+  });
+});
+
+describe("advanceScheduleStartDate", () => {
+  it("advances startDate to next day after daily 19:00 upload and never moves backwards", () => {
+    const config = {
+      startDate: "2027-01-03",
+      times: ["19:00"],
+      intervalDays: 1,
+      timezoneOffset: "+07:00",
+    };
+    const remaining = [
+      makeItem("001-100/EP.001.mp3", {
+        status: "done",
+        publishAt: "2027-01-03T12:00:00.000Z",
+      }),
+      makeItem("001-100/EP.002.mp3", {
+        status: "pending",
+        publishAt: "2027-01-04T12:00:00.000Z",
+      }),
+    ];
+
+    const next = advanceScheduleStartDate(
+      config,
+      "2027-01-03T12:00:00.000Z",
+      remaining,
+    );
+    expect(next.startDate).toBe("2027-01-04");
+
+    // Last item uploaded -> advances by intervalDays (1) to 2027-01-05
+    const afterLast = advanceScheduleStartDate(
+      next,
+      "2027-01-04T12:00:00.000Z",
+      [],
+    );
+    expect(afterLast.startDate).toBe("2027-01-05");
+
+    // Never moves backwards if startDate is already ahead
+    const ahead = advanceScheduleStartDate(
+      { ...config, startDate: "2027-02-01" },
+      "2027-01-03T12:00:00.000Z",
+      remaining,
+    );
+    expect(ahead.startDate).toBe("2027-02-01");
+  });
+
+  it("keeps same startDate when another time slot remains on the same day", () => {
+    const config = {
+      startDate: "2027-01-03",
+      times: ["09:00", "19:00"],
+      intervalDays: 1,
+      timezoneOffset: "+07:00",
+    };
+    const sameDay = advanceScheduleStartDate(
+      config,
+      "2027-01-03T02:00:00.000Z", // 09:00 +07:00
+      [],
+    );
+    expect(sameDay.startDate).toBe("2027-01-03");
+
+    const nextDay = advanceScheduleStartDate(
+      config,
+      "2027-01-03T12:00:00.000Z", // 19:00 +07:00
+      [],
+    );
+    expect(nextDay.startDate).toBe("2027-01-04");
   });
 });

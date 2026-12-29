@@ -5,7 +5,9 @@ import type { SubtitleDisplayConfig } from "../ambient/subtitleMode";
 import {
   buildAutopilotRenderRequest,
   resolveAutopilotDescription,
+  resolveAutopilotInVideoTitle,
   runAutopilotQueue,
+  type AutopilotActiveLanes,
   type AutopilotRenderRequest,
   type AutopilotUploadRequest,
   type AutopilotVideoStoreState,
@@ -148,6 +150,48 @@ describe("buildAutopilotRenderRequest", () => {
       "C:\\photos\\bg2.jpg",
       "C:\\photos\\bg1.jpg",
     ]);
+  });
+
+  it("always applies VideoTab videoTitleMode/videoTitleDelimiter to in-video title while keeping full title for YouTube", () => {
+    const item = makeItem({
+      relPath: "001-100/EP.082 มีท้องและถูกทิ้ง.mp3",
+      srtRelPath: "001-100/EP.082 มีท้องและถูกทิ้ง.srt",
+      title: "EP.082 มีท้องและถูกทิ้ง",
+    });
+
+    const stripReq = buildAutopilotRenderRequest(
+      makeMockVideoState({ videoTitleMode: "strip-prefix" }),
+      item,
+      FOLDER,
+      SAMPLE_SRT,
+    );
+    expect(stripReq.title).toBe("มีท้องและถูกทิ้ง");
+    expect(stripReq.jobs[0].title).toBe("มีท้องและถูกทิ้ง");
+    expect(stripReq.outName).toBe("มีท้องและถูกทิ้ง (EP.082 มีท้องและถูกทิ้ง)");
+
+    const delimItem = makeItem({
+      relPath: "001-100/EP.082 - เรื่องจริง.mp3",
+      srtRelPath: "001-100/EP.082 - เรื่องจริง.srt",
+      title: "EP.082 - เรื่องจริง",
+    });
+    const delimReq = buildAutopilotRenderRequest(
+      makeMockVideoState({
+        videoTitleMode: "after-delimiter",
+        videoTitleDelimiter: "-",
+      }),
+      delimItem,
+      FOLDER,
+      SAMPLE_SRT,
+    );
+    expect(delimReq.title).toBe("เรื่องจริง");
+    expect(
+      resolveAutopilotInVideoTitle(
+        "EP.082",
+        `${FOLDER}\\001-100\\EP.082.mp3`,
+        "strip-prefix",
+        "",
+      ),
+    ).toBe("EP.082");
   });
 });
 
@@ -341,7 +385,7 @@ describe("runAutopilotQueue", () => {
     expect(result.state.items[0].videoId).toBe("vid-resumed");
   });
 
-  it("auto-pauses immediately on YouTube quotaExceeded and preserves rendered checkpoint", async () => {
+  it("auto-pauses immediately on YouTube quotaExceeded, cancels in-flight render, and preserves rendered checkpoint", async () => {
     const ep1 = makeItem({
       relPath: "001-100/EP.001.mp3",
       srtRelPath: "001-100/EP.001.srt",
@@ -362,6 +406,14 @@ describe("runAutopilotQueue", () => {
     });
 
     const onQuotaPaused = vi.fn();
+    let rejectEp3Render!: (err: Error) => void;
+    let ep3RenderStarted!: () => void;
+    const ep3RenderStartedPromise = new Promise<void>((r) => {
+      ep3RenderStarted = r;
+    });
+    const cancelRenderSpy = vi.fn(async () => {
+      rejectEp3Render?.(new Error("Render cancelled"));
+    });
     let uploadAttempt = 0;
 
     const result = await runAutopilotQueue({
@@ -377,7 +429,14 @@ describe("runAutopilotQueue", () => {
       deps: {
         fileOps,
         saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        cancelAmbientVideo: cancelRenderSpy,
         renderAmbientVideo: async (req) => {
+          if (req.mediaPath.includes("EP.003")) {
+            ep3RenderStarted();
+            return await new Promise((_, reject) => {
+              rejectEp3Render = reject;
+            });
+          }
           const mp4 = `${req.outDir}\\${req.outName}_16x9.mp4`;
           files.set(mp4.toLowerCase(), "MP4");
           return { files: [mp4] };
@@ -387,6 +446,8 @@ describe("runAutopilotQueue", () => {
           if (uploadAttempt === 1) {
             return { videoId: "vid-1", url: "https://youtu.be/vid-1" };
           }
+          // Wait until EP.003 is actively rendering so we verify both lanes stop together
+          await ep3RenderStartedPromise;
           throw new Error(
             'YouTube API HTTP 403: {"error":{"errors":[{"reason":"quotaExceeded"}]}}',
           );
@@ -397,10 +458,10 @@ describe("runAutopilotQueue", () => {
     expect(result.stopReason).toBe("quota-exceeded");
     expect(result.quotaError).toContain("quotaExceeded");
     expect(result.succeeded).toBe(1);
-    expect(result.processed).toBe(2);
     expect(onQuotaPaused).toHaveBeenCalledTimes(1);
+    expect(cancelRenderSpy).toHaveBeenCalledTimes(1);
 
-    // Ep1 done, Ep2 kept as "rendered" (ready for next-day upload without re-render), Ep3 untouched
+    // Ep1 done, Ep2 kept as "rendered" (ready for next-day upload without re-render), Ep3 reverted to "pending"
     expect(result.state.items[0].status).toBe("done");
     expect(result.state.items[1].status).toBe("rendered");
     expect(result.state.items[1].outputRelPath).toBeTruthy();
@@ -649,5 +710,334 @@ describe("runAutopilotQueue", () => {
     expect(result.state.items[0].status).toBe("rendered");
     expect(result.state.items[0].outputRelPath).toBeTruthy();
     expect(result.state.lock).toBeNull();
+  });
+
+  it("runs render and upload concurrently in 2 lanes and enforces maxRenderedBuffer = 2 backpressure", async () => {
+    const items = [1, 2, 3, 4, 5].map((n) =>
+      makeItem({
+        relPath: `001-100/EP.00${n}.mp3`,
+        srtRelPath: `001-100/EP.00${n}.srt`,
+        title: `EP.00${n} Story`,
+        publishAt: `2027-01-0${n}T12:00:00.000Z`,
+      }),
+    );
+
+    const { files, fileOps } = createVirtualFs(
+      Object.fromEntries(
+        items.map((it) => [`${FOLDER}\\${it.srtRelPath.replace(/\//g, "\\")}`, SAMPLE_SRT]),
+      ),
+    );
+
+    let releaseEp1Upload!: () => void;
+    const ep1UploadGate = new Promise<void>((r) => {
+      releaseEp1Upload = r;
+    });
+    let ep3Rendered!: () => void;
+    const ep3RenderedPromise = new Promise<void>((r) => {
+      ep3Rendered = r;
+    });
+
+    const renderedOrder: string[] = [];
+    const laneSnapshots: AutopilotActiveLanes[] = [];
+    let sawConcurrentRenderDuringEp1Upload = false;
+    let ep1Uploading = false;
+
+    const runPromise = runAutopilotQueue({
+      folderPath: FOLDER,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        schedule: {
+          startDate: "2027-01-01",
+          times: ["19:00"],
+          intervalDays: 1,
+          timezoneOffset: "+07:00",
+        },
+        items,
+      },
+      videoState: makeMockVideoState(),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      maxRenderedBuffer: 2,
+      callbacks: {
+        onActiveLanesChange: (lanes) => laneSnapshots.push({ ...lanes }),
+      },
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        renderAmbientVideo: async (req) => {
+          if (ep1Uploading) sawConcurrentRenderDuringEp1Upload = true;
+          renderedOrder.push(req.outName);
+          const mp4 = `${req.outDir}\\${req.outName}_16x9.mp4`;
+          files.set(mp4.toLowerCase(), "MP4");
+          if (req.outName.includes("EP.003")) ep3Rendered();
+          return { files: [mp4] };
+        },
+        uploadYouTubeVideo: async (req) => {
+          if (req.title.includes("EP.001")) {
+            ep1Uploading = true;
+            await ep1UploadGate;
+            ep1Uploading = false;
+          }
+          return {
+            videoId: `vid-${req.title}`,
+            url: `https://youtu.be/${req.title}`,
+          };
+        },
+      },
+    });
+
+    // Wait until EP.003 finishes rendering while EP.001 is still uploading.
+    await ep3RenderedPromise;
+    await new Promise((r) => setTimeout(r, 20));
+
+    // Backpressure: EP.001 is uploading, EP.002 & EP.003 fill buffer (2), so EP.004 must NOT start yet!
+    expect(renderedOrder).toEqual([
+      "EP.001 Story (EP.001)",
+      "EP.002 Story (EP.002)",
+      "EP.003 Story (EP.003)",
+    ]);
+    expect(sawConcurrentRenderDuringEp1Upload).toBe(true);
+
+    // Release EP.001 upload -> pipeline drains remaining items cleanly.
+    releaseEp1Upload();
+    const result = await runPromise;
+
+    expect(result.stopReason).toBe("completed");
+    expect(result.succeeded).toBe(5);
+    expect(renderedOrder).toEqual([
+      "EP.001 Story (EP.001)",
+      "EP.002 Story (EP.002)",
+      "EP.003 Story (EP.003)",
+      "EP.004 Story (EP.004)",
+      "EP.005 Story (EP.005)",
+    ]);
+    expect(laneSnapshots.some((l) => l.bufferedCount === 2)).toBe(true);
+    // Auto-advanced schedule.startDate past the last uploaded date (2027-01-05 -> 2027-01-06)
+    expect(result.state.schedule.startDate).toBe("2027-01-06");
+  });
+
+  it("supports graceful stopAfterCurrent without cancelling in-flight jobs", async () => {
+    const items = [1, 2, 3].map((n) =>
+      makeItem({
+        relPath: `001-100/EP.00${n}.mp3`,
+        srtRelPath: `001-100/EP.00${n}.srt`,
+        title: `EP.00${n}`,
+        publishAt: `2027-01-0${n}T12:00:00.000Z`,
+      }),
+    );
+
+    const { files, fileOps } = createVirtualFs(
+      Object.fromEntries(
+        items.map((it) => [`${FOLDER}\\${it.srtRelPath.replace(/\//g, "\\")}`, SAMPLE_SRT]),
+      ),
+    );
+
+    const gracefulController = new AbortController();
+    const cancelRenderSpy = vi.fn(async () => {});
+    const cancelUploadSpy = vi.fn(async () => {});
+
+    let releaseEp1Upload!: () => void;
+    const ep1UploadGate = new Promise<void>((r) => {
+      releaseEp1Upload = r;
+    });
+    let releaseEp2Render!: () => void;
+    const ep2RenderGate = new Promise<void>((r) => {
+      releaseEp2Render = r;
+    });
+    let bothInFlight!: () => void;
+    let inFlightCount = 0;
+    const bothInFlightPromise = new Promise<void>((r) => {
+      bothInFlight = r;
+    });
+    const markInFlight = () => {
+      inFlightCount++;
+      if (inFlightCount === 2) bothInFlight();
+    };
+
+    const runPromise = runAutopilotQueue({
+      folderPath: FOLDER,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        schedule: {
+          startDate: "2027-01-01",
+          times: ["19:00"],
+          intervalDays: 1,
+          timezoneOffset: "+07:00",
+        },
+        items,
+      },
+      videoState: makeMockVideoState(),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      stopAfterCurrentSignal: gracefulController.signal,
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        cancelAmbientVideo: cancelRenderSpy,
+        cancelYouTubeUpload: cancelUploadSpy,
+        renderAmbientVideo: async (req) => {
+          if (req.outName.includes("EP.002")) {
+            markInFlight();
+            await ep2RenderGate;
+          }
+          const mp4 = `${req.outDir}\\${req.outName}_16x9.mp4`;
+          files.set(mp4.toLowerCase(), "MP4");
+          return { files: [mp4] };
+        },
+        uploadYouTubeVideo: async (req) => {
+          if (req.title.includes("EP.001")) {
+            markInFlight();
+            await ep1UploadGate;
+          }
+          return { videoId: "vid-1", url: "https://youtu.be/vid-1" };
+        },
+      },
+    });
+
+    await bothInFlightPromise;
+    // Trigger graceful stop while EP.001 is uploading and EP.002 is rendering
+    gracefulController.abort();
+    releaseEp1Upload();
+    releaseEp2Render();
+
+    const result = await runPromise;
+    expect(result.stopReason).toBe("stopped-gracefully");
+    expect(cancelRenderSpy).not.toHaveBeenCalled();
+    expect(cancelUploadSpy).not.toHaveBeenCalled();
+    // EP.001 finished uploading, EP.002 finished rendering (checkpointed), EP.003 never started
+    expect(result.state.items[0].status).toBe("done");
+    expect(result.state.items[1].status).toBe("rendered");
+    expect(result.state.items[2].status).toBe("pending");
+    // schedule.startDate advanced from 2027-01-01 -> 2027-01-02 after EP.001 finished
+    expect(result.state.schedule.startDate).toBe("2027-01-02");
+  });
+
+  it("immediate abort calls cancelAmbientVideo + cancelYouTubeUpload and reverts interrupted items cleanly", async () => {
+    const items = [1, 2].map((n) =>
+      makeItem({
+        relPath: `001-100/EP.00${n}.mp3`,
+        srtRelPath: `001-100/EP.00${n}.srt`,
+        title: `EP.00${n}`,
+      }),
+    );
+
+    const { files, fileOps } = createVirtualFs(
+      Object.fromEntries(
+        items.map((it) => [`${FOLDER}\\${it.srtRelPath.replace(/\//g, "\\")}`, SAMPLE_SRT]),
+      ),
+    );
+
+    const abortController = new AbortController();
+    let rejectEp2Render!: (err: Error) => void;
+    let rejectEp1Upload!: (err: Error) => void;
+    let bothActive!: () => void;
+    let activeCount = 0;
+    const bothActivePromise = new Promise<void>((r) => {
+      bothActive = r;
+    });
+    const markActive = () => {
+      activeCount++;
+      if (activeCount === 2) bothActive();
+    };
+
+    const cancelRenderSpy = vi.fn(async () => {
+      rejectEp2Render?.(new Error("Render cancelled"));
+    });
+    const cancelUploadSpy = vi.fn(async () => {
+      rejectEp1Upload?.(new Error("Upload cancelled"));
+    });
+
+    const runPromise = runAutopilotQueue({
+      folderPath: FOLDER,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        items,
+      },
+      videoState: makeMockVideoState(),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      signal: abortController.signal,
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        cancelAmbientVideo: cancelRenderSpy,
+        cancelYouTubeUpload: cancelUploadSpy,
+        renderAmbientVideo: async (req) => {
+          if (req.outName.includes("EP.002")) {
+            markActive();
+            return await new Promise((_, reject) => {
+              rejectEp2Render = reject;
+            });
+          }
+          const mp4 = `${req.outDir}\\${req.outName}_16x9.mp4`;
+          files.set(mp4.toLowerCase(), "MP4");
+          return { files: [mp4] };
+        },
+        uploadYouTubeVideo: async () => {
+          markActive();
+          return await new Promise((_, reject) => {
+            rejectEp1Upload = reject;
+          });
+        },
+      },
+    });
+
+    await bothActivePromise;
+    abortController.abort();
+
+    const result = await runPromise;
+    expect(result.stopReason).toBe("aborted");
+    expect(cancelRenderSpy).toHaveBeenCalledTimes(1);
+    expect(cancelUploadSpy).toHaveBeenCalledTimes(1);
+    // EP.001 was mid-upload -> reverts to rendered; EP.002 was mid-render -> reverts to pending
+    expect(result.state.items[0].status).toBe("rendered");
+    expect(result.state.items[1].status).toBe("pending");
+    expect(result.state.lock).toBeNull();
+  });
+
+  it("applies videoTitleMode identically to cover/in-video title AND YouTube upload title while keeping file names intact", async () => {
+    const ep = makeItem({
+      relPath: "001-100/EP.081 มีท้องและถูกทิ้ง.mp3",
+      srtRelPath: "001-100/EP.081 มีท้องและถูกทิ้ง.srt",
+      title: "EP.081 มีท้องและถูกทิ้ง",
+    });
+
+    const { files, fileOps } = createVirtualFs({
+      [`${FOLDER}\\001-100\\EP.081 มีท้องและถูกทิ้ง.srt`]: SAMPLE_SRT,
+    });
+
+    const renderCalls: AutopilotRenderRequest[] = [];
+    const uploadCalls: AutopilotUploadRequest[] = [];
+
+    const result = await runAutopilotQueue({
+      folderPath: FOLDER,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        items: [ep],
+      },
+      videoState: makeMockVideoState({ videoTitleMode: "strip-prefix" }),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        renderAmbientVideo: async (req) => {
+          renderCalls.push(req);
+          const mp4 = `${req.outDir}\\${req.outName}_16x9.mp4`;
+          files.set(mp4.toLowerCase(), "MP4");
+          return { files: [mp4] };
+        },
+        uploadYouTubeVideo: async (req) => {
+          uploadCalls.push(req);
+          return { videoId: "vid-81", url: "https://youtu.be/vid-81" };
+        },
+      },
+    });
+
+    expect(result.succeeded).toBe(1);
+    expect(renderCalls[0].title).toBe("มีท้องและถูกทิ้ง");
+    expect(renderCalls[0].jobs[0].title).toBe("มีท้องและถูกทิ้ง");
+    expect(renderCalls[0].outName).toBe("มีท้องและถูกทิ้ง (EP.081 มีท้องและถูกทิ้ง)");
+    expect(uploadCalls[0].title).toBe("มีท้องและถูกทิ้ง");
   });
 });

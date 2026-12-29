@@ -1,7 +1,12 @@
 import { buildAspectJobFromState } from "../../components/video/videoJobBuilder";
 import type { useAppStore } from "../../state/store";
-import { resolveBatchEpisodeMeta } from "../ambient/batch";
 import type { AspectRatioKey } from "../ambient/layouts";
+import {
+  buildVideoOutputName,
+  formatEpisodeTitle,
+  type TitleRuleMode,
+} from "../ambient/title";
+import { fileStem } from "../ambient/types";
 import { parseSrt } from "../srt/parse";
 import type {
   YouTubeUploadOptions,
@@ -23,8 +28,17 @@ export type AutopilotVideoStoreState = ReturnType<typeof useAppStore.getState>;
 export type AutopilotStopReason =
   | "completed"
   | "aborted"
+  | "stopped-gracefully"
   | "quota-exceeded"
   | "locked-by-other";
+
+export const DEFAULT_MAX_RENDERED_BUFFER = 2;
+
+export interface AutopilotActiveLanes {
+  renderingRelPath: string | null;
+  uploadingRelPath: string | null;
+  bufferedCount: number;
+}
 
 export interface AutopilotRenderRequest {
   pythonPath: string;
@@ -65,9 +79,11 @@ export interface AutopilotRunnerDeps {
   renderAmbientVideo: (
     req: AutopilotRenderRequest,
   ) => Promise<AutopilotRenderResponse>;
+  cancelAmbientVideo: () => Promise<void>;
   uploadYouTubeVideo: (
     req: AutopilotUploadRequest,
   ) => Promise<YouTubeUploadResult>;
+  cancelYouTubeUpload: () => Promise<void>;
   saveState: (
     folderPath: string,
     state: AutopilotState,
@@ -87,6 +103,7 @@ export interface AutopilotRunnerCallbacks {
   ) => void;
   onItemError?: (item: AutopilotItem, error: string) => void;
   onQuotaPaused?: (item: AutopilotItem, error: string) => void;
+  onActiveLanesChange?: (lanes: AutopilotActiveLanes) => void;
   onLog?: (message: string, level?: "info" | "ok" | "err" | "run") => void;
 }
 
@@ -113,8 +130,12 @@ export interface AutopilotRunOptions {
   onlyRelPaths?: readonly string[];
   /** Custom output directory; defaults to each episode's folder inside `folderPath`. */
   outputDir?: string;
-  /** AbortSignal to pause/stop gracefully between or during steps. */
+  /** Maximum rendered clips waiting in buffer for upload (default `2`). */
+  maxRenderedBuffer?: number;
+  /** AbortSignal for immediate stop (cancels in-flight render & upload). */
   signal?: AbortSignal;
+  /** AbortSignal for graceful stop ("หยุดหลังจบตอนนี้": lets in-flight jobs finish, picks no new items). */
+  stopAfterCurrentSignal?: AbortSignal;
   callbacks?: AutopilotRunnerCallbacks;
   deps?: Partial<AutopilotRunnerDeps>;
 }
@@ -148,6 +169,23 @@ function getEnabledAspectRatios(
 }
 
 /**
+ * Resolve the unified episode display title (used for in-video cover/title AND
+ * YouTube upload title) by always applying VideoTab's active
+ * `videoTitleMode` / `videoTitleDelimiter` to the episode title (or file stem),
+ * while keeping the underlying source/output file names intact.
+ */
+export function resolveAutopilotInVideoTitle(
+  itemTitle: string,
+  mediaPath: string,
+  titleMode: TitleRuleMode,
+  titleDelimiter: string,
+): string {
+  const stem = fileStem(mediaPath);
+  const raw = itemTitle.trim() || stem;
+  return formatEpisodeTitle(raw, titleMode, titleDelimiter) || raw;
+}
+
+/**
  * Build a `render_ambient_video` payload for a single Autopilot episode using
  * the current VideoTab design settings (aspect ratios, layouts, themes, fonts,
  * subtitle mode, and cover photo config) via `buildAspectJobFromState`.
@@ -174,11 +212,14 @@ export function buildAutopilotRenderRequest(
   }
 
   const mediaPath = joinRootAndRelPath(folderPath, item.relPath);
-  const { batchTitle, batchOutName } = resolveBatchEpisodeMeta(
-    { path: mediaPath, customTitle: item.title },
+  const stem = fileStem(mediaPath);
+  const batchTitle = resolveAutopilotInVideoTitle(
+    item.title,
+    mediaPath,
     videoState.videoTitleMode,
     videoState.videoTitleDelimiter,
   );
+  const batchOutName = buildVideoOutputName(stem, batchTitle, stem);
 
   const jobs = ratios.map((ratio) =>
     buildAspectJobFromState(

@@ -1,9 +1,28 @@
 import { formatEpisodeTitle, type TitleRuleMode } from "../ambient/title";
 import { fileStem } from "../ambient/types";
 import type { ScannedMedia } from "../batch/queue";
-import { normalizePosixRelPath, toRelativePosixPath } from "./schedule";
+import {
+  getScheduleWallClockParts,
+  normalizePosixRelPath,
+  toRelativePosixPath,
+} from "./schedule";
 import { getSubfolderKey } from "./state";
 import type { AutopilotItem } from "./types";
+
+export const THAI_SHORT_MONTHS = [
+  "ม.ค.",
+  "ก.พ.",
+  "มี.ค.",
+  "เม.ย.",
+  "พ.ค.",
+  "มิ.ย.",
+  "ก.ค.",
+  "ส.ค.",
+  "ก.ย.",
+  "ต.ค.",
+  "พ.ย.",
+  "ธ.ค.",
+] as const;
 
 export interface ScannedMediaToItemsOptions {
   folderPath: string;
@@ -16,6 +35,10 @@ export interface ScannedMediaToItemsOptions {
  * Convert `scan_video_folder` results into portable `AutopilotItem[]` using
  * POSIX relative paths. Only media files that have a matching sibling `.srt`
  * are included (matching the Autopilot pipeline requirement).
+ *
+ * `item.title` applies VideoTab's `titleMode`/`titleDelimiter` so the queue
+ * table, YouTube title, cover title, and in-video title all stay consistent
+ * while the underlying file path (`relPath`) remains unchanged.
  */
 export function scannedMediaToAutopilotItems(
   media: readonly ScannedMedia[],
@@ -154,4 +177,139 @@ export function formatLocalDateInput(offsetDays = 1, base = new Date()): string 
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export interface ThaiDateParts {
+  /** Day of month (1–31). */
+  day: number;
+  /** Month number (1–12). */
+  month: number;
+  /** Buddhist Era year (`yearAD + 543`, e.g. `2570` for `2027`). */
+  yearBE: number;
+}
+
+/** Return the exact number of calendar days in `(yearAD, month 1–12)`. */
+export function daysInMonth(yearAD: number, month: number): number {
+  const safeMonth = Math.min(12, Math.max(1, Math.floor(month)));
+  return new Date(Date.UTC(Math.floor(yearAD), safeMonth, 0)).getUTCDate();
+}
+
+/** Parse a `YYYY-MM-DD` date string into Thai Buddhist Era date parts. */
+export function parseIsoDateToThaiParts(isoDate: string): ThaiDateParts | null {
+  const match = isoDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const yearAD = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(yearAD, month)) {
+    return null;
+  }
+  return { day, month, yearBE: yearAD + 543 };
+}
+
+/**
+ * Convert Thai Buddhist Era date parts into a valid `YYYY-MM-DD` string,
+ * clamping `day` to the target month's length (e.g. Feb 28/29).
+ */
+export function thaiPartsToIsoDate(parts: ThaiDateParts): string {
+  const yearAD = Math.floor(parts.yearBE) - 543;
+  const month = Math.min(12, Math.max(1, Math.floor(parts.month)));
+  const maxDay = daysInMonth(yearAD, month);
+  const day = Math.min(maxDay, Math.max(1, Math.floor(parts.day)));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${yearAD}-${pad(month)}-${pad(day)}`;
+}
+
+/**
+ * Format a `YYYY-MM-DD` date, ISO timestamp, or `Date` as Thai Buddhist Era
+ * short-month date (e.g. `"4 ม.ค. 2570"`).
+ */
+export function formatThaiDate(
+  input?: string | Date,
+  timezoneOffset?: string,
+): string {
+  if (!input) return "";
+  if (input instanceof Date) {
+    if (Number.isNaN(input.getTime())) return "";
+    return `${input.getDate()} ${THAI_SHORT_MONTHS[input.getMonth()]} ${input.getFullYear() + 543}`;
+  }
+  const trimmed = input.trim();
+  if (!trimmed) return "";
+
+  const ymdParts = parseIsoDateToThaiParts(trimmed);
+  if (ymdParts) {
+    return `${ymdParts.day} ${THAI_SHORT_MONTHS[ymdParts.month - 1]} ${ymdParts.yearBE}`;
+  }
+
+  const wall = getScheduleWallClockParts(trimmed, timezoneOffset);
+  if (!wall) return trimmed;
+  return `${wall.day} ${THAI_SHORT_MONTHS[wall.month - 1]} ${wall.year + 543}`;
+}
+
+/**
+ * Format an ISO-8601 timestamp into Thai Buddhist Era short-month date + time
+ * (e.g. `"4 ม.ค. 2570 19:00"`). Returns `""` when missing.
+ */
+export function formatThaiDateTime(
+  iso?: string,
+  timezoneOffset?: string,
+): string {
+  if (!iso || !iso.trim()) return "";
+  const wall = getScheduleWallClockParts(iso, timezoneOffset);
+  if (!wall) return iso;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${wall.day} ${THAI_SHORT_MONTHS[wall.month - 1]} ${wall.year + 543} ${pad(wall.hour)}:${pad(wall.minute)}`;
+}
+
+export interface AutopilotNextSlotSummary {
+  /** Next unfinished included item in queue order, or `null` if queue is done. */
+  nextItem: AutopilotItem | null;
+  /** Thai Buddhist Era formatted `publishAt` of `nextItem` (e.g. `"4 ม.ค. 2570 19:00"`). */
+  nextPublishAtThai: string;
+  /** Most recently scheduled `done` item that has a `publishAt`, or `null`. */
+  lastDoneItem: AutopilotItem | null;
+  /** Thai Buddhist Era formatted date of `lastDoneItem.publishAt` (e.g. `"3 ม.ค. 2570"`). */
+  lastDoneDateThai: string;
+  /** Thai Buddhist Era formatted date-time of `lastDoneItem.publishAt`. */
+  lastDoneDateTimeThai: string;
+}
+
+/**
+ * Summarize the next scheduled queue item and the latest completed item's
+ * publish date for the Schedule card's continuation banner.
+ */
+export function summarizeNextScheduledSlot(
+  items: readonly AutopilotItem[],
+  timezoneOffset?: string,
+): AutopilotNextSlotSummary {
+  const nextItem =
+    items.find(
+      (it) => it.included && it.status !== "done" && it.status !== "skipped",
+    ) ?? null;
+
+  let lastDoneItem: AutopilotItem | null = null;
+  let lastDoneMs = Number.NEGATIVE_INFINITY;
+  for (const it of items) {
+    if (it.status !== "done" || !it.publishAt) continue;
+    const ms = Date.parse(it.publishAt);
+    if (Number.isNaN(ms)) continue;
+    if (ms >= lastDoneMs) {
+      lastDoneMs = ms;
+      lastDoneItem = it;
+    }
+  }
+
+  return {
+    nextItem,
+    nextPublishAtThai: nextItem?.publishAt
+      ? formatThaiDateTime(nextItem.publishAt, timezoneOffset)
+      : "",
+    lastDoneItem,
+    lastDoneDateThai: lastDoneItem?.publishAt
+      ? formatThaiDate(lastDoneItem.publishAt, timezoneOffset)
+      : "",
+    lastDoneDateTimeThai: lastDoneItem?.publishAt
+      ? formatThaiDateTime(lastDoneItem.publishAt, timezoneOffset)
+      : "",
+  };
 }

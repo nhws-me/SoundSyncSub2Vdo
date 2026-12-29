@@ -7,6 +7,8 @@ import {
   markSubfolderAsDone,
   mergeScannedItems,
   parseAutopilotState,
+  recoverStaleAutopilotItems,
+  recoverStaleAutopilotState,
   refreshHostLock,
   summarizeAutopilotItems,
 } from "./state";
@@ -165,5 +167,63 @@ describe("parseAutopilotState", () => {
     expect(parsed!.items[0].relPath).toBe("001-100/EP.001.mp3");
     expect(parsed!.deleteMp4AfterUpload).toBe(false);
     expect(parseAutopilotState("{broken")).toBeNull();
+  });
+});
+
+describe("stale state recovery helpers", () => {
+  it("recovers orphaned rendering/uploading items to rendered when MP4 exists or pending when missing", () => {
+    const items: AutopilotItem[] = [
+      makeItem("001-100/EP.001.mp3", { status: "done" }),
+      makeItem("001-100/EP.002.mp3", {
+        status: "uploading",
+        outputRelPath: "001-100/EP.002_16x9.mp4",
+      }),
+      makeItem("001-100/EP.003.mp3", {
+        status: "uploading",
+        outputRelPath: "001-100/EP.003_16x9.mp4",
+      }),
+      makeItem("001-100/EP.004.mp3", { status: "rendering" }),
+      makeItem("001-100/EP.005.mp3", { status: "failed", error: "err" }),
+    ];
+
+    const res = recoverStaleAutopilotItems(
+      items,
+      new Set(["001-100\\EP.002_16x9.mp4"]),
+      "2027-01-05T00:00:00.000Z",
+    );
+
+    expect(res.recoveredCount).toBe(3);
+    expect(res.recoveredToRendered).toBe(1);
+    expect(res.recoveredToPending).toBe(2);
+    expect(res.items.map((i) => i.status)).toEqual([
+      "done",
+      "rendered",
+      "pending",
+      "pending",
+      "failed",
+    ]);
+  });
+
+  it("checks disk existence via existsFn in recoverStaleAutopilotState", async () => {
+    const base = createEmptyAutopilotState("2027-01-01T00:00:00.000Z");
+    base.items = [
+      makeItem("001-100/EP.001.mp3", {
+        status: "uploading",
+        outputRelPath: "001-100/EP.001_16x9.mp4",
+      }),
+      makeItem("001-100/EP.002.mp3", { status: "rendering" }),
+    ];
+
+    const res = await recoverStaleAutopilotState(
+      base,
+      "C:\\OneDrive\\Show",
+      async (abs) => abs.toLowerCase().endsWith("ep.001_16x9.mp4"),
+      "2027-01-05T00:00:00.000Z",
+    );
+
+    expect(res.recoveredCount).toBe(2);
+    expect(res.state.items[0].status).toBe("rendered");
+    expect(res.state.items[1].status).toBe("pending");
+    expect(res.state.updatedAt).toBe("2027-01-05T00:00:00.000Z");
   });
 });

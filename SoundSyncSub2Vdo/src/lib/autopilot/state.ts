@@ -1,4 +1,8 @@
-import { naturalCompare, normalizePosixRelPath } from "./schedule";
+import {
+  joinRootAndRelPath,
+  naturalCompare,
+  normalizePosixRelPath,
+} from "./schedule";
 import {
   AUTOPILOT_STATE_VERSION,
   DEFAULT_AUTOPILOT_SCHEDULE,
@@ -27,6 +31,117 @@ const VALID_STATUSES = new Set<AutopilotItemStatus>([
   "failed",
   "skipped",
 ]);
+
+const ORPHAN_ACTIVE_STATUSES = new Set<AutopilotItemStatus>([
+  "rendering",
+  "uploading",
+]);
+
+export interface StaleRecoveryResult {
+  items: AutopilotItem[];
+  recoveredCount: number;
+  recoveredToPending: number;
+  recoveredToRendered: number;
+}
+
+/**
+ * Reset orphaned `rendering` / `uploading` items when no local runner is active.
+ * Items whose `outputRelPath` is in `existingOutputRelPaths` revert to `"rendered"`;
+ * all other orphaned items revert to `"pending"`.
+ */
+export function recoverStaleAutopilotItems(
+  items: readonly AutopilotItem[],
+  existingOutputRelPaths: ReadonlySet<string> = new Set(),
+  nowIso: string = new Date().toISOString(),
+): StaleRecoveryResult {
+  const normalizedExisting = new Set<string>();
+  for (const p of existingOutputRelPaths) {
+    const norm = normalizePosixRelPath(p);
+    if (norm) normalizedExisting.add(norm);
+  }
+
+  let recoveredCount = 0;
+  let recoveredToPending = 0;
+  let recoveredToRendered = 0;
+
+  const nextItems = items.map((item) => {
+    if (!ORPHAN_ACTIVE_STATUSES.has(item.status)) return item;
+    const outputNorm = item.outputRelPath
+      ? normalizePosixRelPath(item.outputRelPath)
+      : "";
+    const hasMp4 = Boolean(outputNorm) && normalizedExisting.has(outputNorm);
+    const nextStatus: AutopilotItemStatus = hasMp4 ? "rendered" : "pending";
+    recoveredCount++;
+    if (hasMp4) recoveredToRendered++;
+    else recoveredToPending++;
+    return {
+      ...item,
+      status: nextStatus,
+      updatedAt: nowIso,
+    };
+  });
+
+  return {
+    items: nextItems,
+    recoveredCount,
+    recoveredToPending,
+    recoveredToRendered,
+  };
+}
+
+/**
+ * Async wrapper around `recoverStaleAutopilotItems` that checks disk existence
+ * for orphaned `rendering`/`uploading` items that have an `outputRelPath`.
+ */
+export async function recoverStaleAutopilotState(
+  state: AutopilotState,
+  folderPath: string,
+  existsFn: (absPath: string) => Promise<boolean>,
+  nowIso: string = new Date().toISOString(),
+): Promise<{
+  state: AutopilotState;
+  recoveredCount: number;
+  recoveredToPending: number;
+  recoveredToRendered: number;
+}> {
+  const orphaned = state.items.filter((it) =>
+    ORPHAN_ACTIVE_STATUSES.has(it.status),
+  );
+  if (orphaned.length === 0) {
+    return {
+      state,
+      recoveredCount: 0,
+      recoveredToPending: 0,
+      recoveredToRendered: 0,
+    };
+  }
+
+  const existingOutputs = new Set<string>();
+  for (const item of orphaned) {
+    if (!item.outputRelPath) continue;
+    const absPath = joinRootAndRelPath(folderPath, item.outputRelPath);
+    const exists = await existsFn(absPath).catch(() => false);
+    if (exists) {
+      existingOutputs.add(normalizePosixRelPath(item.outputRelPath));
+    }
+  }
+
+  const result = recoverStaleAutopilotItems(state.items, existingOutputs, nowIso);
+  if (result.recoveredCount === 0) {
+    return { state, ...result };
+  }
+
+  return {
+    state: {
+      ...state,
+      updatedAt: nowIso,
+      items: result.items,
+    },
+    recoveredCount: result.recoveredCount,
+    recoveredToPending: result.recoveredToPending,
+    recoveredToRendered: result.recoveredToRendered,
+  };
+}
 
 /** Return the POSIX parent folder path for a relative file path, or `""` for root files. */
 export function getSubfolderKey(relPath: string): string {

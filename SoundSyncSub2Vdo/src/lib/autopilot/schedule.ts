@@ -249,6 +249,110 @@ export function assignPublishSchedule(
 }
 
 /**
+ * Extract local (or explicit `timezoneOffset`) wall-clock date/time components
+ * from an ISO-8601 timestamp.
+ */
+export function getScheduleWallClockParts(
+  iso: string,
+  timezoneOffset?: string,
+): { year: number; month: number; day: number; hour: number; minute: number } | null {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const explicitOffset = parseTimezoneOffsetMinutes(timezoneOffset);
+  if (explicitOffset !== null) {
+    const shifted = new Date(ms + explicitOffset * 60 * 1000);
+    return {
+      year: shifted.getUTCFullYear(),
+      month: shifted.getUTCMonth() + 1,
+      day: shifted.getUTCDate(),
+      hour: shifted.getUTCHours(),
+      minute: shifted.getUTCMinutes(),
+    };
+  }
+  const local = new Date(ms);
+  return {
+    year: local.getFullYear(),
+    month: local.getMonth() + 1,
+    day: local.getDate(),
+    hour: local.getHours(),
+    minute: local.getMinutes(),
+  };
+}
+
+function formatYmd(year: number, month: number, day: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+function addDaysYmd(year: number, month: number, day: number, deltaDays: number): string {
+  const d = new Date(Date.UTC(year, month - 1, day + deltaDays));
+  return formatYmd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
+/**
+ * Advance `schedule.startDate` to the next publish slot's calendar date after
+ * an episode finishes uploading, so re-clicking "คำนวณเวลาให้คิว" never
+ * duplicates an already-uploaded publish date.
+ * Never moves `startDate` backwards.
+ */
+export function advanceScheduleStartDate(
+  config: AutopilotScheduleConfig,
+  uploadedPublishAt?: string,
+  remainingItems?: readonly AutopilotItem[],
+): AutopilotScheduleConfig {
+  if (!uploadedPublishAt) return config;
+  const uploadedMs = Date.parse(uploadedPublishAt);
+  if (Number.isNaN(uploadedMs)) return config;
+
+  let nextDateYmd: string | null = null;
+
+  // Prefer the earliest remaining unfinished included item's scheduled date after the uploaded slot.
+  if (remainingItems && remainingItems.length > 0) {
+    let earliestMs = Number.POSITIVE_INFINITY;
+    let earliestIso: string | null = null;
+    for (const it of remainingItems) {
+      if (!it.included || !SCHEDULE_ELIGIBLE_STATUSES.has(it.status) || !it.publishAt) {
+        continue;
+      }
+      const ms = Date.parse(it.publishAt);
+      if (!Number.isNaN(ms) && ms > uploadedMs && ms < earliestMs) {
+        earliestMs = ms;
+        earliestIso = it.publishAt;
+      }
+    }
+    if (earliestIso) {
+      const parts = getScheduleWallClockParts(earliestIso, config.timezoneOffset);
+      if (parts) {
+        nextDateYmd = formatYmd(parts.year, parts.month, parts.day);
+      }
+    }
+  }
+
+  // Fallback when no later remaining item has a publishAt: compute next slot date from uploadedPublishAt.
+  if (!nextDateYmd) {
+    const parts = getScheduleWallClockParts(uploadedPublishAt, config.timezoneOffset);
+    if (!parts) return config;
+    const times = normalizeScheduleTimes(config.times);
+    const uploadedHm = `${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
+    const hasLaterSlotSameDay = times.some((t) => t > uploadedHm);
+    const intervalDays = Math.max(1, Math.floor(config.intervalDays || 1));
+    nextDateYmd = hasLaterSlotSameDay
+      ? formatYmd(parts.year, parts.month, parts.day)
+      : addDaysYmd(parts.year, parts.month, parts.day, intervalDays);
+  }
+
+  const currentStart = config.startDate.trim();
+  if (currentStart && /^\d{4}-\d{2}-\d{2}$/.test(currentStart) && nextDateYmd <= currentStart) {
+    return config;
+  }
+
+  return {
+    ...config,
+    startDate: nextDateYmd,
+  };
+}
+
+/**
  * Detect YouTube Data API quota/upload-limit errors that should auto-pause
  * the Autopilot queue instead of burning through subsequent items.
  */
