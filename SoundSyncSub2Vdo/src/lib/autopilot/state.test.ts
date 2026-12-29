@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import {
+  createHostLock,
+  evaluateLockStatus,
+  getSubfolderKey,
+  markItemsUpToRowAsDone,
+  markSubfolderAsDone,
+  mergeScannedItems,
+  parseAutopilotState,
+  refreshHostLock,
+  summarizeAutopilotItems,
+} from "./state";
+import {
+  createEmptyAutopilotState,
+  DEFAULT_LOCK_STALE_MS,
+  type AutopilotItem,
+} from "./types";
+
+function makeItem(relPath: string, overrides?: Partial<AutopilotItem>): AutopilotItem {
+  return {
+    relPath,
+    srtRelPath: relPath.replace(/\.mp3$/i, ".srt"),
+    title: relPath,
+    included: true,
+    status: "pending",
+    updatedAt: "2027-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("mergeScannedItems", () => {
+  it("preserves done and rendered items while adding new items in natural order", () => {
+    const existing: AutopilotItem[] = [
+      makeItem("001-100/EP.001.mp3", {
+        status: "done",
+        videoId: "vid1",
+        youtubeUrl: "https://youtu.be/vid1",
+        title: "Custom Title 1",
+        publishAt: "2027-01-03T12:00:00.000Z",
+      }),
+      makeItem("101-200/EP.101.mp3", {
+        status: "rendered",
+        outputRelPath: "101-200/EP.101.mp4",
+      }),
+      makeItem("001-100/EP.002.mp3", {
+        status: "pending",
+        included: false,
+        title: "Edited Title 2",
+      }),
+    ];
+
+    const scanned: AutopilotItem[] = [
+      makeItem("1001-1100/EP.1001.mp3", { status: "pending" }),
+      makeItem("001-100\\EP.001.mp3", { status: "pending", title: "Fresh Scan 1", sizeBytes: 1234 }),
+      makeItem("101-200/EP.101.mp3", { status: "pending", title: "Fresh Scan 101" }),
+      makeItem("001-100/EP.002.mp3", { status: "pending", included: true, txtRelPath: "001-100/EP.002.txt" }),
+    ];
+
+    const merged = mergeScannedItems(existing, scanned);
+    expect(merged.map((i) => i.relPath)).toEqual([
+      "001-100/EP.001.mp3",
+      "001-100/EP.002.mp3",
+      "101-200/EP.101.mp3",
+      "1001-1100/EP.1001.mp3",
+    ]);
+
+    expect(merged[0].status).toBe("done");
+    expect(merged[0].title).toBe("Custom Title 1");
+    expect(merged[0].videoId).toBe("vid1");
+    expect(merged[0].sizeBytes).toBe(1234);
+
+    expect(merged[1].included).toBe(false);
+    expect(merged[1].title).toBe("Edited Title 2");
+    expect(merged[1].txtRelPath).toBe("001-100/EP.002.txt");
+
+    expect(merged[2].status).toBe("rendered");
+    expect(merged[2].outputRelPath).toBe("101-200/EP.101.mp4");
+
+    expect(merged[3].status).toBe("pending");
+  });
+});
+
+describe("bulk mark done helpers", () => {
+  const items: AutopilotItem[] = [
+    makeItem("000 - 2545/intro.mp3"),
+    makeItem("001-100/EP.001.mp3"),
+    makeItem("001-100/EP.002.mp3", { status: "failed", error: "boom" }),
+    makeItem("001-100/EP.003.mp3"),
+    makeItem("101-200/EP.101.mp3"),
+  ];
+
+  it("marks items up to target row as done and clears errors", () => {
+    const next = markItemsUpToRowAsDone(items, "001-100\\EP.002.mp3", "2027-01-02T00:00:00.000Z");
+    expect(next.map((i) => i.status)).toEqual(["done", "done", "done", "pending", "pending"]);
+    expect(next[2].error).toBeUndefined();
+    expect(next[2].updatedAt).toBe("2027-01-02T00:00:00.000Z");
+  });
+
+  it("marks an entire subfolder as done without touching siblings", () => {
+    const next = markSubfolderAsDone(items, "001-100", "2027-01-02T00:00:00.000Z");
+    expect(next.map((i) => i.status)).toEqual(["pending", "done", "done", "done", "pending"]);
+    expect(getSubfolderKey("001-100/EP.001.mp3")).toBe("001-100");
+    expect(getSubfolderKey("root.mp3")).toBe("");
+  });
+
+  it("summarizes item statuses accurately", () => {
+    const next = markSubfolderAsDone(items, "001-100");
+    expect(summarizeAutopilotItems(next)).toEqual({
+      total: 5,
+      included: 5,
+      pending: 2,
+      rendering: 0,
+      rendered: 0,
+      uploading: 0,
+      done: 3,
+      failed: 0,
+      skipped: 0,
+    });
+  });
+});
+
+describe("cross-PC lock and heartbeat helpers", () => {
+  it("distinguishes unlocked, owned, other-active, and stale locks", () => {
+    const baseMs = Date.parse("2027-01-03T12:00:00.000Z");
+    expect(evaluateLockStatus(null, "PC-A", "s1", baseMs).state).toBe("unlocked");
+
+    const lock = createHostLock("PC-A", "s1", "2027-01-03T12:00:00.000Z");
+    expect(evaluateLockStatus(lock, "PC-A", "s1", baseMs + 10_000).state).toBe("owned");
+
+    const otherActive = evaluateLockStatus(
+      lock,
+      "PC-B",
+      "s2",
+      baseMs + 30_000,
+      DEFAULT_LOCK_STALE_MS,
+    );
+    expect(otherActive.state).toBe("other-active");
+    expect(otherActive.isLockedByOther).toBe(true);
+
+    const refreshed = refreshHostLock(lock, "2027-01-03T12:01:30.000Z");
+    expect(
+      evaluateLockStatus(refreshed, "PC-B", "s2", baseMs + 150_000, DEFAULT_LOCK_STALE_MS)
+        .isLockedByOther,
+    ).toBe(true);
+
+    const stale = evaluateLockStatus(
+      lock,
+      "PC-B",
+      "s2",
+      baseMs + DEFAULT_LOCK_STALE_MS + 1000,
+      DEFAULT_LOCK_STALE_MS,
+    );
+    expect(stale.state).toBe("stale");
+    expect(stale.isLockedByOther).toBe(false);
+    expect(stale.isStale).toBe(true);
+  });
+});
+
+describe("parseAutopilotState", () => {
+  it("parses valid state JSON and normalizes paths", () => {
+    const empty = createEmptyAutopilotState("2027-01-03T00:00:00.000Z");
+    empty.items.push(makeItem("001-100\\EP.001.mp3"));
+    const parsed = parseAutopilotState(JSON.stringify(empty));
+    expect(parsed).not.toBeNull();
+    expect(parsed!.items[0].relPath).toBe("001-100/EP.001.mp3");
+    expect(parsed!.deleteMp4AfterUpload).toBe(false);
+    expect(parseAutopilotState("{broken")).toBeNull();
+  });
+});

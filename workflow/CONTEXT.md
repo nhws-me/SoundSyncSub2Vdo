@@ -35,6 +35,7 @@ src/
     align/        forced alignment logic, glossary replacements, end-timing helpers
     ambient/      video title/output-name, layouts, subtitle mode/font helpers
     audio/        chunk merge, audio clip export helpers, Tauri invoke wrappers
+    autopilot/    portable OneDrive state schema, schedule/sort/quota logic, merge & lock helpers, atomic-like file storage
     blocks/       pure block ops (setBlockTimes, merge, split, translations, QC & >20s auto-split)
     captions/     caption types, word layout & line wrapping (used by CaptionPreview)
     db/           typed SQLite project wrappers
