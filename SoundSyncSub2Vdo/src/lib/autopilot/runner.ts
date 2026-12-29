@@ -30,6 +30,7 @@ import {
   type AutopilotState,
 } from "./types";
 import {
+  buildAutopilotCoverExportRequest,
   buildAutopilotRenderRequest,
   DEFAULT_MAX_RENDERED_BUFFER,
   isEligibleAutopilotItem,
@@ -44,11 +45,13 @@ import {
 } from "./runnerHelpers";
 
 export {
+  buildAutopilotCoverExportRequest,
   buildAutopilotRenderRequest,
   DEFAULT_MAX_RENDERED_BUFFER,
   resolveAutopilotDescription,
   resolveAutopilotInVideoTitle,
   type AutopilotActiveLanes,
+  type AutopilotCoverExportRequest,
   type AutopilotRenderRequest,
   type AutopilotRenderResponse,
   type AutopilotRunOptions,
@@ -64,6 +67,8 @@ export const defaultAutopilotRunnerDeps: AutopilotRunnerDeps = {
   fileOps: defaultAutopilotFileOps,
   renderAmbientVideo: (req) =>
     invoke<AutopilotRenderResponse>("render_ambient_video", { ...req }),
+  exportAmbientCover: (req) =>
+    invoke<string[]>("export_ambient_cover", { ...req }),
   cancelAmbientVideo: () => invoke<void>("cancel_ambient_video"),
   uploadYouTubeVideo: (req) =>
     youtubeUploadVideo(
@@ -369,6 +374,29 @@ export async function runAutopilotQueue(
           current = afterRender.item;
           await persistState(state);
           callbacks?.onItemStage?.(current, "rendered");
+
+          if (
+            videoState.videoBatchSaveCovers &&
+            !isImmediateAbort() &&
+            !quotaStopped
+          ) {
+            try {
+              const coverReq = buildAutopilotCoverExportRequest(renderReq);
+              const coverFiles = await deps.exportAmbientCover(coverReq);
+              if (coverFiles.length > 0) {
+                callbacks?.onLog?.(
+                  `[Autopilot] Saved ${coverFiles.length} cover image(s) (${relPath})`,
+                  "ok",
+                );
+              }
+            } catch (coverErr) {
+              const coverMsg = errorMessage(coverErr);
+              callbacks?.onLog?.(
+                `[Autopilot] Cover export warning (${relPath}): ${coverMsg}`,
+                "err",
+              );
+            }
+          }
 
           if (isImmediateAbort() || quotaStopped || isGracefulStop()) break;
           readyToUpload.push({ relPath, outputAbsPath, cachedSrtContent });

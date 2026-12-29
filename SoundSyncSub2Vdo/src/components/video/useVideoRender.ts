@@ -70,6 +70,9 @@ export function useVideoRender({
   const [completedTranscripts, setCompletedTranscripts] = useState<
     Record<string, string[]>
   >({});
+  const [completedTitles, setCompletedTitles] = useState<
+    Record<string, string>
+  >({});
   const [renderCompleteOpen, setRenderCompleteOpen] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkMsg, setCheckMsg] = useState<{ ok: boolean; text: string } | null>(
@@ -163,6 +166,7 @@ export function useVideoRender({
 
         const batchCreated: string[] = [];
         const batchTranscripts: Record<string, string[]> = {};
+        const batchTitles: Record<string, string> = {};
         for (let i = 0; i < selectedBatch.length; i++) {
           if (useAppStore.getState().videoStopRequested) break;
           const cur = selectedBatch[i];
@@ -209,6 +213,7 @@ export function useVideoRender({
             const cueLines = parseSrt(srtContent).map((b) => b.text);
             for (const f of res.files) {
               batchTranscripts[f] = cueLines;
+              batchTitles[f] = batchTitle;
             }
             appendLog(t("video.batchItemOk", { name: cur.name }), "ok");
             if (
@@ -272,6 +277,7 @@ export function useVideoRender({
           if (batchCreated.length > 0) {
             setCompletedFiles(batchCreated);
             setCompletedTranscripts(batchTranscripts);
+            setCompletedTitles(batchTitles);
             setRenderCompleteOpen(true);
           }
           toast.ok(t("batchVideo.finished", { done: doneCount, error: errCount }));
@@ -399,6 +405,7 @@ export function useVideoRender({
           }
           if (res.files.length > 0) {
             setCompletedFiles(res.files);
+            setCompletedTitles({});
             if (selectedLines && selectedLines.length > 0) {
               const scopedTranscripts: Record<string, string[]> = {};
               for (const f of res.files) {
@@ -440,6 +447,7 @@ export function useVideoRender({
     completedFiles,
     setCompletedFiles,
     completedTranscripts,
+    completedTitles,
     renderCompleteOpen,
     setRenderCompleteOpen,
     checking,

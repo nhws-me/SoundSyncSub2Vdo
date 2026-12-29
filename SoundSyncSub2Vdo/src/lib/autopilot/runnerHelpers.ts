@@ -2,8 +2,8 @@ import { buildAspectJobFromState } from "../../components/video/videoJobBuilder"
 import type { useAppStore } from "../../state/store";
 import type { AspectRatioKey } from "../ambient/layouts";
 import {
-  buildVideoOutputName,
   formatEpisodeTitle,
+  sanitizeOutputBaseName,
   type TitleRuleMode,
 } from "../ambient/title";
 import { fileStem } from "../ambient/types";
@@ -64,6 +64,19 @@ export interface AutopilotRenderResponse {
   lastPhotoOrder?: string[];
 }
 
+export interface AutopilotCoverExportRequest {
+  pythonPath: string;
+  photoPath: string;
+  outDir: string;
+  outName: string;
+  jobs: ReturnType<typeof buildAspectJobFromState>[];
+  fontFamily: string;
+  title: string;
+  speaker: string;
+  cycleSecs: number;
+  introCard: boolean;
+}
+
 export interface AutopilotUploadRequest {
   pythonPath: string;
   videoPath: string;
@@ -79,6 +92,7 @@ export interface AutopilotRunnerDeps {
   renderAmbientVideo: (
     req: AutopilotRenderRequest,
   ) => Promise<AutopilotRenderResponse>;
+  exportAmbientCover: (req: AutopilotCoverExportRequest) => Promise<string[]>;
   cancelAmbientVideo: () => Promise<void>;
   uploadYouTubeVideo: (
     req: AutopilotUploadRequest,
@@ -219,7 +233,7 @@ export function buildAutopilotRenderRequest(
     videoState.videoTitleMode,
     videoState.videoTitleDelimiter,
   );
-  const batchOutName = buildVideoOutputName(stem, batchTitle, stem);
+  const batchOutName = sanitizeOutputBaseName(stem) || "output";
 
   const jobs = ratios.map((ratio) =>
     buildAspectJobFromState(
@@ -256,6 +270,29 @@ export function buildAutopilotRenderRequest(
     introCard: videoState.videoIntroCard,
     introCue: videoState.videoIntroCue,
     prevPhotoOrder: options?.prevPhotoOrder ?? [],
+  };
+}
+
+/**
+ * Build an `export_ambient_cover` payload matching a freshly rendered
+ * Autopilot episode (same output folder, sanitized filename stem, aspect jobs,
+ * and formatted cover title, using the first photo as the cover base photo).
+ */
+export function buildAutopilotCoverExportRequest(
+  renderReq: AutopilotRenderRequest,
+): AutopilotCoverExportRequest {
+  const firstPhoto = renderReq.photoPath.split("|")[0] ?? "";
+  return {
+    pythonPath: renderReq.pythonPath,
+    photoPath: firstPhoto,
+    outDir: renderReq.outDir,
+    outName: renderReq.outName,
+    jobs: renderReq.jobs,
+    fontFamily: renderReq.fontFamily,
+    title: renderReq.title,
+    speaker: renderReq.speaker,
+    cycleSecs: renderReq.cycleSecs,
+    introCard: renderReq.introCard,
   };
 }
 

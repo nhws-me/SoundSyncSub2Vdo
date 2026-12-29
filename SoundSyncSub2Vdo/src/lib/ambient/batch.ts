@@ -2,8 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ScannedMedia } from "../batch/queue";
 import type { UnmatchedTxt } from "../align/batch";
 import {
-  buildVideoOutputName,
   formatEpisodeTitle,
+  sanitizeOutputBaseName,
   type TitleRuleMode,
 } from "./title";
 import { fileStem } from "./types";
@@ -47,7 +47,7 @@ export function resolveBatchEpisodeMeta(
   const batchTitle = custom
     ? custom
     : formatEpisodeTitle(stem, titleMode, titleDelimiter);
-  const batchOutName = buildVideoOutputName(stem, batchTitle, stem);
+  const batchOutName = sanitizeOutputBaseName(stem) || "output";
   return { batchTitle, batchOutName };
 }
 

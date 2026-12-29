@@ -12,6 +12,7 @@ import {
 import {
   buildTranscriptDescription,
   buildYouTubeTemplate,
+  resolveCompletedVideoYouTubeTitle,
   truncateYouTubeDescription,
 } from "../../lib/youtube/templates";
 import {
@@ -41,6 +42,7 @@ type UseYouTubeUploadArgs = {
   title: string;
   completedFiles: string[];
   completedTranscripts: Record<string, string[]>;
+  completedTitles?: Record<string, string>;
 };
 
 export function useYouTubeUpload({
@@ -49,6 +51,7 @@ export function useYouTubeUpload({
   title,
   completedFiles,
   completedTranscripts,
+  completedTitles = {},
 }: UseYouTubeUploadArgs) {
   const t = useT();
   const blocks = useAppStore((s) => s.blocks);
@@ -133,22 +136,21 @@ export function useYouTubeUpload({
   }, [setMinimizedSingle]);
 
   const openYouTubeModal = (filePath: string) => {
-    const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");
     const origStem = effectiveAudio ? fileStem(effectiveAudio) : "";
-    const escapedOrig = origStem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const stemWithoutOrig = origStem
-      ? stem.replace(new RegExp(`\\s*\\(${escapedOrig}\\)$`), "").trim()
-      : stem;
-    const preferredTitle = flattenSingleLineTitle(
-      renderedTitle && renderedTitle !== origStem
-        ? renderedTitle
-        : title && title !== origStem
-          ? title
-          : stemWithoutOrig || stem,
-    );
     const ytCfg = settings.youtube;
     const batchLines = completedTranscripts[filePath];
     const hasScopedLines = Boolean(batchLines && batchLines.length > 0);
+    const recordedBatchTitle = completedTitles[filePath];
+    const isBatchResult =
+      Boolean(recordedBatchTitle) || completedFiles.length > 1 || hasScopedLines;
+    const preferredTitle = resolveCompletedVideoYouTubeTitle({
+      filePath,
+      batchTitle: recordedBatchTitle,
+      renderedTitle,
+      formTitle: title,
+      origStem,
+      isBatchResult,
+    });
     const baseDesc = hasScopedLines
       ? buildTranscriptDescription(
           "",
@@ -236,10 +238,21 @@ export function useYouTubeUpload({
       privacyStatus: ytCfg?.defaultPrivacy,
       tags: ytCfg?.defaultTags,
     });
+    const origStem = effectiveAudio ? fileStem(effectiveAudio) : "";
     const items = completedFiles.map((filePath, idx) => {
-      const stem = fileStem(filePath).replace(/_(16x9|1x1|9x16)$/i, "");
       const batchLines = completedTranscripts[filePath];
       const hasScopedLines = Boolean(batchLines && batchLines.length > 0);
+      const recordedBatchTitle = completedTitles[filePath];
+      const isBatchResult =
+        Boolean(recordedBatchTitle) || completedFiles.length > 1 || hasScopedLines;
+      const uploadTitle = resolveCompletedVideoYouTubeTitle({
+        filePath,
+        batchTitle: recordedBatchTitle,
+        renderedTitle,
+        formTitle: title,
+        origStem,
+        isBatchResult,
+      });
       const baseDesc = hasScopedLines
         ? buildTranscriptDescription(
             "",
@@ -249,7 +262,7 @@ export function useYouTubeUpload({
         : ytCfg?.defaultDescription?.trim() ?? "";
       const tpl = buildYouTubeTemplate(
         filePath,
-        stem,
+        uploadTitle,
         baseDesc,
         resolvedPrefs.tags,
       );
@@ -260,7 +273,7 @@ export function useYouTubeUpload({
       const publishIso = buildScheduleIso(batchScheduleStart, idx, batchScheduleDays);
       return {
         filePath,
-        title: stem,
+        title: uploadTitle,
         description: tpl.description,
         tags,
         privacyStatus: resolvedPrefs.privacyStatus,

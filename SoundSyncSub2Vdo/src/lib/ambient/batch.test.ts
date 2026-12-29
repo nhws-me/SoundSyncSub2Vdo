@@ -39,7 +39,7 @@ describe("batch cover preferences", () => {
 });
 
 describe("resolveBatchEpisodeMeta", () => {
-  it("uses customTitle when provided and flattens newlines for output name", () => {
+  it("uses customTitle for cover/video title while preserving sanitized original audio stem for output filename", () => {
     const res = resolveBatchEpisodeMeta(
       {
         path: "C:/media/EP01_Intro.mp3",
@@ -49,10 +49,10 @@ describe("resolveBatchEpisodeMeta", () => {
       "",
     );
     expect(res.batchTitle).toBe("Line 1\nLine 2");
-    expect(res.batchOutName).toBe("Line 1 Line 2 (EP01_Intro)");
+    expect(res.batchOutName).toBe("EP01_Intro");
   });
 
-  it("falls back to formatted file stem when customTitle is blank", () => {
+  it("applies title rule to batchTitle while keeping original audio stem without parenthetical suffix", () => {
     const res = resolveBatchEpisodeMeta(
       {
         path: "C:/media/01 - My Episode.mp3",
@@ -62,6 +62,18 @@ describe("resolveBatchEpisodeMeta", () => {
       "-",
     );
     expect(res.batchTitle).toBe("My Episode");
-    expect(res.batchOutName).toBe("My Episode (01 - My Episode)");
+    expect(res.batchOutName).toBe("01 - My Episode");
+  });
+
+  it("sanitizes illegal filename characters in original audio stem", () => {
+    const res = resolveBatchEpisodeMeta(
+      {
+        path: "C:/media/EP.082: มีท้อง? และถูกทิ้ง.mp3",
+      },
+      "strip-prefix",
+      "",
+    );
+    expect(res.batchTitle).toBe("มีท้อง? และถูกทิ้ง");
+    expect(res.batchOutName).toBe("EP.082_ มีท้อง_ และถูกทิ้ง");
   });
 });

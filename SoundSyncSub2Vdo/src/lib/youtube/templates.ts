@@ -34,6 +34,74 @@ export function resolveYouTubeUploadTitle({
   return candidate.slice(0, YOUTUBE_MAX_TITLE_CHARS).trim();
 }
 
+export interface ResolveCompletedVideoYouTubeTitleInput {
+  filePath: string;
+  /** Recorded transformed/custom title for a batch-rendered output file. */
+  batchTitle?: string;
+  /** Single-file mode transformed title from VideoTab. */
+  renderedTitle?: string;
+  /** Single-file mode raw form title from VideoTab. */
+  formTitle?: string;
+  /** Original single-file audio stem (used to check if form title was customized). */
+  origStem?: string;
+  /** True when the completed render came from a batch queue. */
+  isBatchResult?: boolean;
+}
+
+/**
+ * Derive the YouTube upload title for a rendered video in `RenderCompleteModal`
+ * (both single-file modal and "Queue All").
+ *
+ * - For batch renders, always prefer the episode's recorded `batchTitle` (which
+ *   already has `videoTitleMode`/`videoTitleDelimiter` or `customTitle` applied)
+ *   even though the `.mp4` filename keeps the original audio stem.
+ * - For single-file renders, preserve manual `renderedTitle`/`formTitle` overrides.
+ */
+export function resolveCompletedVideoYouTubeTitle({
+  filePath,
+  batchTitle = "",
+  renderedTitle = "",
+  formTitle = "",
+  origStem = "",
+  isBatchResult = false,
+}: ResolveCompletedVideoYouTubeTitleInput): string {
+  const cleanLine = (value: string) =>
+    value
+      .replace(/\r\n?/g, "\n")
+      .replace(/\n+/g, " ")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
+
+  const recordedBatch = cleanLine(batchTitle);
+  if (recordedBatch) {
+    return recordedBatch.slice(0, YOUTUBE_MAX_TITLE_CHARS).trim();
+  }
+
+  const fileName = filePath.split(/[\\/]/).pop() ?? filePath;
+  const stem = fileName
+    .replace(/\.[^.]+$/, "")
+    .replace(/_(16x9|1x1|9x16)$/i, "")
+    .trim();
+
+  if (isBatchResult) {
+    return cleanLine(stem).slice(0, YOUTUBE_MAX_TITLE_CHARS).trim();
+  }
+
+  const escapedOrig = origStem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const stemWithoutOrig = origStem
+    ? stem.replace(new RegExp(`\\s*\\(${escapedOrig}\\)$`), "").trim()
+    : stem;
+
+  const preferred =
+    renderedTitle && renderedTitle !== origStem
+      ? renderedTitle
+      : formTitle && formTitle !== origStem
+        ? formTitle
+        : stemWithoutOrig || stem;
+
+  return cleanLine(preferred).slice(0, YOUTUBE_MAX_TITLE_CHARS).trim();
+}
+
 /**
  * Truncate a YouTube video description so it never exceeds `maxChars` (5,000),
  * preferring a clean newline or word boundary when trimming.

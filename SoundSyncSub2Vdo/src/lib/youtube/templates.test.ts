@@ -3,6 +3,7 @@ import {
   buildTranscriptDescription,
   buildYouTubeTemplate,
   detectOrientationFromPath,
+  resolveCompletedVideoYouTubeTitle,
   resolveYouTubeUploadTitle,
   truncateYouTubeDescription,
   YOUTUBE_MAX_DESCRIPTION_CHARS,
@@ -105,5 +106,48 @@ describe("YouTube metadata templates", () => {
         isBatchFile: true,
       }).length,
     ).toBe(YOUTUBE_MAX_TITLE_CHARS);
+  });
+
+  it("resolves completed video YouTube title using recorded batchTitle while keeping single-file overrides", () => {
+    // Batch result with original audio filename on disk, but transformed title recorded per file
+    expect(
+      resolveCompletedVideoYouTubeTitle({
+        filePath: "C:/out/EP.082 มีท้องและถูกทิ้ง_16x9.mp4",
+        batchTitle: "มีท้องและถูกทิ้ง",
+        renderedTitle: "ชื่อจากโหมดเดี่ยวที่ค้างอยู่",
+        formTitle: "EP.001 เก่า",
+        origStem: "EP.001 เก่า",
+        isBatchResult: true,
+      }),
+    ).toBe("มีท้องและถูกทิ้ง");
+
+    // Batch result with multiline customTitle flattens cleanly
+    expect(
+      resolveCompletedVideoYouTubeTitle({
+        filePath: "C:/out/EP.082 มีท้องและถูกทิ้ง_16x9.mp4",
+        batchTitle: "บรรทัด 1\nบรรทัด 2",
+        isBatchResult: true,
+      }),
+    ).toBe("บรรทัด 1 บรรทัด 2");
+
+    // Batch result fallback without recorded batchTitle strips aspect suffix and does not leak single-file form title
+    expect(
+      resolveCompletedVideoYouTubeTitle({
+        filePath: "C:/out/EP.082 มีท้องและถูกทิ้ง_9x16.mp4",
+        renderedTitle: "ชื่อจากฟอร์มเดี่ยว",
+        isBatchResult: true,
+      }),
+    ).toBe("EP.082 มีท้องและถูกทิ้ง");
+
+    // Single-file mode preserves manual renderedTitle override
+    expect(
+      resolveCompletedVideoYouTubeTitle({
+        filePath: "C:/out/Custom Name (EP.001)_16x9.mp4",
+        renderedTitle: "หัวข้อที่แก้เอง",
+        formTitle: "EP.001",
+        origStem: "EP.001",
+        isBatchResult: false,
+      }),
+    ).toBe("หัวข้อที่แก้เอง");
   });
 });

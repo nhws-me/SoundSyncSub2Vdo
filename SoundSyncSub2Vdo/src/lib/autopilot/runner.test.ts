@@ -3,11 +3,13 @@ import { DEFAULT_LONG_STYLE, DEFAULT_SHORT_STYLE } from "../ambient/types";
 import { DEFAULT_INTRO_COVER_CONFIG } from "../ambient/coverIntro";
 import type { SubtitleDisplayConfig } from "../ambient/subtitleMode";
 import {
+  buildAutopilotCoverExportRequest,
   buildAutopilotRenderRequest,
   resolveAutopilotDescription,
   resolveAutopilotInVideoTitle,
   runAutopilotQueue,
   type AutopilotActiveLanes,
+  type AutopilotCoverExportRequest,
   type AutopilotRenderRequest,
   type AutopilotUploadRequest,
   type AutopilotVideoStoreState,
@@ -74,6 +76,7 @@ function makeMockVideoState(
     videoTitleMode: "full",
     videoTitleDelimiter: "",
     videoOutDir: "",
+    videoBatchSaveCovers: false,
     ...overrides,
   } as unknown as AutopilotVideoStoreState;
 }
@@ -167,7 +170,7 @@ describe("buildAutopilotRenderRequest", () => {
     );
     expect(stripReq.title).toBe("มีท้องและถูกทิ้ง");
     expect(stripReq.jobs[0].title).toBe("มีท้องและถูกทิ้ง");
-    expect(stripReq.outName).toBe("มีท้องและถูกทิ้ง (EP.082 มีท้องและถูกทิ้ง)");
+    expect(stripReq.outName).toBe("EP.082 มีท้องและถูกทิ้ง");
 
     const delimItem = makeItem({
       relPath: "001-100/EP.082 - เรื่องจริง.mp3",
@@ -184,6 +187,7 @@ describe("buildAutopilotRenderRequest", () => {
       SAMPLE_SRT,
     );
     expect(delimReq.title).toBe("เรื่องจริง");
+    expect(delimReq.outName).toBe("EP.082 - เรื่องจริง");
     expect(
       resolveAutopilotInVideoTitle(
         "EP.082",
@@ -792,9 +796,9 @@ describe("runAutopilotQueue", () => {
 
     // Backpressure: EP.001 is uploading, EP.002 & EP.003 fill buffer (2), so EP.004 must NOT start yet!
     expect(renderedOrder).toEqual([
-      "EP.001 Story (EP.001)",
-      "EP.002 Story (EP.002)",
-      "EP.003 Story (EP.003)",
+      "EP.001",
+      "EP.002",
+      "EP.003",
     ]);
     expect(sawConcurrentRenderDuringEp1Upload).toBe(true);
 
@@ -805,11 +809,11 @@ describe("runAutopilotQueue", () => {
     expect(result.stopReason).toBe("completed");
     expect(result.succeeded).toBe(5);
     expect(renderedOrder).toEqual([
-      "EP.001 Story (EP.001)",
-      "EP.002 Story (EP.002)",
-      "EP.003 Story (EP.003)",
-      "EP.004 Story (EP.004)",
-      "EP.005 Story (EP.005)",
+      "EP.001",
+      "EP.002",
+      "EP.003",
+      "EP.004",
+      "EP.005",
     ]);
     expect(laneSnapshots.some((l) => l.bufferedCount === 2)).toBe(true);
     // Auto-advanced schedule.startDate past the last uploaded date (2027-01-05 -> 2027-01-06)
@@ -1037,8 +1041,158 @@ describe("runAutopilotQueue", () => {
     expect(result.succeeded).toBe(1);
     expect(renderCalls[0].title).toBe("มีท้องและถูกทิ้ง");
     expect(renderCalls[0].jobs[0].title).toBe("มีท้องและถูกทิ้ง");
-    expect(renderCalls[0].outName).toBe("มีท้องและถูกทิ้ง (EP.081 มีท้องและถูกทิ้ง)");
+    expect(renderCalls[0].outName).toBe("EP.081 มีท้องและถูกทิ้ง");
     expect(uploadCalls[0].title).toBe("มีท้องและถูกทิ้ง");
+  });
+
+  it("auto-exports .jpg cover when videoBatchSaveCovers is true, preserves .jpg even with deleteMp4AfterUpload, and skips cover when render is skipped", async () => {
+    const ep1 = makeItem({
+      relPath: "001-100/EP.081 มีท้องและถูกทิ้ง.mp3",
+      srtRelPath: "001-100/EP.081 มีท้องและถูกทิ้ง.srt",
+      title: "EP.081 มีท้องและถูกทิ้ง",
+    });
+    const ep2 = makeItem({
+      relPath: "001-100/EP.082 เดิมมีอยู่แล้ว.mp3",
+      srtRelPath: "001-100/EP.082 เดิมมีอยู่แล้ว.srt",
+      title: "EP.082 เดิมมีอยู่แล้ว",
+      status: "rendered",
+      outputRelPath: "001-100/EP.082 เดิมมีอยู่แล้ว_16x9.mp4",
+    });
+
+    const { files, deletedPaths, fileOps } = createVirtualFs({
+      [`${FOLDER}\\001-100\\EP.081 มีท้องและถูกทิ้ง.srt`]: SAMPLE_SRT,
+      [`${FOLDER}\\001-100\\EP.082 เดิมมีอยู่แล้ว.srt`]: SAMPLE_SRT,
+      [`${FOLDER}\\001-100\\EP.082 เดิมมีอยู่แล้ว_16x9.mp4`]: "EXISTING_MP4",
+    });
+
+    const coverCalls: AutopilotCoverExportRequest[] = [];
+    const logs: Array<{ msg: string; level?: string }> = [];
+
+    const result = await runAutopilotQueue({
+      folderPath: FOLDER,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        deleteMp4AfterUpload: true,
+        items: [ep1, ep2],
+      },
+      videoState: makeMockVideoState({
+        videoTitleMode: "strip-prefix",
+        videoBatchSaveCovers: true,
+      }),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      callbacks: {
+        onLog: (msg, level) => logs.push({ msg, level }),
+      },
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        renderAmbientVideo: async (req) => {
+          const mp4 = `${req.outDir}\\${req.outName}_16x9.mp4`;
+          files.set(mp4.toLowerCase(), "MP4");
+          return { files: [mp4] };
+        },
+        exportAmbientCover: async (req) => {
+          coverCalls.push(req);
+          const jpg = `${req.outDir}\\${req.outName}_cover_16x9.jpg`;
+          files.set(jpg.toLowerCase(), "JPG");
+          return [jpg];
+        },
+        uploadYouTubeVideo: async () => ({
+          videoId: "vid-ok",
+          url: "https://youtu.be/vid-ok",
+        }),
+      },
+    });
+
+    expect(result.stopReason).toBe("completed");
+    expect(result.succeeded).toBe(2);
+    expect(result.skippedRender).toBe(1);
+
+    // Only ep1 (newly rendered) exported a cover; ep2 (skip render) skipped cover export
+    expect(coverCalls).toHaveLength(1);
+    expect(coverCalls[0].outDir).toBe(`${FOLDER}\\001-100`);
+    expect(coverCalls[0].outName).toBe("EP.081 มีท้องและถูกทิ้ง");
+    expect(coverCalls[0].title).toBe("มีท้องและถูกทิ้ง");
+    expect(coverCalls[0].photoPath).toBe("C:\\photos\\bg1.jpg");
+
+    // deleteMp4AfterUpload deleted .mp4 files only, NEVER the exported .jpg cover
+    expect(deletedPaths.every((p) => p.endsWith(".mp4"))).toBe(true);
+    expect(
+      files.has(
+        `${FOLDER}\\001-100\\EP.081 มีท้องและถูกทิ้ง_cover_16x9.jpg`.toLowerCase(),
+      ),
+    ).toBe(true);
+    expect(logs.some((l) => l.msg.includes("Saved 1 cover image"))).toBe(true);
+  });
+
+  it("logs cover export errors as warnings without failing the episode or blocking YouTube upload", async () => {
+    const ep = makeItem({
+      relPath: "001-100/EP.083.mp3",
+      srtRelPath: "001-100/EP.083.srt",
+      title: "EP.083",
+    });
+
+    const { files, fileOps } = createVirtualFs({
+      [`${FOLDER}\\001-100\\EP.083.srt`]: SAMPLE_SRT,
+    });
+
+    const logs: Array<{ msg: string; level?: string }> = [];
+    const uploadSpy = vi.fn(async () => ({
+      videoId: "vid-83",
+      url: "https://youtu.be/vid-83",
+    }));
+
+    const renderReq = buildAutopilotRenderRequest(
+      makeMockVideoState({ videoBatchSaveCovers: true }),
+      ep,
+      FOLDER,
+      SAMPLE_SRT,
+    );
+    expect(buildAutopilotCoverExportRequest(renderReq).photoPath).toBe(
+      "C:\\photos\\bg1.jpg",
+    );
+
+    const result = await runAutopilotQueue({
+      folderPath: FOLDER,
+      initialState: {
+        ...createEmptyAutopilotState(),
+        items: [ep],
+      },
+      videoState: makeMockVideoState({ videoBatchSaveCovers: true }),
+      hostId: "PC-MAIN",
+      heartbeatIntervalMs: 0,
+      callbacks: {
+        onLog: (msg, level) => logs.push({ msg, level }),
+      },
+      deps: {
+        fileOps,
+        saveState: async () => `${FOLDER}\\autopilot-state.json`,
+        renderAmbientVideo: async (req) => {
+          const mp4 = `${req.outDir}\\${req.outName}_16x9.mp4`;
+          files.set(mp4.toLowerCase(), "MP4");
+          return { files: [mp4] };
+        },
+        exportAmbientCover: async () => {
+          throw new Error("Pillow failed to save cover");
+        },
+        uploadYouTubeVideo: uploadSpy,
+      },
+    });
+
+    expect(result.stopReason).toBe("completed");
+    expect(result.succeeded).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(uploadSpy).toHaveBeenCalledTimes(1);
+    expect(result.state.items[0].status).toBe("done");
+    expect(
+      logs.some(
+        (l) =>
+          l.level === "err" &&
+          l.msg.includes("Cover export warning") &&
+          l.msg.includes("Pillow failed"),
+      ),
+    ).toBe(true);
   });
 
   it("renders to custom local outputDir (outside OneDrive) and supports skip-if-rendered resume", async () => {

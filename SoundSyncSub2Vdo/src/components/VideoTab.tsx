@@ -170,6 +170,7 @@ export function VideoTab() {
     title,
     completedFiles: render.completedFiles,
     completedTranscripts: render.completedTranscripts,
+    completedTitles: render.completedTitles,
   });
 
   useVideoTabEffects({
