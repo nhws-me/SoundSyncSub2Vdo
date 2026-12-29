@@ -263,4 +263,24 @@ describe("stale state recovery helpers", () => {
     expect(res.state.items[0].status).toBe("rendered");
     expect(res.state.items[1].status).toBe("pending");
   });
+
+  it("treats a fresh same-host lock with a different session as locked-by-other when idle", () => {
+    const lock = {
+      activeHost: "pc-a",
+      sessionId: "run-12345",
+      startedAt: "2026-12-29T12:00:00.000Z",
+      heartbeatAt: "2026-12-29T12:00:30.000Z",
+    };
+    const nowMs = Date.parse("2026-12-29T12:01:00.000Z");
+    const idleCheck = evaluateLockStatus(lock, "pc-a", "__idle__", nowMs);
+    expect(idleCheck.state).toBe("other-active");
+    expect(idleCheck.isLockedByOther).toBe(true);
+    expect(idleCheck.isStale).toBe(false);
+
+    const expiredMs = Date.parse("2026-12-29T12:03:00.000Z");
+    const staleCheck = evaluateLockStatus(lock, "pc-a", "__idle__", expiredMs);
+    expect(staleCheck.state).toBe("stale");
+    expect(staleCheck.isLockedByOther).toBe(false);
+    expect(staleCheck.isStale).toBe(true);
+  });
 });

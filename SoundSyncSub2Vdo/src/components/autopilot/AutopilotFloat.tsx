@@ -98,6 +98,7 @@ export function AutopilotFloat() {
   const hasError =
     !running &&
     (lastRunSummary?.stopReason === "quota-exceeded" ||
+      lastRunSummary?.stopReason === "locked-by-other" ||
       (lastRunSummary?.failed ?? 0) > 0);
   const isDone = !running && !hasError;
 
@@ -156,14 +157,16 @@ export function AutopilotFloat() {
               <div className="muted ap-float-sub">
                 {lastRunSummary.stopReason === "quota-exceeded"
                   ? t("autopilot.floatQuotaPaused")
-                  : lastRunSummary.stopReason === "aborted"
-                    ? t("autopilot.floatStoppedImmediate")
-                    : lastRunSummary.stopReason === "stopped-gracefully"
-                      ? t("autopilot.floatStoppedGraceful")
-                      : t("autopilot.floatFinished", {
-                          ok: lastRunSummary.succeeded,
-                          fail: lastRunSummary.failed,
-                        })}
+                  : lastRunSummary.stopReason === "locked-by-other"
+                    ? t("autopilot.floatLockedByOther")
+                    : lastRunSummary.stopReason === "aborted"
+                      ? t("autopilot.floatStoppedImmediate")
+                      : lastRunSummary.stopReason === "stopped-gracefully"
+                        ? t("autopilot.floatStoppedGraceful")
+                        : t("autopilot.floatFinished", {
+                            ok: lastRunSummary.succeeded,
+                            fail: lastRunSummary.failed,
+                          })}
               </div>
             )}
           </div>

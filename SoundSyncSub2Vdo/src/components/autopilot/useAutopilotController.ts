@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   evaluateLockStatus,
   summarizeAutopilotItems,
@@ -81,12 +81,30 @@ export function useAutopilotController(
     [state.items],
   );
 
+  const [lockClockMs, setLockClockMs] = useState(() => Date.now());
+
   const lockCheck = useMemo(
-    () => evaluateLockStatus(state.lock, hostId),
-    [hostId, state.lock],
+    () =>
+      evaluateLockStatus(
+        state.lock,
+        hostId,
+        running ? undefined : "__idle__",
+        lockClockMs,
+      ),
+    [hostId, lockClockMs, running, state.lock],
   );
 
+  // Re-evaluate lock expiry every 10s while an active lock blocks the idle UI
+  useEffect(() => {
+    if (running || !lockCheck.isLockedByOther) return;
+    const timer = globalThis.setInterval(() => {
+      setLockClockMs(Date.now());
+    }, 10_000);
+    return () => globalThis.clearInterval(timer);
+  }, [lockCheck.isLockedByOther, running]);
+
   return {
+    hostId,
     profiles,
     activeProfileId,
     folder,

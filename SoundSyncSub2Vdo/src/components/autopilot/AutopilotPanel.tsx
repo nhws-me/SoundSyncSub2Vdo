@@ -97,20 +97,30 @@ export function AutopilotPanel({
               <span className="ap-alert-main">
                 <AlertTriangle size={15} />
                 <span>
-                  {t("autopilot.lockOtherActive", {
-                    host: lockCheck.lock.activeHost,
-                    time: formatThaiDateTime(
-                      lockCheck.lock.heartbeatAt,
-                      state.schedule.timezoneOffset,
-                    ),
-                  })}
+                  {lockCheck.lock.activeHost === ctrl.hostId
+                    ? t("autopilot.lockSameHostActive", {
+                        time: formatThaiDateTime(
+                          lockCheck.lock.heartbeatAt,
+                          state.schedule.timezoneOffset,
+                        ),
+                      })
+                    : t("autopilot.lockOtherActive", {
+                        host: lockCheck.lock.activeHost,
+                        time: formatThaiDateTime(
+                          lockCheck.lock.heartbeatAt,
+                          state.schedule.timezoneOffset,
+                        ),
+                      })}
                 </span>
               </span>
               <button
                 type="button"
+                disabled={hasCriticalWarning}
                 onClick={() => void ctrl.startRun({ forceTakeOverLock: true })}
               >
-                {t("autopilot.lockTakeOverBtn")}
+                {lockCheck.lock.activeHost === ctrl.hostId
+                  ? t("autopilot.lockTakeOverSameHostBtn")
+                  : t("autopilot.lockTakeOverBtn")}
               </button>
             </div>
           )}
@@ -354,7 +364,12 @@ export function AutopilotPanel({
               {summary.failed > 0 && !ctrl.running && (
                 <button
                   type="button"
-                  disabled={!ctrl.folder}
+                  disabled={!ctrl.folder || lockCheck.isLockedByOther}
+                  title={
+                    lockCheck.isLockedByOther
+                      ? t("autopilot.lockStartBlockedHint")
+                      : undefined
+                  }
                   onClick={() => void ctrl.startRun({ retryFailed: true })}
                 >
                   <RotateCcw size={14} />{" "}
@@ -417,9 +432,11 @@ export function AutopilotPanel({
                     !preFlightReady
                   }
                   title={
-                    !preFlightConfirmed && hasPhotos && hasAnyRatio
-                      ? t("autopilot.preflightConfirmRequiredHint")
-                      : undefined
+                    lockCheck.isLockedByOther
+                      ? t("autopilot.lockStartBlockedHint")
+                      : !preFlightConfirmed && hasPhotos && hasAnyRatio
+                        ? t("autopilot.preflightConfirmRequiredHint")
+                        : undefined
                   }
                   onClick={() => void ctrl.startRun()}
                 >

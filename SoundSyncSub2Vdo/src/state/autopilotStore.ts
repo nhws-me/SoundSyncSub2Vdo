@@ -30,6 +30,7 @@ import {
 } from "../lib/autopilot/runner";
 import {
   formatLocalDateInput,
+  formatThaiDateTime,
   moveAutopilotItem,
   scannedMediaToAutopilotItems,
   setSubfolderIncluded,
@@ -790,6 +791,24 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
         toast.info(tr("autopilot.stoppedGracefullyToast"));
       } else if (result.stopReason === "aborted") {
         toast.info(tr("autopilot.stoppedImmediateToast"));
+      } else if (result.stopReason === "locked-by-other") {
+        const lockHost = result.lockConflict?.lock?.activeHost ?? "unknown";
+        const lockTime = result.lockConflict?.lock?.heartbeatAt
+          ? formatThaiDateTime(
+              result.lockConflict.lock.heartbeatAt,
+              get().state.schedule.timezoneOffset,
+            )
+          : "-";
+        const msg =
+          lockHost === localHostId
+            ? tr("autopilot.lockSameHostActive", { time: lockTime })
+            : tr("autopilot.lockOtherActive", {
+                host: lockHost,
+                time: lockTime,
+              });
+        set({ lastLog: { message: msg, level: "err" } });
+        useAppStore.getState().appendLog(`[Autopilot] ${msg}`, "err");
+        toast.err(msg);
       }
     } catch (err) {
       toast.err(err instanceof Error ? err.message : String(err));
