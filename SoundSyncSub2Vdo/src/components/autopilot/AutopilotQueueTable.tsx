@@ -12,7 +12,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import {
-  formatPublishAtLocal,
+  formatThaiDateTime,
   groupSubfolders,
 } from "../../lib/autopilot/scan";
 import { getSubfolderKey } from "../../lib/autopilot/state";
@@ -25,6 +25,7 @@ import { useT } from "../../state/useT";
 interface AutopilotQueueTableProps {
   items: readonly AutopilotItem[];
   disabled: boolean;
+  timezoneOffset?: string;
   renderProgressPct?: number | null;
   uploadProgressPct?: number | null;
   onToggleItem: (relPath: string, included: boolean) => void;
@@ -49,6 +50,7 @@ const STATUS_BADGE_CLASS: Record<AutopilotItemStatus, string> = {
 export function AutopilotQueueTable({
   items,
   disabled,
+  timezoneOffset,
   renderProgressPct = null,
   uploadProgressPct = null,
   onToggleItem,
@@ -250,7 +252,7 @@ export function AutopilotQueueTable({
                       </span>
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      {formatPublishAtLocal(it.publishAt) || "—"}
+                      {formatThaiDateTime(it.publishAt, timezoneOffset) || "—"}
                     </td>
                     <td>
                       <div className="ap-row-actions">

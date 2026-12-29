@@ -61,6 +61,7 @@ export function AutopilotModal({
         <AutopilotPanel
           initialFolder={initialFolder}
           onStateUpdated={onStateUpdated}
+          onBackToVideoTab={handleClose}
         />
       </div>
     </div>,

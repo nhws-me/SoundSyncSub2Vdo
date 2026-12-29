@@ -52,6 +52,138 @@
   background: var(--bg);
 }
 
+/* Pre-flight video settings summary strip (T-159) */
+.ap-preflight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.ap-preflight.is-warn {
+  border-color: color-mix(in srgb, var(--err) 50%, var(--border));
+  background: color-mix(in srgb, var(--err) 6%, var(--bg-panel));
+}
+
+.ap-preflight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ap-preflight-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ap-preflight-ok-icon {
+  color: var(--ok);
+}
+
+.ap-preflight-warn-icon {
+  color: var(--err);
+}
+
+.ap-preflight-back {
+  padding: 2px var(--space-2);
+  min-height: var(--ctrl-h-xs);
+  font-size: var(--fs-xs);
+}
+
+.ap-preflight-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ap-preflight-example {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.ap-preflight-raw {
+  color: var(--muted);
+}
+
+.ap-preflight-arrow {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ap-preflight-after {
+  color: var(--text);
+}
+
+.ap-preflight-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ap-preflight-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.ap-preflight-warning.is-warn {
+  color: var(--warn-text);
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+.ap-preflight-warning.is-err {
+  color: var(--err);
+  border-color: color-mix(in srgb, var(--err) 45%, var(--border));
+  background: color-mix(in srgb, var(--err) 10%, var(--bg-raised));
+}
+
+.ap-preflight-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+
+/* Thai Buddhist Era date picker & next-slot summary (T-161) */
+.ap-thai-date {
+  display: grid;
+  grid-template-columns: 64px minmax(86px, 1fr) 82px;
+  gap: var(--space-1);
+}
+
+.ap-next-slot {
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  line-height: 1.4;
+}
+
 /* Folder toolbar */
 .ap-folder-bar,
 .ap-output-bar {

@@ -16,11 +16,19 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { formatPublishAtLocal } from "../../lib/autopilot/scan";
+import {
+  THAI_SHORT_MONTHS,
+  daysInMonth,
+  formatThaiDateTime,
+  parseIsoDateToThaiParts,
+  summarizeNextScheduledSlot,
+  thaiPartsToIsoDate,
+} from "../../lib/autopilot/scan";
 import type { AutopilotState } from "../../lib/autopilot/types";
 import type { YouTubePrivacyStatus } from "../../lib/youtube/prefs";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
+import { AutopilotPreFlightStrip } from "./AutopilotPreFlightStrip";
 import { AutopilotQueueTable } from "./AutopilotQueueTable";
 import { useAutopilotController } from "./useAutopilotController";
 
@@ -31,19 +39,63 @@ export interface AutopilotPanelProps {
   standalone?: boolean;
   /** Optional callback to sync VideoTab's resume banner when state updates. */
   onStateUpdated?: (folder: string, state: AutopilotState) => void;
+  /** Optional callback to close modal and return to VideoTab. */
+  onBackToVideoTab?: () => void;
 }
 
 export function AutopilotPanel({
   initialFolder,
   standalone = false,
   onStateUpdated,
+  onBackToVideoTab,
 }: AutopilotPanelProps) {
   const t = useT();
   const [showAdvancedSchedule, setShowAdvancedSchedule] = useState(false);
+  const [preFlightConfirmed, setPreFlightConfirmed] = useState(false);
   const ctrl = useAutopilotController({ initialFolder, onStateUpdated });
   const videoOutDir = useAppStore((s) => s.videoOutDir);
+  const videoPhotoPath = useAppStore((s) => s.videoPhotoPath);
+  const videoPhotoPaths = useAppStore((s) => s.videoPhotoPaths);
+  const videoUse16x9 = useAppStore((s) => s.videoUse16x9);
+  const videoUse1x1 = useAppStore((s) => s.videoUse1x1);
+  const videoUse9x16 = useAppStore((s) => s.videoUse9x16);
   const { state, summary, lockCheck } = ctrl;
   const effectiveOutDir = ctrl.outputDir.trim() || videoOutDir.trim();
+  const hasPhotos = videoPhotoPaths.length > 0 || Boolean(videoPhotoPath);
+  const hasAnyRatio = videoUse16x9 || videoUse1x1 || videoUse9x16;
+  const preFlightReady = hasPhotos && hasAnyRatio && preFlightConfirmed;
+
+  const thaiDateParts =
+    parseIsoDateToThaiParts(state.schedule.startDate) ??
+    (() => {
+      const now = new Date();
+      return {
+        day: now.getDate(),
+        month: now.getMonth() + 1,
+        yearBE: now.getFullYear() + 543,
+      };
+    })();
+  const maxDayInSelectedMonth = daysInMonth(
+    thaiDateParts.yearBE - 543,
+    thaiDateParts.month,
+  );
+  const currentYearBE = new Date().getFullYear() + 543;
+  const yearOptionsSet = new Set<number>();
+  for (let y = currentYearBE - 2; y <= currentYearBE + 5; y++) {
+    yearOptionsSet.add(y);
+  }
+  yearOptionsSet.add(thaiDateParts.yearBE);
+  const yearOptions = [...yearOptionsSet].sort((a, b) => a - b);
+
+  const nextSlotSummary = summarizeNextScheduledSlot(
+    state.items,
+    state.schedule.timezoneOffset,
+  );
+
+  const handleThaiDateChange = (patch: Partial<typeof thaiDateParts>) => {
+    const nextIso = thaiPartsToIsoDate({ ...thaiDateParts, ...patch });
+    ctrl.updateSchedule({ startDate: nextIso }, true);
+  };
 
   const runnableCount = state.items.filter(
     (it) =>
@@ -60,6 +112,15 @@ export function AutopilotPanel({
   return (
     <>
       <div className={`ap-panel${standalone ? " ap-panel-standalone" : ""}`}>
+        {/* Pre-flight VideoTab Settings Summary & Gate (T-159) */}
+        <AutopilotPreFlightStrip
+          items={state.items}
+          running={ctrl.running}
+          confirmed={preFlightConfirmed}
+          onConfirmedChange={setPreFlightConfirmed}
+          onBackToVideoTab={standalone ? undefined : onBackToVideoTab}
+        />
+
         {/* Folder bar */}
         <div className="ap-folder-bar">
           <button
@@ -143,7 +204,10 @@ export function AutopilotPanel({
               <span>
                 {t("autopilot.lockOtherActive", {
                   host: lockCheck.lock.activeHost,
-                  time: formatPublishAtLocal(lockCheck.lock.heartbeatAt),
+                  time: formatThaiDateTime(
+                    lockCheck.lock.heartbeatAt,
+                    state.schedule.timezoneOffset,
+                  ),
                 })}
               </span>
             </span>
@@ -163,7 +227,10 @@ export function AutopilotPanel({
               <span>
                 {t("autopilot.lockStale", {
                   host: lockCheck.lock.activeHost,
-                  time: formatPublishAtLocal(lockCheck.lock.heartbeatAt),
+                  time: formatThaiDateTime(
+                    lockCheck.lock.heartbeatAt,
+                    state.schedule.timezoneOffset,
+                  ),
                 })}
               </span>
             </span>
@@ -228,17 +295,56 @@ export function AutopilotPanel({
               </button>
             </div>
             <div className="ap-field-row">
-              <label className="ap-field">
-                <span>{t("autopilot.startDate")}</span>
-                <input
-                  type="date"
-                  value={state.schedule.startDate}
-                  disabled={ctrl.running}
-                  onChange={(e) =>
-                    ctrl.updateSchedule({ startDate: e.target.value }, true)
-                  }
-                />
-              </label>
+              <div className="ap-field">
+                <span>{t("autopilot.startDateThai")}</span>
+                <div className="ap-thai-date">
+                  <select
+                    aria-label={t("autopilot.dateDay")}
+                    value={Math.min(thaiDateParts.day, maxDayInSelectedMonth)}
+                    disabled={ctrl.running}
+                    onChange={(e) =>
+                      handleThaiDateChange({ day: Number(e.target.value) })
+                    }
+                  >
+                    {Array.from(
+                      { length: maxDayInSelectedMonth },
+                      (_, i) => i + 1,
+                    ).map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={t("autopilot.dateMonth")}
+                    value={thaiDateParts.month}
+                    disabled={ctrl.running}
+                    onChange={(e) =>
+                      handleThaiDateChange({ month: Number(e.target.value) })
+                    }
+                  >
+                    {THAI_SHORT_MONTHS.map((label, idx) => (
+                      <option key={label} value={idx + 1}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={t("autopilot.dateYearBE")}
+                    value={thaiDateParts.yearBE}
+                    disabled={ctrl.running}
+                    onChange={(e) =>
+                      handleThaiDateChange({ yearBE: Number(e.target.value) })
+                    }
+                  >
+                    {yearOptions.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               <label className="ap-field">
                 <span>{t("autopilot.dailyTime")}</span>
                 <input
@@ -259,6 +365,20 @@ export function AutopilotPanel({
                 />
               </label>
             </div>
+            {nextSlotSummary.nextItem && (
+              <div className="ap-next-slot" role="status">
+                {nextSlotSummary.lastDoneItem && nextSlotSummary.lastDoneDateThai
+                  ? t("autopilot.scheduleContinueSummary", {
+                      lastDate: nextSlotSummary.lastDoneDateThai,
+                      nextTitle: nextSlotSummary.nextItem.title,
+                      nextDate: nextSlotSummary.nextPublishAtThai || "—",
+                    })
+                  : t("autopilot.scheduleNextSummary", {
+                      nextTitle: nextSlotSummary.nextItem.title,
+                      nextDate: nextSlotSummary.nextPublishAtThai || "—",
+                    })}
+              </div>
+            )}
             <button
               type="button"
               className="ap-adv-toggle"
@@ -422,6 +542,7 @@ export function AutopilotPanel({
         <AutopilotQueueTable
           items={state.items}
           disabled={ctrl.running}
+          timezoneOffset={state.schedule.timezoneOffset}
           renderProgressPct={ctrl.renderProgress?.pct ?? null}
           uploadProgressPct={ctrl.uploadProgress?.pct ?? null}
           onToggleItem={ctrl.toggleItemIncluded}
@@ -514,7 +635,13 @@ export function AutopilotPanel({
             disabled={
               !ctrl.folder ||
               runnableCount === 0 ||
-              lockCheck.isLockedByOther
+              lockCheck.isLockedByOther ||
+              !preFlightReady
+            }
+            title={
+              !preFlightConfirmed && hasPhotos && hasAnyRatio
+                ? t("autopilot.preflightConfirmRequiredHint")
+                : undefined
             }
             onClick={() => void ctrl.startRun()}
           >
