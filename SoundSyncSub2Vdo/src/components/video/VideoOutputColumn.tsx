@@ -16,6 +16,7 @@ import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { playAlignNotificationSound } from "../../lib/align/notify";
 import { saveBatchSaveCoversPref } from "../../lib/ambient/batch";
+import { fileStem } from "../../lib/ambient/types";
 import { flattenSingleLineTitle } from "../../lib/ambient/title";
 import type { AspectRatioKey } from "../../lib/ambient/layouts";
 import { VideoTitleCard } from "./VideoTitleCard";
@@ -28,6 +29,7 @@ type VideoOutputColumnProps = {
   hasSubtitles: boolean;
   isBatchMode: boolean;
   selectedBatchCount: number;
+  missingItems: string[];
   renderedTitle: string;
   selectedOnly: boolean;
   onChangeSelectedOnly: (v: boolean) => void;
@@ -51,6 +53,7 @@ export function VideoOutputColumn({
   hasSubtitles,
   isBatchMode,
   selectedBatchCount,
+  missingItems,
   renderedTitle,
   selectedOnly,
   onChangeSelectedOnly,
@@ -101,7 +104,6 @@ export function VideoOutputColumn({
       <VideoTitleCard
         effectiveAudio={effectiveAudio}
         renderedTitle={renderedTitle}
-        editingOutName={editingOutName}
         running={running}
       />
 
@@ -112,6 +114,12 @@ export function VideoOutputColumn({
         <label id="video-output-folder-label" className="step-title">
           {t("video.step4")}
         </label>
+        {missingItems.length > 0 && (
+          <div className="video-missing-banner video-missing-inline" role="status">
+            <span>⚠️ {t("video.missingBanner", { items: missingItems.join(" • ") })}</span>
+          </div>
+        )}
+
         <div className="step-row">
           <button
             type="button"
@@ -131,7 +139,7 @@ export function VideoOutputColumn({
           </span>
         )}
         {editingOutName ? (
-          <div className="style-ctrl" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <div className="video-outname-edit-row">
             <span style={{ flexShrink: 0 }}>{t("ambient.outNameLabel")}</span>
             <input
               type="text"
@@ -139,18 +147,25 @@ export function VideoOutputColumn({
               onChange={(e) => setVideoField({ videoOutName: e.target.value })}
               placeholder="filename"
               disabled={running}
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 120 }}
             />
             <button
               type="button"
-              disabled={running}
+              disabled={running || !title.trim()}
               onClick={() => {
-                setEditingOutName(false);
                 setVideoField({ videoOutName: flattenSingleLineTitle(title) });
+                setEditingOutName(false);
               }}
               title={t("video.useTitleNameHint")}
             >
               {t("video.useTitleName")}
+            </button>
+            <button
+              type="button"
+              disabled={running}
+              onClick={() => setEditingOutName(false)}
+            >
+              {t("video.doneEditFileName")}
             </button>
           </div>
         ) : (
@@ -158,17 +173,34 @@ export function VideoOutputColumn({
             <span className="video-outname-text">
               {t("video.outFileLabel")}{" "}
               <strong>
-                {flattenSingleLineTitle(outName || title || "output") || "output"}.mp4
+                {flattenSingleLineTitle(
+                  outName ||
+                    (effectiveAudio ? fileStem(effectiveAudio) : "") ||
+                    title ||
+                    "output",
+                ) || "output"}
+                .mp4
               </strong>
             </span>
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => setEditingOutName(true)}
-              style={{ flexShrink: 0 }}
-            >
-              {t("video.editFileName")}
-            </button>
+            <span className="video-outname-actions">
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => setEditingOutName(true)}
+              >
+                {t("video.editFileName")}
+              </button>
+              <button
+                type="button"
+                disabled={running || !title.trim()}
+                title={t("video.useTitleNameHint")}
+                onClick={() =>
+                  setVideoField({ videoOutName: flattenSingleLineTitle(title) })
+                }
+              >
+                {t("video.useTitleName")}
+              </button>
+            </span>
           </div>
         )}
         <label className="ambient-check-item">
@@ -211,6 +243,12 @@ export function VideoOutputColumn({
               {t("video.selectedOnlyLabel", { count: selectedBlockIds.length })}
             </span>
           </label>
+        )}
+
+        {missingItems.length > 0 && (
+          <div className="video-missing-banner video-missing-inline" role="status">
+            <span>⚠️ {t("video.missingBanner", { items: missingItems.join(" • ") })}</span>
+          </div>
         )}
 
         <div className="step-row">

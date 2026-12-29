@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ArrowDown,
@@ -11,11 +11,16 @@ import {
   Loader2,
   RotateCcw,
 } from "lucide-react";
+import type { TitleRuleMode } from "../../lib/ambient/title";
+import { resolveAutopilotInVideoTitle } from "../../lib/autopilot/runnerHelpers";
 import {
   formatThaiDateTime,
   groupSubfolders,
 } from "../../lib/autopilot/scan";
-import { getSubfolderKey } from "../../lib/autopilot/state";
+import {
+  getSubfolderKey,
+  type AutopilotReuploadMode,
+} from "../../lib/autopilot/state";
 import type {
   AutopilotItem,
   AutopilotItemStatus,
@@ -30,17 +35,37 @@ const AP_TABLE_COLUMNS: readonly ResizableColumnDef[] = [
   { key: "include", defaultWidth: 44, minWidth: 36, maxWidth: 120 },
   { key: "order", defaultWidth: 92, minWidth: 72, maxWidth: 200 },
   { key: "episode", minWidth: 160, maxWidth: 1200 },
+  { key: "transformedTitle", defaultWidth: 210, minWidth: 120, maxWidth: 1200 },
   { key: "status", defaultWidth: 112, minWidth: 80, maxWidth: 260 },
   { key: "schedule", defaultWidth: 142, minWidth: 96, maxWidth: 320 },
-  { key: "actions", defaultWidth: 118, minWidth: 84, maxWidth: 320 },
+  { key: "actions", defaultWidth: 128, minWidth: 92, maxWidth: 340 },
 ];
 
 const AP_TABLE_STORAGE_KEY = "soundsyncsub2vdo.tableCols.autopilot";
+const AP_FONT_STORAGE_KEY = "soundsyncsub2vdo.tableFont.autopilot";
+const AP_FONT_DEFAULT_PX = 12;
+const AP_FONT_MIN_PX = 10;
+const AP_FONT_MAX_PX = 20;
+const AP_FONT_STEP_PX = 1;
+
+function loadAutopilotTableFontPx(): number {
+  try {
+    const raw = window.localStorage.getItem(AP_FONT_STORAGE_KEY);
+    if (!raw) return AP_FONT_DEFAULT_PX;
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return AP_FONT_DEFAULT_PX;
+    return Math.min(AP_FONT_MAX_PX, Math.max(AP_FONT_MIN_PX, Math.round(num)));
+  } catch {
+    return AP_FONT_DEFAULT_PX;
+  }
+}
 
 interface AutopilotQueueTableProps {
   items: readonly AutopilotItem[];
   disabled: boolean;
   timezoneOffset?: string;
+  titleMode: TitleRuleMode;
+  titleDelimiter: string;
   renderProgressPct?: number | null;
   uploadProgressPct?: number | null;
   onToggleItem: (relPath: string, included: boolean) => void;
@@ -50,6 +75,7 @@ interface AutopilotQueueTableProps {
   onMarkUpToHere: (relPath: string) => void;
   onMarkFolderDone: (subfolderKey: string) => void;
   onRetryOne: (relPath: string) => void;
+  onReuploadItem: (relPath: string, mode: AutopilotReuploadMode) => void;
 }
 
 const STATUS_BADGE_CLASS: Record<AutopilotItemStatus, string> = {
@@ -66,6 +92,8 @@ export function AutopilotQueueTable({
   items,
   disabled,
   timezoneOffset,
+  titleMode,
+  titleDelimiter,
   renderProgressPct = null,
   uploadProgressPct = null,
   onToggleItem,
@@ -75,14 +103,56 @@ export function AutopilotQueueTable({
   onMarkUpToHere,
   onMarkFolderDone,
   onRetryOne,
+  onReuploadItem,
 }: AutopilotQueueTableProps) {
   const t = useT();
   const [folderFilter, setFolderFilter] = useState<string>("__ALL__");
+  const [tableFontPx, setTableFontPx] = useState<number>(
+    loadAutopilotTableFontPx,
+  );
+  const [openReuploadRel, setOpenReuploadRel] = useState<string | null>(null);
+  const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const { getColStyle, getResizerProps } = useResizableColumns(
     AP_TABLE_STORAGE_KEY,
     AP_TABLE_COLUMNS,
   );
   const resizeHint = t("table.resizeColHint");
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(AP_FONT_STORAGE_KEY, String(tableFontPx));
+    } catch {
+      // ignore storage errors
+    }
+  }, [tableFontPx]);
+
+  useEffect(() => {
+    if (!openReuploadRel) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        menuWrapRef.current &&
+        !menuWrapRef.current.contains(e.target as Node)
+      ) {
+        setOpenReuploadRel(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenReuploadRel(null);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openReuploadRel]);
+
+  const fontPct = Math.round((tableFontPx / AP_FONT_DEFAULT_PX) * 100);
+  const handleFontDec = () =>
+    setTableFontPx((px) => Math.max(AP_FONT_MIN_PX, px - AP_FONT_STEP_PX));
+  const handleFontInc = () =>
+    setTableFontPx((px) => Math.min(AP_FONT_MAX_PX, px + AP_FONT_STEP_PX));
+  const handleFontReset = () => setTableFontPx(AP_FONT_DEFAULT_PX);
 
   const groups = useMemo(() => groupSubfolders(items), [items]);
   const visibleItems = useMemo(() => {
@@ -119,57 +189,101 @@ export function AutopilotQueueTable({
 
   return (
     <>
-      {groups.length > 0 && (
+      {(groups.length > 0 || items.length > 0) && (
         <div className="ap-subfolders">
-          <div className="ap-hint">{t("autopilot.subfoldersLabel")}</div>
-          <div className="ap-subfolder-chips">
-            <button
-              type="button"
-              className={`ap-subfolder-chip${folderFilter === "__ALL__" ? " is-active" : ""}`}
-              onClick={() => setFolderFilter("__ALL__")}
-            >
-              {t("autopilot.allSubfolders")} ({items.length})
-            </button>
-            {groups.map((g) => {
-              const allIncluded = g.included === g.total;
-              const label = g.key || t("autopilot.rootFolder");
-              return (
-                <span
-                  key={g.key || "__ROOT__"}
-                  className={`ap-subfolder-chip${folderFilter === g.key ? " is-active" : ""}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={allIncluded}
-                    disabled={disabled}
-                    aria-label={label}
-                    onChange={(e) => onToggleSubfolder(g.key, e.target.checked)}
-                  />
+          {groups.length > 0 && (
+            <div className="ap-hint">{t("autopilot.subfoldersLabel")}</div>
+          )}
+          <div className="ap-table-toolbar">
+            <div className="ap-subfolder-chips">
+              {groups.length > 0 && (
+                <>
                   <button
                     type="button"
-                    style={{ border: "none", background: "transparent", padding: 0 }}
-                    onClick={() => setFolderFilter(g.key)}
+                    className={`ap-subfolder-chip${folderFilter === "__ALL__" ? " is-active" : ""}`}
+                    onClick={() => setFolderFilter("__ALL__")}
                   >
-                    {label} ({g.done}/{g.total})
+                    {t("autopilot.allSubfolders")} ({items.length})
                   </button>
-                  {g.key && g.done < g.total && (
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => onMarkFolderDone(g.key)}
-                      title={t("autopilot.markFolderDone")}
-                    >
-                      <CheckCheck size={12} /> {t("autopilot.markFolderDone")}
-                    </button>
-                  )}
-                </span>
-              );
-            })}
+                  {groups.map((g) => {
+                    const allIncluded = g.included === g.total;
+                    const label = g.key || t("autopilot.rootFolder");
+                    return (
+                      <span
+                        key={g.key || "__ROOT__"}
+                        className={`ap-subfolder-chip${folderFilter === g.key ? " is-active" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={allIncluded}
+                          disabled={disabled}
+                          aria-label={label}
+                          onChange={(e) =>
+                            onToggleSubfolder(g.key, e.target.checked)
+                          }
+                        />
+                        <button
+                          type="button"
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            padding: 0,
+                          }}
+                          onClick={() => setFolderFilter(g.key)}
+                        >
+                          {label} ({g.done}/{g.total})
+                        </button>
+                        {g.key && g.done < g.total && (
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => onMarkFolderDone(g.key)}
+                            title={t("autopilot.markFolderDone")}
+                          >
+                            <CheckCheck size={12} />{" "}
+                            {t("autopilot.markFolderDone")}
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+
+            <div className="ap-font-controls" role="group" aria-label={t("autopilot.tableFontLabel")}>
+              <button
+                type="button"
+                className="ap-font-btn"
+                disabled={tableFontPx <= AP_FONT_MIN_PX}
+                onClick={handleFontDec}
+                title={t("soundSub.fontDec")}
+              >
+                {t("soundSub.fontDecLabel")}
+              </button>
+              <button
+                type="button"
+                className="ap-font-pct"
+                onClick={handleFontReset}
+                title={t("autopilot.tableFontResetHint")}
+              >
+                {fontPct}%
+              </button>
+              <button
+                type="button"
+                className="ap-font-btn"
+                disabled={tableFontPx >= AP_FONT_MAX_PX}
+                onClick={handleFontInc}
+                title={t("soundSub.fontInc")}
+              >
+                {t("soundSub.fontIncLabel")}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      <div className="ap-table-wrap">
+      <div className="ap-table-wrap" style={{ fontSize: tableFontPx }}>
         {items.length === 0 ? (
           <div className="ap-empty">{t("autopilot.empty")}</div>
         ) : visibleItems.length === 0 ? (
@@ -200,6 +314,13 @@ export function AutopilotQueueTable({
                   <span {...getResizerProps("episode", resizeHint)} />
                 </th>
                 <th
+                  className="ap-col-transformed col-resizable-th"
+                  style={getColStyle("transformedTitle")}
+                >
+                  {t("autopilot.colTransformedTitle")}
+                  <span {...getResizerProps("transformedTitle", resizeHint)} />
+                </th>
+                <th
                   className="ap-col-status col-resizable-th"
                   style={getColStyle("status")}
                 >
@@ -225,6 +346,13 @@ export function AutopilotQueueTable({
             <tbody>
               {visibleItems.map((it) => {
                 const realIdx = items.indexOf(it);
+                const transformedTitle = resolveAutopilotInVideoTitle(
+                  it.title,
+                  it.relPath,
+                  titleMode,
+                  titleDelimiter,
+                );
+                const isMenuOpen = openReuploadRel === it.relPath;
                 const rowClass = [
                   it.status === "done" ? "is-done" : "",
                   !it.included ? "is-excluded" : "",
@@ -295,6 +423,14 @@ export function AutopilotQueueTable({
                         <div className="ap-row-error">{it.error}</div>
                       )}
                     </td>
+                    <td className="ap-col-transformed">
+                      <div
+                        className="ap-transformed-title"
+                        title={transformedTitle}
+                      >
+                        {transformedTitle}
+                      </div>
+                    </td>
                     <td className="ap-col-status">
                       <span className={STATUS_BADGE_CLASS[it.status]}>
                         {it.status === "rendering" && (
@@ -322,6 +458,55 @@ export function AutopilotQueueTable({
                             <CheckCheck size={12} />{" "}
                             {t("autopilot.markUpToHere")}
                           </button>
+                        )}
+                        {it.status === "done" && (
+                          <div
+                            className="ap-reupload-wrap"
+                            ref={isMenuOpen ? menuWrapRef : undefined}
+                          >
+                            <button
+                              type="button"
+                              disabled={disabled}
+                              aria-expanded={isMenuOpen}
+                              aria-haspopup="menu"
+                              onClick={() =>
+                                setOpenReuploadRel((cur) =>
+                                  cur === it.relPath ? null : it.relPath,
+                                )
+                              }
+                              title={t("autopilot.reuploadHint")}
+                            >
+                              <RotateCcw size={12} />{" "}
+                              {t("autopilot.reuploadBtn")}
+                            </button>
+                            {isMenuOpen && (
+                              <div className="ap-reupload-menu" role="menu">
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenReuploadRel(null);
+                                    onReuploadItem(it.relPath, "upload-only");
+                                  }}
+                                >
+                                  {t("autopilot.reuploadUploadOnly")}
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenReuploadRel(null);
+                                    onReuploadItem(
+                                      it.relPath,
+                                      "rerender-and-upload",
+                                    );
+                                  }}
+                                >
+                                  {t("autopilot.reuploadRerender")}
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         )}
                         {it.status === "failed" && (
                           <button

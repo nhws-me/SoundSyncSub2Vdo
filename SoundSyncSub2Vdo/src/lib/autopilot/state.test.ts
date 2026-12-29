@@ -10,6 +10,7 @@ import {
   recoverStaleAutopilotItems,
   recoverStaleAutopilotState,
   refreshHostLock,
+  resetDoneItemForReupload,
   summarizeAutopilotItems,
 } from "./state";
 import {
@@ -282,5 +283,69 @@ describe("stale state recovery helpers", () => {
     expect(staleCheck.state).toBe("stale");
     expect(staleCheck.isLockedByOther).toBe(false);
     expect(staleCheck.isStale).toBe(true);
+  });
+});
+
+describe("resetDoneItemForReupload", () => {
+  const baseDone = makeItem("001-100/EP.001.mp3", {
+    status: "done",
+    included: false,
+    outputRelPath: "001-100/EP.001_16x9.mp4",
+    publishAt: "2027-01-10T12:00:00.000Z",
+    videoId: "yt123",
+    youtubeUrl: "https://youtu.be/yt123",
+    error: "old error",
+  });
+  const pendingSibling = makeItem("001-100/EP.002.mp3", {
+    status: "pending",
+    publishAt: "2027-01-11T12:00:00.000Z",
+  });
+
+  it("resets a done row to rendered (upload-only) while keeping outputRelPath and publishAt", () => {
+    const next = resetDoneItemForReupload(
+      [baseDone, pendingSibling],
+      "001-100\\EP.001.mp3",
+      "upload-only",
+      "2027-01-12T00:00:00.000Z",
+    );
+
+    expect(next[0].status).toBe("rendered");
+    expect(next[0].included).toBe(true);
+    expect(next[0].outputRelPath).toBe("001-100/EP.001_16x9.mp4");
+    expect(next[0].publishAt).toBe("2027-01-10T12:00:00.000Z");
+    expect(next[0].videoId).toBeUndefined();
+    expect(next[0].youtubeUrl).toBeUndefined();
+    expect(next[0].error).toBeUndefined();
+    expect(next[0].updatedAt).toBe("2027-01-12T00:00:00.000Z");
+    expect(next[1]).toBe(pendingSibling);
+  });
+
+  it("resets a done row to pending (rerender-and-upload), clearing outputRelPath and keeping publishAt", () => {
+    const next = resetDoneItemForReupload(
+      [baseDone, pendingSibling],
+      "001-100/EP.001.mp3",
+      "rerender-and-upload",
+      "2027-01-12T01:00:00.000Z",
+    );
+
+    expect(next[0].status).toBe("pending");
+    expect(next[0].included).toBe(true);
+    expect(next[0].outputRelPath).toBeUndefined();
+    expect(next[0].publishAt).toBe("2027-01-10T12:00:00.000Z");
+    expect(next[0].videoId).toBeUndefined();
+    expect(next[0].youtubeUrl).toBeUndefined();
+    expect(next[0].error).toBeUndefined();
+    expect(next[0].updatedAt).toBe("2027-01-12T01:00:00.000Z");
+    expect(next[1]).toBe(pendingSibling);
+  });
+
+  it("leaves non-done rows untouched", () => {
+    const next = resetDoneItemForReupload(
+      [pendingSibling],
+      "001-100/EP.002.mp3",
+      "upload-only",
+      "2027-01-12T02:00:00.000Z",
+    );
+    expect(next[0]).toBe(pendingSibling);
   });
 });

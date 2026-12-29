@@ -295,6 +295,41 @@ export function markSubfolderAsDone(
   });
 }
 
+export type AutopilotReuploadMode = "upload-only" | "rerender-and-upload";
+
+/**
+ * Reset a `done` Autopilot item so it runs again on the next start:
+ * - `"upload-only"` -> status `"rendered"` (keeps existing `outputRelPath` / `.mp4`)
+ * - `"rerender-and-upload"` -> status `"pending"` (clears `outputRelPath` so runner re-renders)
+ * Always clears `videoId`, `youtubeUrl`, and `error`, sets `included = true`,
+ * and preserves `publishAt`. Non-`done` items are returned unchanged.
+ */
+export function resetDoneItemForReupload(
+  items: readonly AutopilotItem[],
+  targetRelPath: string,
+  mode: AutopilotReuploadMode,
+  nowIso: string = new Date().toISOString(),
+): AutopilotItem[] {
+  const target = normalizePosixRelPath(targetRelPath);
+  if (!target) return [...items];
+
+  return items.map((item) => {
+    if (normalizePosixRelPath(item.relPath) !== target) return item;
+    if (item.status !== "done") return item;
+    return {
+      ...item,
+      status: mode === "upload-only" ? "rendered" : "pending",
+      outputRelPath:
+        mode === "upload-only" ? item.outputRelPath : undefined,
+      included: true,
+      videoId: undefined,
+      youtubeUrl: undefined,
+      error: undefined,
+      updatedAt: nowIso,
+    };
+  });
+}
+
 /** Compute aggregate counts for display and resume banners. */
 export function summarizeAutopilotItems(
   items: readonly AutopilotItem[],

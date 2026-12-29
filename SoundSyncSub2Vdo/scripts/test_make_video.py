@@ -467,6 +467,13 @@ class SubtitleAndLyricsModeTests(unittest.TestCase):
         self.assertFalse(np.array_equal(out_page2, base_bg))
         self.assertFalse(np.array_equal(out_page2, out_pill))
 
+    def test_find_thai_font_supports_duangkaew_and_keeps_sarabun_default(self):
+        default_font = find_thai_font(None)
+        self.assertIn("Sarabun", Path(default_font).name)
+        duangkaew_font = find_thai_font(None, "duangkaew")
+        self.assertEqual(Path(duangkaew_font).name, "Duangkaew2569-Bold.otf")
+        self.assertTrue(Path(duangkaew_font).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

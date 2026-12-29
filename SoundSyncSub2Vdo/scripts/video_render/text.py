@@ -349,7 +349,15 @@ def parse_hex_rgb(hex_str: str, fallback: Tuple[int, int, int]) -> Tuple[int, in
 def find_thai_font(custom_font: Optional[str], font_family: str = "sarabun") -> str:
     if custom_font and Path(custom_font).exists():
         return custom_font
-    if font_family == "ibm-plex":
+    if font_family == "duangkaew":
+        candidates = [
+            SCRIPT_DIR / "fonts" / "Duangkaew2569-Bold.otf",
+            SCRIPT_DIR / "fonts" / "Sarabun-Medium.ttf",
+            SCRIPT_DIR / "fonts" / "Sarabun-SemiBold.ttf",
+            SCRIPT_DIR / "fonts" / "IBMPlexSansThai-Medium.ttf",
+            SCRIPT_DIR / "fonts" / "IBMPlexSansThai-SemiBold.ttf",
+        ]
+    elif font_family == "ibm-plex":
         candidates = [
             SCRIPT_DIR / "fonts" / "IBMPlexSansThai-Medium.ttf",
             SCRIPT_DIR / "fonts" / "IBMPlexSansThai-SemiBold.ttf",

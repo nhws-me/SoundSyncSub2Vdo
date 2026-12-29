@@ -34,6 +34,7 @@ const TITLE_MODE_KEY: Record<TitleRuleMode, string> = {
 const FONT_LABEL: Record<string, string> = {
   sarabun: "Sarabun",
   "ibm-plex": "IBM Plex Sans Thai",
+  duangkaew: "Duangkaew 2569 (Bold)",
 };
 
 function formatSubtitleSummary(

@@ -45,6 +45,8 @@ import {
   markSubfolderAsDone,
   mergeScannedItems,
   recoverStaleAutopilotState,
+  resetDoneItemForReupload,
+  type AutopilotReuploadMode,
 } from "../lib/autopilot/state";
 import {
   applyAutopilotDefaults,
@@ -180,6 +182,7 @@ interface AutopilotStoreState {
   toggleSubfolder: (subfolderKey: string, included: boolean) => void;
   markUpToHereDone: (relPath: string) => void;
   markFolderDone: (subfolderKey: string) => void;
+  reuploadDoneItem: (relPath: string, mode: AutopilotReuploadMode) => void;
   saveStateNow: () => Promise<void>;
   startRun: (opts?: {
     retryFailed?: boolean;
@@ -651,6 +654,30 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
             : marked,
         },
       };
+    });
+  },
+
+  reuploadDoneItem: (relPath, mode) => {
+    set((s) => {
+      const nextItems = resetDoneItemForReupload(s.state.items, relPath, mode);
+      const changed = nextItems.some((it, i) => it !== s.state.items[i]);
+      if (!changed) return s;
+      const nextState: AutopilotState = {
+        ...s.state,
+        updatedAt: new Date().toISOString(),
+        items: nextItems,
+      };
+      if (s.folder && s.hasSavedFile) {
+        void saveAutopilotState(s.folder, nextState).catch(() => {});
+      }
+      toast.ok(
+        tr(
+          mode === "upload-only"
+            ? "autopilot.reuploadUploadOnlyToast"
+            : "autopilot.reuploadRerenderToast",
+        ),
+      );
+      return { state: nextState };
     });
   },
 

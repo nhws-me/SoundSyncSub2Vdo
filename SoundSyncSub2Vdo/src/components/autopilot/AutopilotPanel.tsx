@@ -51,6 +51,8 @@ export function AutopilotPanel({
   const videoUse16x9 = useAppStore((s) => s.videoUse16x9);
   const videoUse1x1 = useAppStore((s) => s.videoUse1x1);
   const videoUse9x16 = useAppStore((s) => s.videoUse9x16);
+  const videoTitleMode = useAppStore((s) => s.videoTitleMode);
+  const videoTitleDelimiter = useAppStore((s) => s.videoTitleDelimiter);
   const { state, summary, lockCheck } = ctrl;
   const effectiveOutDir = ctrl.outputDir.trim() || videoOutDir.trim();
   const hasPhotos = videoPhotoPaths.length > 0 || Boolean(videoPhotoPath);
@@ -202,6 +204,8 @@ export function AutopilotPanel({
             items={state.items}
             disabled={ctrl.running}
             timezoneOffset={state.schedule.timezoneOffset}
+            titleMode={videoTitleMode}
+            titleDelimiter={videoTitleDelimiter}
             renderProgressPct={ctrl.renderProgress?.pct ?? null}
             uploadProgressPct={ctrl.uploadProgress?.pct ?? null}
             onToggleItem={ctrl.toggleItemIncluded}
@@ -213,6 +217,7 @@ export function AutopilotPanel({
             onRetryOne={(rel) =>
               void ctrl.startRun({ retryFailed: true, onlyRelPaths: [rel] })
             }
+            onReuploadItem={ctrl.reuploadDoneItem}
           />
         </section>
 

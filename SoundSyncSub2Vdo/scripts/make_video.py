@@ -195,7 +195,7 @@ def main():
         help="auto (from photo), random, or one of: " + ", ".join(THEMES.keys()),
     )
     parser.add_argument("--font", help="Path to .ttf font file")
-    parser.add_argument("--font-family", default="sarabun", choices=["sarabun", "ibm-plex"])
+    parser.add_argument("--font-family", default="sarabun", choices=["sarabun", "ibm-plex", "duangkaew"])
     parser.add_argument("--font-size", type=int, help="Override font size in px (default: 72)")
     parser.add_argument(
         "--layout",

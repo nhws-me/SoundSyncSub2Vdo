@@ -1,4 +1,4 @@
-export type AmbientFontId = "sarabun" | "ibm-plex";
+export type AmbientFontId = "sarabun" | "ibm-plex" | "duangkaew";
 
 export interface AmbientStyleConfig {
   activeColor: string;

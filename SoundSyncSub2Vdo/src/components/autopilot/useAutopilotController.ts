@@ -59,6 +59,7 @@ export function useAutopilotController(
   const toggleSubfolder = useAutopilotStore((s) => s.toggleSubfolder);
   const markUpToHereDone = useAutopilotStore((s) => s.markUpToHereDone);
   const markFolderDone = useAutopilotStore((s) => s.markFolderDone);
+  const reuploadDoneItem = useAutopilotStore((s) => s.reuploadDoneItem);
   const saveStateNow = useAutopilotStore((s) => s.saveStateNow);
   const startRun = useAutopilotStore((s) => s.startRun);
   const stopAfterCurrent = useAutopilotStore((s) => s.stopAfterCurrent);
@@ -142,6 +143,7 @@ export function useAutopilotController(
     toggleSubfolder,
     markUpToHereDone,
     markFolderDone,
+    reuploadDoneItem,
     saveStateNow,
     startRun,
     stopAfterCurrent,

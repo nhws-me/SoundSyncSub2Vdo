@@ -351,12 +351,6 @@ export function VideoTab() {
         </div>
       )}
 
-      {missingItems.length > 0 && (
-        <div className="video-missing-banner" role="status">
-          <span>⚠️ {t("video.missingBanner", { items: missingItems.join(" • ") })}</span>
-        </div>
-      )}
-
       {yt.ytUploadFile && yt.ytMinimized && (
         <YouTubeMinimizedBanner
           ytTitle={yt.ytTitle}
@@ -442,6 +436,7 @@ export function VideoTab() {
           hasSubtitles={hasSubtitles}
           isBatchMode={isBatchMode}
           selectedBatchCount={selectedBatch.length}
+          missingItems={missingItems}
           renderedTitle={renderedTitle}
           selectedOnly={selectedOnly}
           onChangeSelectedOnly={setSelectedOnly}

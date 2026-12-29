@@ -210,6 +210,7 @@ export function AspectSubtitleSection({
         >
           <option value="sarabun">{t("video.fontSarabun")}</option>
           <option value="ibm-plex">{t("video.fontIbm")}</option>
+          <option value="duangkaew">{t("video.fontDuangkaew")}</option>
         </select>
 
         <div
