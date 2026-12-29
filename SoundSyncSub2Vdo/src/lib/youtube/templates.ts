@@ -1,4 +1,38 @@
 export const YOUTUBE_MAX_DESCRIPTION_CHARS = 5000;
+export const YOUTUBE_MAX_TITLE_CHARS = 100;
+
+export interface ResolveYouTubeUploadTitleInput {
+  filePath: string;
+  origStem?: string;
+  renderedTitle?: string;
+  isBatchFile?: boolean;
+}
+
+/**
+ * Derive a clean single-line YouTube upload title (max 100 chars) from the
+ * available metadata, falling back to the output file stem.
+ */
+export function resolveYouTubeUploadTitle({
+  filePath,
+  origStem = "",
+  renderedTitle = "",
+  isBatchFile = false,
+}: ResolveYouTubeUploadTitleInput): string {
+  const cleanLine = (value: string) =>
+    value
+      .replace(/\r\n?/g, "\n")
+      .replace(/\n+/g, " ")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
+
+  const fileName = filePath.split(/[\\/]/).pop() ?? filePath;
+  const stem = fileName.replace(/\.[^.]+$/, "").trim();
+  const candidate = isBatchFile
+    ? cleanLine(origStem) || cleanLine(renderedTitle) || stem
+    : cleanLine(renderedTitle) || cleanLine(origStem) || stem;
+
+  return candidate.slice(0, YOUTUBE_MAX_TITLE_CHARS).trim();
+}
 
 /**
  * Truncate a YouTube video description so it never exceeds `maxChars` (5,000),

@@ -3,8 +3,10 @@ import {
   buildTranscriptDescription,
   buildYouTubeTemplate,
   detectOrientationFromPath,
+  resolveYouTubeUploadTitle,
   truncateYouTubeDescription,
   YOUTUBE_MAX_DESCRIPTION_CHARS,
+  YOUTUBE_MAX_TITLE_CHARS,
 } from "./templates";
 
 describe("YouTube metadata templates", () => {
@@ -74,5 +76,34 @@ describe("YouTube metadata templates", () => {
     const capped = buildTranscriptDescription(longTranscript, [], "บทนำ");
     expect(capped.length).toBeLessThanOrEqual(YOUTUBE_MAX_DESCRIPTION_CHARS);
     expect(capped.startsWith("บทนำ\n\n")).toBe(true);
+  });
+
+  it("resolves YouTube upload title with batch preference and 100-char cap", () => {
+    expect(
+      resolveYouTubeUploadTitle({
+        filePath: "C:/out/ep01_16x9.mp4",
+        origStem: "  ตอนที่ 1\nความสงบ  ",
+        renderedTitle: "หัวข้อจากฟอร์ม",
+        isBatchFile: true,
+      }),
+    ).toBe("ตอนที่ 1 ความสงบ");
+
+    expect(
+      resolveYouTubeUploadTitle({
+        filePath: "C:/out/ep01_16x9.mp4",
+        origStem: "",
+        renderedTitle: "",
+        isBatchFile: true,
+      }),
+    ).toBe("ep01_16x9");
+
+    const over = "ก".repeat(YOUTUBE_MAX_TITLE_CHARS + 25);
+    expect(
+      resolveYouTubeUploadTitle({
+        filePath: "C:/out/ep01_16x9.mp4",
+        origStem: over,
+        isBatchFile: true,
+      }).length,
+    ).toBe(YOUTUBE_MAX_TITLE_CHARS);
   });
 });
