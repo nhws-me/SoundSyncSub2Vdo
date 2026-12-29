@@ -50,8 +50,8 @@ export interface LogEntry {
 
 export type MediaKind = "video" | "audio";
 
-/** Which view fills the workspace zone: 1. Subtitles, 2. Audio Clips, 3. Video. */
-export type WorkspaceTab = "blocks" | "video";
+/** Which view fills the workspace zone: 1. Sound | Sub, 2. Video, 3. Autopilot. */
+export type WorkspaceTab = "blocks" | "video" | "autopilot";
 
 interface AppState
   extends BlockSliceState,

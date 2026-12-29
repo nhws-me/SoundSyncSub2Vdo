@@ -45,7 +45,7 @@ export function VideoTab() {
   } | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
-  const openAutopilotModal = useAutopilotStore((s) => s.openModal);
+  const openAutopilotTab = useAutopilotStore((s) => s.openTab);
   const apInitialized = useAutopilotStore((s) => s.initialized);
   const apFolder = useAutopilotStore((s) => s.folder);
   const apItems = useAutopilotStore((s) => s.state.items);
@@ -337,7 +337,7 @@ export function VideoTab() {
             <button
               type="button"
               className="primary"
-              onClick={() => openAutopilotModal(resumeBanner.folder)}
+              onClick={() => openAutopilotTab(resumeBanner.folder)}
             >
               {t("autopilot.resumeOpen")}
             </button>

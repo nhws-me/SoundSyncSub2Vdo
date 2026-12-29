@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { summarizeAutopilotItems } from "../../lib/autopilot/state";
 import { useAutopilotStore } from "../../state/autopilotStore";
+import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
 import { useYouTubeQueueStore } from "../../state/youtubeQueue";
 
@@ -29,7 +30,7 @@ function episodeDisplayName(
 
 export function AutopilotFloat() {
   const t = useT();
-  const modalOpen = useAutopilotStore((s) => s.modalOpen);
+  const workspaceTab = useAppStore((s) => s.workspaceTab);
   const running = useAutopilotStore((s) => s.running);
   const stopMode = useAutopilotStore((s) => s.stopMode);
   const items = useAutopilotStore((s) => s.state.items);
@@ -38,7 +39,7 @@ export function AutopilotFloat() {
   const uploadProgress = useAutopilotStore((s) => s.uploadProgress);
   const lastRunSummary = useAutopilotStore((s) => s.lastRunSummary);
   const floatDismissed = useAutopilotStore((s) => s.floatDismissed);
-  const openModal = useAutopilotStore((s) => s.openModal);
+  const openTab = useAutopilotStore((s) => s.openTab);
   const stopAfterCurrent = useAutopilotStore((s) => s.stopAfterCurrent);
   const stopImmediate = useAutopilotStore((s) => s.stopImmediate);
   const dismissFloat = useAutopilotStore((s) => s.dismissFloat);
@@ -47,7 +48,9 @@ export function AutopilotFloat() {
   const ytFloatHeight = useYouTubeQueueStore((s) => s.floatHeight);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const visible = !modalOpen && (running || (lastRunSummary !== null && !floatDismissed));
+  const visible =
+    workspaceTab !== "autopilot" &&
+    (running || (lastRunSummary !== null && !floatDismissed));
 
   const summary = useMemo(() => summarizeAutopilotItems(items), [items]);
   const overallPct =
@@ -115,11 +118,11 @@ export function AutopilotFloat() {
         role="button"
         tabIndex={0}
         className={`yt-float-card ap-float-card ${running ? "is-running" : hasError ? "has-error" : isDone ? "is-done" : ""}`}
-        onClick={() => openModal()}
+        onClick={() => openTab()}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            openModal();
+            openTab();
           }
         }}
         title={t("autopilot.floatOpenHint")}

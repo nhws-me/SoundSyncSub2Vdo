@@ -8,9 +8,11 @@ import {
   Loader2,
   Palette,
   PanelRight,
+  Rocket,
   Settings as SettingsIcon,
   Subtitles,
 } from "lucide-react";
+import { useAutopilotStore } from "../state/autopilotStore";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import {
@@ -45,6 +47,8 @@ const SCALE_LABEL_KEYS = {
 
 export function Toolbar() {
   const store = useAppStore();
+  const autopilotRunning = useAutopilotStore((s) => s.running);
+  const openAutopilotTab = useAutopilotStore((s) => s.openTab);
   const t = useT();
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState<
@@ -178,6 +182,23 @@ export function Toolbar() {
           onClick={() => store.setWorkspaceTab("video")}
         >
           <Film size={14} /> {t("workspace.video")}
+        </button>
+        <button
+          role="tab"
+          aria-selected={store.workspaceTab === "autopilot"}
+          className={
+            store.workspaceTab === "autopilot"
+              ? "folder-tab current"
+              : "folder-tab"
+          }
+          onClick={() => openAutopilotTab()}
+        >
+          {autopilotRunning ? (
+            <Loader2 size={14} className="spin" />
+          ) : (
+            <Rocket size={14} />
+          )}{" "}
+          {t("workspace.autopilot")}
         </button>
       </nav>
       <span className="spacer" />

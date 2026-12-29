@@ -1,42 +1,7 @@
 /* ==========================================================================
-   Autopilot Panel, Modal & Queue Table
+   Autopilot Panel & Queue Table
    Uses central design tokens from tokens.css exclusively.
    ========================================================================== */
-
-.ap-modal {
-  width: min(1320px, 96vw);
-  height: 88vh;
-  max-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-}
-
-.ap-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-panel);
-  flex-shrink: 0;
-}
-
-.ap-modal-header h2 {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--fs-lg);
-}
-
-.ap-modal-header-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 
 .ap-panel {
   display: flex;
@@ -60,31 +25,72 @@
   flex-shrink: 0;
 }
 
-/* 2-Column Workspace Layout (T-166) */
+/* Main Layout: Queue Table Left + Resizable/Collapsible Sidebar Right (matches SoundSubTab) */
 .ap-two-col {
   display: grid;
-  grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) 10px minmax(300px, var(--ap-right-width, 420px));
+  gap: 0;
   min-height: 0;
   flex: 1;
   overflow: hidden;
 }
 
-.ap-col-left {
+.ap-two-col.right-collapsed {
+  grid-template-columns: minmax(0, 1fr) 14px;
+}
+
+.ap-main-left {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding-right: var(--space-1);
+}
+
+.ap-sidebar-right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: var(--space-1);
+}
+
+.ap-sidebar-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  flex: 1;
   overflow-y: auto;
   padding-right: 2px;
 }
 
-.ap-col-right {
+.ap-sidebar-footer {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  min-height: 0;
-  overflow: hidden;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  flex-shrink: 0;
+}
+
+.ap-sidebar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ap-start-btn {
+  flex: 1;
+  min-width: 140px;
+  justify-content: center;
 }
 
 @media (max-width: 960px) {
@@ -92,15 +98,23 @@
     overflow-y: auto;
   }
 
-  .ap-two-col {
+  .ap-two-col,
+  .ap-two-col.right-collapsed {
     grid-template-columns: 1fr;
+    gap: var(--space-3);
     overflow: visible;
     flex: 0 0 auto;
   }
 
-  .ap-col-left,
-  .ap-col-right {
+  .ap-resizer {
+    display: none;
+  }
+
+  .ap-main-left,
+  .ap-sidebar-right,
+  .ap-sidebar-scroll {
     overflow: visible;
+    padding: 0;
   }
 
   .ap-table-wrap {
@@ -156,10 +170,72 @@
   font-size: var(--fs-2xs);
 }
 
-.ap-preflight-summary {
-  font-size: var(--fs-xs);
+.ap-preflight-body {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.ap-preflight-thumb {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ap-preflight-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ap-preflight-thumb-fallback {
   color: var(--muted);
-  line-height: 1.45;
+}
+
+.ap-preflight-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+}
+
+.ap-preflight-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.ap-preflight-row dt {
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ap-preflight-row dd {
+  margin: 0;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-preflight-row dd.is-err {
+  color: var(--err);
+  font-weight: 600;
 }
 
 .ap-preflight-example {
@@ -167,6 +243,7 @@
   align-items: center;
   gap: var(--space-1);
   flex-wrap: wrap;
+  white-space: normal;
   font-size: var(--fs-xs);
   color: var(--text);
 }
@@ -564,6 +641,41 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-xs);
+  table-layout: fixed;
+}
+
+.ap-table .ap-col-include {
+  width: 44px;
+  text-align: center;
+}
+
+.ap-table .ap-col-order {
+  width: 92px;
+  white-space: nowrap;
+}
+
+.ap-table .ap-col-episode {
+  width: auto;
+}
+
+.ap-table .ap-col-status {
+  width: 112px;
+  white-space: nowrap;
+}
+
+.ap-table .ap-col-schedule {
+  width: 142px;
+  white-space: nowrap;
+}
+
+.ap-table .ap-col-actions {
+  width: 118px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.ap-table .ap-col-actions .ap-row-actions {
+  justify-content: flex-end;
 }
 
 .ap-table thead th {
@@ -635,7 +747,6 @@
 .ap-rel-path {
   font-size: var(--fs-2xs);
   color: var(--muted);
-  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -669,18 +780,7 @@
   font-size: var(--fs-sm);
 }
 
-/* Footer actions */
-.ap-footer {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--border);
-  background: var(--bg-panel);
-  flex-shrink: 0;
-}
-
+/* Footer confirm checkbox (now inside right sidebar footer) */
 .ap-footer-confirm {
   display: inline-flex;
   align-items: center;

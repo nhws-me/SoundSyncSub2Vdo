@@ -154,7 +154,7 @@ export function VideoTabActions() {
   const showBatchVideo = useAppStore((s) => s.videoBatchDialogOpen);
   const setVideoField = useAppStore((s) => s.setVideoField);
   const autopilotRunning = useAutopilotStore((s) => s.running);
-  const openAutopilotModal = useAutopilotStore((s) => s.openModal);
+  const openAutopilotTab = useAutopilotStore((s) => s.openTab);
   const t = useT();
 
   return (
@@ -169,7 +169,7 @@ export function VideoTabActions() {
       <button
         type="button"
         className={autopilotRunning ? "primary" : undefined}
-        onClick={() => openAutopilotModal()}
+        onClick={() => openAutopilotTab()}
         disabled={running}
         title={t("autopilot.openBtnHint")}
       >

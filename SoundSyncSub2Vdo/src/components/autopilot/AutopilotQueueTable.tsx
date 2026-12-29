@@ -158,12 +158,12 @@ export function AutopilotQueueTable({
           <table className="ap-table">
             <thead>
               <tr>
-                <th>{t("autopilot.colInclude")}</th>
-                <th>{t("autopilot.colOrder")}</th>
-                <th>{t("autopilot.colEpisode")}</th>
-                <th>{t("autopilot.colStatus")}</th>
-                <th>{t("autopilot.colSchedule")}</th>
-                <th>{t("autopilot.colActions")}</th>
+                <th className="ap-col-include">{t("autopilot.colInclude")}</th>
+                <th className="ap-col-order">{t("autopilot.colOrder")}</th>
+                <th className="ap-col-episode">{t("autopilot.colEpisode")}</th>
+                <th className="ap-col-status">{t("autopilot.colStatus")}</th>
+                <th className="ap-col-schedule">{t("autopilot.colSchedule")}</th>
+                <th className="ap-col-actions">{t("autopilot.colActions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -180,7 +180,7 @@ export function AutopilotQueueTable({
 
                 return (
                   <tr key={it.relPath} className={rowClass}>
-                    <td>
+                    <td className="ap-col-include">
                       <input
                         type="checkbox"
                         checked={it.included}
@@ -191,7 +191,7 @@ export function AutopilotQueueTable({
                         aria-label={it.title || it.relPath}
                       />
                     </td>
-                    <td>
+                    <td className="ap-col-order">
                       <div className="ap-order-btns">
                         <span className="muted" style={{ minWidth: 24 }}>
                           {realIdx + 1}
@@ -214,7 +214,7 @@ export function AutopilotQueueTable({
                         </button>
                       </div>
                     </td>
-                    <td>
+                    <td className="ap-col-episode">
                       <input
                         type="text"
                         className="ap-title-input"
@@ -239,7 +239,7 @@ export function AutopilotQueueTable({
                         <div className="ap-row-error">{it.error}</div>
                       )}
                     </td>
-                    <td>
+                    <td className="ap-col-status">
                       <span className={STATUS_BADGE_CLASS[it.status]}>
                         {it.status === "rendering" && (
                           <>
@@ -251,10 +251,10 @@ export function AutopilotQueueTable({
                         {statusLabel(it.status)}
                       </span>
                     </td>
-                    <td style={{ whiteSpace: "nowrap" }}>
+                    <td className="ap-col-schedule">
                       {formatThaiDateTime(it.publishAt, timezoneOffset) || "—"}
                     </td>
-                    <td>
+                    <td className="ap-col-actions">
                       <div className="ap-row-actions">
                         {it.status !== "done" && (
                           <button

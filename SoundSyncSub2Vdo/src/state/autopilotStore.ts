@@ -91,7 +91,6 @@ function makeInitialAutopilotState(): AutopilotState {
 
 interface AutopilotStoreState {
   hostId: string;
-  modalOpen: boolean;
   floatHeight: number;
   floatDismissed: boolean;
   initialized: boolean;
@@ -112,8 +111,7 @@ interface AutopilotStoreState {
   quotaPausedMsg: string | null;
   lastRunSummary: AutopilotLastRunSummary | null;
 
-  openModal: (initialFolder?: string) => void;
-  closeModal: () => void;
+  openTab: (initialFolder?: string) => void;
   setFloatHeight: (height: number) => void;
   dismissFloat: () => void;
   loadYouTubeMeta: () => Promise<void>;
@@ -152,7 +150,6 @@ interface AutopilotStoreState {
 
 export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
   hostId: localHostId,
-  modalOpen: false,
   floatHeight: 0,
   floatDismissed: false,
   initialized: false,
@@ -172,8 +169,9 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
   quotaPausedMsg: null,
   lastRunSummary: null,
 
-  openModal: (initialFolder) => {
-    set({ modalOpen: true, floatDismissed: false });
+  openTab: (initialFolder) => {
+    useAppStore.getState().setWorkspaceTab("autopilot");
+    set({ floatDismissed: false });
     void get().loadYouTubeMeta();
     const s = get();
     if (s.running) return;
@@ -182,10 +180,6 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
     if (!s.initialized || target !== s.folder) {
       void get().scanFolderAndMerge(target, true, { loadExisting: true });
     }
-  },
-
-  closeModal: () => {
-    set({ modalOpen: false });
   },
 
   setFloatHeight: (height) => {

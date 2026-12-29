@@ -1,7 +1,10 @@
+import { useEffect, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Image as ImageIcon,
 } from "lucide-react";
 import { formatEpisodeTitle, type TitleRuleMode } from "../../lib/ambient/title";
 import type { SubtitleDisplayConfig } from "../../lib/ambient/subtitleMode";
@@ -16,7 +19,7 @@ export interface AutopilotPreFlightStripProps {
   items: readonly AutopilotItem[];
   /** Disable back navigation while running. */
   running: boolean;
-  /** Callback to close the modal and return to VideoTab. */
+  /** Callback to switch back to VideoTab. */
   onBackToVideoTab?: () => void;
 }
 
@@ -60,9 +63,13 @@ export function AutopilotPreFlightStrip({
   onBackToVideoTab,
 }: AutopilotPreFlightStripProps) {
   const t = useT();
+  const [thumbFailed, setThumbFailed] = useState(false);
 
   const videoPhotoPath = useAppStore((s) => s.videoPhotoPath);
   const videoPhotoPaths = useAppStore((s) => s.videoPhotoPaths);
+  const videoCoverPhoto16x9 = useAppStore((s) => s.videoCoverPhoto16x9);
+  const videoCoverPhoto1x1 = useAppStore((s) => s.videoCoverPhoto1x1);
+  const videoCoverPhoto9x16 = useAppStore((s) => s.videoCoverPhoto9x16);
   const videoUse16x9 = useAppStore((s) => s.videoUse16x9);
   const videoUse1x1 = useAppStore((s) => s.videoUse1x1);
   const videoUse9x16 = useAppStore((s) => s.videoUse9x16);
@@ -92,6 +99,28 @@ export function AutopilotPreFlightStrip({
         ? videoSubtitle9x16
         : videoSubtitle16x9;
 
+  const primaryCover =
+    primaryRatio === "1:1"
+      ? videoCoverPhoto1x1
+      : primaryRatio === "9:16"
+        ? videoCoverPhoto9x16
+        : videoCoverPhoto16x9;
+  const coverPath =
+    primaryCover.trim() || videoPhotoPaths[0] || videoPhotoPath || "";
+
+  useEffect(() => {
+    setThumbFailed(false);
+  }, [coverPath]);
+
+  let thumbSrc = "";
+  if (coverPath && !thumbFailed) {
+    try {
+      thumbSrc = convertFileSrc(coverPath);
+    } catch {
+      thumbSrc = "";
+    }
+  }
+
   const fontLabel = FONT_LABEL[videoFont] ?? videoFont;
   const subtitleLabel = formatSubtitleSummary(primarySubtitle, fontLabel, t);
 
@@ -119,19 +148,13 @@ export function AutopilotPreFlightStrip({
   const multiRatioWarning = enabledRatios.length > 1;
   const hasCriticalWarning = missingPhotos || missingRatios;
 
-  const summaryParts = [
-    missingPhotos
-      ? t("autopilot.preflightPhotosMissing")
-      : t("autopilot.preflightPhotos", { count: photosCount }),
-    missingRatios
-      ? t("autopilot.preflightRatiosMissing")
-      : enabledRatios.join(" · "),
-    subtitleLabel,
-    encoderLabel,
-    videoBatchSaveCovers
-      ? t("autopilot.preflightCoverOn")
-      : t("autopilot.preflightCoverOff"),
-  ];
+  const photoValueText = missingPhotos
+    ? t("autopilot.preflightPhotosMissing")
+    : `${t("autopilot.preflightPhotosCount", { count: photosCount })} · ${encoderLabel} · ${
+        videoBatchSaveCovers
+          ? t("autopilot.preflightCoverShortOn")
+          : t("autopilot.preflightCoverShortOff")
+      }`;
 
   return (
     <section
@@ -154,23 +177,58 @@ export function AutopilotPreFlightStrip({
             disabled={running}
             onClick={onBackToVideoTab}
           >
-            <ArrowLeft size={12} /> {t("autopilot.preflightBackBtn")}
+            <ArrowLeft size={12} /> {t("autopilot.preflightEditVideoBtn")}
           </button>
         )}
       </div>
 
-      <div className="ap-preflight-summary" title={summaryParts.join(" · ")}>
-        {summaryParts.join(" · ")}
-      </div>
+      <div className="ap-preflight-body">
+        <div
+          className="ap-preflight-thumb"
+          title={coverPath || t("autopilot.preflightPhotosMissing")}
+        >
+          {thumbSrc ? (
+            <img
+              src={thumbSrc}
+              alt={t("autopilot.preflightThumbAlt")}
+              onError={() => setThumbFailed(true)}
+            />
+          ) : (
+            <ImageIcon size={18} className="ap-preflight-thumb-fallback" />
+          )}
+        </div>
 
-      <div
-        className="ap-preflight-example"
-        title={`${titleRuleLabel}: ${rawExample} → ${transformedExample}`}
-      >
-        <span className="muted">{t("autopilot.preflightExampleLabel")}</span>{" "}
-        <span className="ap-preflight-raw">{rawExample}</span>
-        <span className="ap-preflight-arrow">→</span>
-        <strong className="ap-preflight-after">{transformedExample}</strong>
+        <dl className="ap-preflight-rows">
+          <div className="ap-preflight-row">
+            <dt>{t("autopilot.preflightLabelPhotos")}</dt>
+            <dd className={missingPhotos ? "is-err" : undefined} title={photoValueText}>
+              {photoValueText}
+            </dd>
+          </div>
+          <div className="ap-preflight-row">
+            <dt>{t("autopilot.preflightLabelRatios")}</dt>
+            <dd className={missingRatios ? "is-err" : undefined}>
+              {missingRatios
+                ? t("autopilot.preflightRatiosMissing")
+                : enabledRatios.join(", ")}
+            </dd>
+          </div>
+          <div className="ap-preflight-row">
+            <dt>{t("autopilot.preflightLabelSubtitle")}</dt>
+            <dd title={subtitleLabel}>{subtitleLabel}</dd>
+          </div>
+          <div
+            className="ap-preflight-row"
+            title={`${titleRuleLabel}: ${rawExample} → ${transformedExample}`}
+          >
+            <dt>{t("autopilot.preflightLabelExample")}</dt>
+            <dd className="ap-preflight-example">
+              <span className="ap-preflight-raw">{rawExample}</span>
+              <span className="ap-preflight-arrow">→</span>
+              <strong className="ap-preflight-after">{transformedExample}</strong>
+            </dd>
+          </div>
+        </dl>
       </div>
 
       {(missingPhotos || missingRatios || multiRatioWarning) && (
