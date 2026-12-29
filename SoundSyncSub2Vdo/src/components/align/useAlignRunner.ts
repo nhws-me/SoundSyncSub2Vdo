@@ -7,14 +7,18 @@ import { saveTextFile } from "../../lib/audio/tauri";
 import { segmentsToBlocks } from "../../lib/audio/merge";
 import { blocksToSrt } from "../../lib/srt/generate";
 import {
+  applyAlignEndTiming,
   checkSyncQuality,
   mergeShortBlocksWithNext,
-  setBlockGapBeforeNext,
 } from "../../lib/align/align";
 import {
   applyGlossaryReplacements,
   parseGlossary,
 } from "../../lib/align/glossary";
+import {
+  addThaiInlineSpacing,
+  applyThaiInlineSpacingToBlocks,
+} from "../../lib/align/spacing";
 import { autoSplitLongDurationBlocks } from "../../lib/blocks/qc";
 import {
   cancelAlignment,
@@ -65,10 +69,21 @@ export function useAlignRunner({
   const alignAndSaveSrt = async (path: string, transcriptText: string) => {
     const effective = { ...alignSettings, maxCharsPerCue: 70 };
     await saveSettings({ ...settings, alignment: effective });
-    const blocks = await runForcedAlignment(path, transcriptText, effective, {
-      log: appendLog,
-      onProgress: (p) => setProgress(p),
-    });
+    const mergedGlossary = [
+      settings.transcription.vocabulary,
+      alignSettings.glossary,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const blocks = await runForcedAlignment(
+      path,
+      transcriptText,
+      { ...effective, glossary: mergedGlossary },
+      {
+        log: appendLog,
+        onProgress: (p) => setProgress(p),
+      },
+    );
     setBlocks(blocks);
     const autoSrtPath = path.replace(/\.[^.\\/]+$/, "") + ".srt";
     try {
@@ -153,15 +168,17 @@ export function useAlignRunner({
     try {
       let blocks;
       if (settings.transcription.provider === "acp") {
-        blocks = await generateBlocks(mediaPath, settings, {
-          log: appendLog,
-          progress: (done, total) =>
-            setProgress({
-              pct: total > 0 ? Math.round((done / total) * 100) : 0,
-              label: `${t("align.transcribing")} ${done}/${total}`,
-            }),
-          shouldStop: () => apiStopRef.current,
-        });
+        blocks = applyThaiInlineSpacingToBlocks(
+          await generateBlocks(mediaPath, settings, {
+            log: appendLog,
+            progress: (done, total) =>
+              setProgress({
+                pct: total > 0 ? Math.round((done / total) * 100) : 0,
+                label: `${t("align.transcribing")} ${done}/${total}`,
+              }),
+            shouldStop: () => apiStopRef.current,
+          }),
+        );
       } else {
         const parsedGlossary = parseGlossary(
           [settings.transcription.vocabulary, settings.alignment.glossary]
@@ -188,13 +205,14 @@ export function useAlignRunner({
           if (!out.segments || out.segments.length === 0) {
             throw new Error(t("alignPanel.noSpeech"));
           }
-          const correctedSegments =
-            parsedGlossary.rules.length > 0
-              ? out.segments.map((s) => ({
-                  ...s,
-                  text: applyGlossaryReplacements(s.text, parsedGlossary.rules),
-                }))
-              : out.segments;
+          const correctedSegments = out.segments.map((s) => ({
+            ...s,
+            text: addThaiInlineSpacing(
+              parsedGlossary.rules.length > 0
+                ? applyGlossaryReplacements(s.text, parsedGlossary.rules)
+                : s.text,
+            ),
+          }));
           const txtContent = correctedSegments
             .map((s) => s.text.trim())
             .filter(Boolean)
@@ -211,10 +229,10 @@ export function useAlignRunner({
             appendLog(`Auto-save .txt failed: ${saveMsg}`, "err");
           }
           blocks = autoSplitLongDurationBlocks(
-            setBlockGapBeforeNext(
+            applyAlignEndTiming(
               mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
+              alignSettings.extendToNext ?? true,
               0.4,
-              0.25,
             ),
           ).blocks;
         } finally {

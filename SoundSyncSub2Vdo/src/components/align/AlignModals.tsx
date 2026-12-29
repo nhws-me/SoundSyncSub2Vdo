@@ -184,6 +184,8 @@ export function AlignVocabModal({
 }: AlignVocabModalProps) {
   const t = useT();
   const [newVocabInput, setNewVocabInput] = useState("");
+  const [wrongInput, setWrongInput] = useState("");
+  const [rightInput, setRightInput] = useState("");
 
   const addVocabWords = () => {
     const incoming = newVocabInput
@@ -193,6 +195,15 @@ export function AlignVocabModal({
     if (incoming.length === 0) return;
     onSaveVocabList([...vocabList, ...incoming]);
     setNewVocabInput("");
+  };
+
+  const addGlossaryRule = () => {
+    const wrong = wrongInput.trim();
+    const right = rightInput.trim();
+    if (!wrong || !right) return;
+    onSaveVocabList([...vocabList, `${wrong} => ${right}`]);
+    setWrongInput("");
+    setRightInput("");
   };
 
   return (
@@ -216,7 +227,69 @@ export function AlignVocabModal({
           </button>
         </h2>
 
-        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+            marginTop: 8,
+            padding: "var(--space-2) var(--space-3)",
+            borderRadius: "var(--radius-md)",
+            border: "1px solid var(--border)",
+            background: "var(--bg-raised)",
+          }}
+        >
+          <span style={{ fontSize: "var(--fs-xs)", fontWeight: 600 }}>
+            {t("alignPanel.vocabRuleTitle")}
+          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="text"
+              style={{ flex: 1, minWidth: 0 }}
+              value={wrongInput}
+              onChange={(e) => setWrongInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addGlossaryRule();
+                }
+              }}
+              placeholder={t("alignPanel.vocabWrongPh")}
+            />
+            <span className="muted" aria-hidden="true">
+              →
+            </span>
+            <input
+              type="text"
+              style={{ flex: 1, minWidth: 0 }}
+              value={rightInput}
+              onChange={(e) => setRightInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addGlossaryRule();
+                }
+              }}
+              placeholder={t("alignPanel.vocabRightPh")}
+            />
+            <button
+              type="button"
+              className="primary"
+              onClick={addGlossaryRule}
+              disabled={!wrongInput.trim() || !rightInput.trim()}
+            >
+              <Plus size={14} /> {t("alignPanel.vocabAddRule")}
+            </button>
+          </div>
+          <span
+            className="muted"
+            style={{ fontSize: "var(--fs-xs)", lineHeight: 1.4 }}
+          >
+            {t("alignPanel.vocabRuleExample")}
+          </span>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <input
             type="text"
             style={{ flex: 1 }}

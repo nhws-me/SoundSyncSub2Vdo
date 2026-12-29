@@ -26,6 +26,7 @@ interface SoundSubToolbarProps {
   onClearSelection: () => void;
   onInvertSelection: () => void;
   onAddRow: () => void;
+  glossaryRulesCount: number;
   onApplyGlossary: () => void;
   onMergeSelected: () => void;
   onNudgeStart: (delta: number) => void;
@@ -54,6 +55,7 @@ export function SoundSubToolbar({
   onClearSelection,
   onInvertSelection,
   onAddRow,
+  glossaryRulesCount,
   onApplyGlossary,
   onMergeSelected,
   onNudgeStart,
@@ -222,10 +224,10 @@ export function SoundSubToolbar({
           <button
             type="button"
             onClick={onApplyGlossary}
-            disabled={blocksCount === 0}
             title={t("soundSub.applyGlossaryHint")}
           >
-            <BookOpen size={12} /> {t("soundSub.applyGlossary")}
+            <BookOpen size={12} /> {t("soundSub.applyGlossary")} (
+            {glossaryRulesCount})
           </button>
         </div>
 

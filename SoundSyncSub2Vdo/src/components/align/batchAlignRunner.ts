@@ -5,14 +5,15 @@ import { readTextFile, saveTextFile } from "../../lib/audio/tauri";
 import { segmentsToBlocks } from "../../lib/audio/merge";
 import { blocksToSrt } from "../../lib/srt/generate";
 import {
+  applyAlignEndTiming,
   checkSyncQuality,
   mergeShortBlocksWithNext,
-  setBlockGapBeforeNext,
 } from "../../lib/align/align";
 import {
   applyGlossaryReplacements,
   parseGlossary,
 } from "../../lib/align/glossary";
+import { addThaiInlineSpacing } from "../../lib/align/spacing";
 import { autoSplitLongDurationBlocks } from "../../lib/blocks/qc";
 import { geminiTranscribe1 } from "../../lib/align/client";
 import { playAlignNotificationSound } from "../../lib/align/notify";
@@ -130,13 +131,14 @@ export async function executeBatchAlign({
         if (!out.segments || out.segments.length === 0) {
           throw new Error(t("alignPanel.noSpeech"));
         }
-        const correctedSegments =
-          parsedGlossary.rules.length > 0
-            ? out.segments.map((s) => ({
-                ...s,
-                text: applyGlossaryReplacements(s.text, parsedGlossary.rules),
-              }))
-            : out.segments;
+        const correctedSegments = out.segments.map((s) => ({
+          ...s,
+          text: addThaiInlineSpacing(
+            parsedGlossary.rules.length > 0
+              ? applyGlossaryReplacements(s.text, parsedGlossary.rules)
+              : s.text,
+          ),
+        }));
         const txtContent = correctedSegments
           .map((s) => s.text.trim())
           .filter(Boolean)
@@ -144,18 +146,24 @@ export async function executeBatchAlign({
         const txtOutPath = item.path.replace(/\.[^.\\/]+$/, "") + ".txt";
         await saveTextFile(txtOutPath, txtContent);
         blocks = autoSplitLongDurationBlocks(
-          setBlockGapBeforeNext(
+          applyAlignEndTiming(
             mergeShortBlocksWithNext(segmentsToBlocks(correctedSegments), 0.21),
+            alignSettings.extendToNext ?? true,
             0.4,
-            0.25,
           ),
         ).blocks;
       } else {
         const transcriptText = await readTextFile(item.txtPath);
+        const mergedGlossary = [
+          settings.transcription.vocabulary,
+          alignSettings.glossary,
+        ]
+          .filter(Boolean)
+          .join("\n");
         blocks = await runForcedAlignment(
           item.path,
           transcriptText,
-          { ...alignSettings, maxCharsPerCue: 70 },
+          { ...alignSettings, maxCharsPerCue: 70, glossary: mergedGlossary },
           {
             log: (msg, status) =>
               appendLog(`[Batch ${item.name}] ${msg}`, status),

@@ -22,6 +22,7 @@ import {
   parseAlignProgressLine,
   type PercentProgress,
 } from "../align/progress";
+import { applyThaiInlineSpacingToBlocks } from "../align/spacing";
 import type { AlignmentSettings } from "../align/types";
 import { autoSplitLongDurationBlocks } from "../blocks/qc";
 import type { SubtitleBlock } from "../blocks/types";
@@ -85,13 +86,15 @@ export async function runForcedAlignment(
         segmentsToBlocks(out.segments),
         0.21,
       );
-      const blocks = autoSplitLongDurationBlocks(
-        applyAlignEndTiming(
-          rawBlocks,
-          settings.extendToNext ?? true,
-          0.4,
-        ),
-      ).blocks;
+      const blocks = applyThaiInlineSpacingToBlocks(
+        autoSplitLongDurationBlocks(
+          applyAlignEndTiming(
+            rawBlocks,
+            settings.extendToNext ?? true,
+            0.4,
+          ),
+        ).blocks,
+      );
       cb.onProgress?.({ pct: 100, label: "เสร็จเรียบร้อย" });
       cb.log(`Done: ${blocks.length} CTC-aligned subtitle block(s)`, "ok");
       return blocks;
@@ -119,13 +122,15 @@ export async function runForcedAlignment(
         : alignTranscriptToSegments(lines, out.segments, out.durationSec),
       0.21,
     );
-    const blocks = autoSplitLongDurationBlocks(
-      applyAlignEndTiming(
-        rawBlocks,
-        settings.extendToNext ?? true,
-        0.4,
-      ),
-    ).blocks;
+    const blocks = applyThaiInlineSpacingToBlocks(
+      autoSplitLongDurationBlocks(
+        applyAlignEndTiming(
+          rawBlocks,
+          settings.extendToNext ?? true,
+          0.4,
+        ),
+      ).blocks,
+    );
 
     cb.onProgress?.({ pct: 100, label: "เสร็จเรียบร้อย" });
     cb.log(`Done: ${blocks.length} aligned subtitle block(s)`, "ok");

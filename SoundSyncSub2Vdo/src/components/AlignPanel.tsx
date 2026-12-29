@@ -62,6 +62,12 @@ export function AlignPanel() {
     };
   }, [alignSettings.pythonPath]);
 
+  useEffect(() => {
+    const onOpenVocab = () => setShowVocabModal(true);
+    window.addEventListener("open-align-vocab", onOpenVocab);
+    return () => window.removeEventListener("open-align-vocab", onOpenVocab);
+  }, []);
+
   const vocabList = Array.from(
     new Set(
       (settings.transcription.vocabulary ?? "")

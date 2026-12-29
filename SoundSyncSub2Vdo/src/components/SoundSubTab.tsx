@@ -243,10 +243,18 @@ export function SoundSubTab() {
     setActiveId(firstId);
   };
 
+  const openVocabModal = () => {
+    window.dispatchEvent(new CustomEvent("open-align-vocab"));
+  };
+
   const applyGlossaryToSubtitles = () => {
-    if (blocks.length === 0) return;
     if (glossaryRules.length === 0) {
+      openVocabModal();
       toast.info(t("soundSub.applyGlossaryNoRules"));
+      return;
+    }
+    if (blocks.length === 0) {
+      openVocabModal();
       return;
     }
     const { blocks: nextBlocks, replacedCount } = applyGlossaryToBlocks(
@@ -254,7 +262,10 @@ export function SoundSubTab() {
       glossaryRules,
     );
     if (replacedCount === 0) {
-      toast.info(t("soundSub.applyGlossaryNoMatch"));
+      toast.info(t("soundSub.applyGlossaryNoMatch"), {
+        label: t("soundSub.openVocabBtn"),
+        onClick: openVocabModal,
+      });
       return;
     }
     applyBulkEdit(nextBlocks, "history.applyGlossary");
@@ -378,6 +389,7 @@ export function SoundSubTab() {
             onClearSelection={clearBlockSelection}
             onInvertSelection={invertBlockSelection}
             onAddRow={addSegmentAfterActive}
+            glossaryRulesCount={glossaryRules.length}
             onApplyGlossary={applyGlossaryToSubtitles}
             onMergeSelected={mergeSelectedRows}
             onNudgeStart={nudgeStart}

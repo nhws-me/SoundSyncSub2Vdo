@@ -47,6 +47,28 @@ describe("glossary", () => {
     ]);
   });
 
+  it("matches English rules case-insensitively and preserves word boundaries", () => {
+    const parsed = parseGlossary(
+      "lawofkamma => LawOfKamma\nai => AI\nLawofKamma\neP.082 => EP.082",
+    );
+    expect(parsed.vocabTerms).toEqual(["LawOfKamma", "AI", "EP.082"]);
+
+    expect(
+      applyGlossaryReplacements(
+        "ดู lawofkamma กับ LawofKamma และ LAWOFKAMMA ใช้แอปlawofkammaได้",
+        parsed.rules,
+      ),
+    ).toBe("ดู LawOfKamma กับ LawOfKamma และ LawOfKamma ใช้แอปLawOfKammaได้");
+
+    expect(
+      applyGlossaryReplacements("he said email uses ai and ใช้aiช่วย", parsed.rules),
+    ).toBe("he said email uses AI and ใช้AIช่วย");
+
+    expect(applyGlossaryReplacements("ตอนep.082มาแล้ว", parsed.rules)).toBe(
+      "ตอนEP.082มาแล้ว",
+    );
+  });
+
   describe("applyGlossaryToBlocks", () => {
     const sampleBlocks: SubtitleBlock[] = [
       {

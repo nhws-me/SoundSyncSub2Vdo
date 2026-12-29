@@ -15,6 +15,17 @@ export interface ApplyGlossaryResult {
   replacedCount: number;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildGlossaryRuleRegex(wrong: string): RegExp {
+  const escaped = escapeRegExp(wrong);
+  const startGuard = /^[A-Za-z0-9_]/.test(wrong) ? "(?<![A-Za-z0-9_])" : "";
+  const endGuard = /[A-Za-z0-9_]$/.test(wrong) ? "(?![A-Za-z0-9_])" : "";
+  return new RegExp(`${startGuard}${escaped}${endGuard}`, "gi");
+}
+
 /**
  * Parse glossary text:
  * - Entries with `=>`, `->`, or `=` define auto-correct pairs (`wrong => right`).
@@ -23,6 +34,14 @@ export interface ApplyGlossaryResult {
 export function parseGlossary(raw: string): ParsedGlossary {
   const rules: GlossaryRule[] = [];
   const vocabTerms: string[] = [];
+  const seenVocab = new Set<string>();
+
+  const pushVocab = (term: string) => {
+    const key = term.toLowerCase();
+    if (seenVocab.has(key)) return;
+    seenVocab.add(key);
+    vocabTerms.push(term);
+  };
 
   for (const part of raw.replace(/\r\n?/g, "\n").split(/[\n,;]+/)) {
     const trimmed = part.trim();
@@ -34,20 +53,25 @@ export function parseGlossary(raw: string): ParsedGlossary {
       const right = match[2].trim();
       if (wrong && right) {
         rules.push({ wrong, right });
-        vocabTerms.push(right);
+        pushVocab(right);
       }
       continue;
     }
 
-    vocabTerms.push(trimmed);
+    pushVocab(trimmed);
   }
 
   // Apply longer source phrases first so shorter ones don't shadow them.
   rules.sort((a, b) => b.wrong.length - a.wrong.length);
-  return { rules, vocabTerms: [...new Set(vocabTerms)] };
+  return { rules, vocabTerms };
 }
 
-/** Replace all configured `wrong => right` terms in the transcript text. */
+/**
+ * Replace all configured `wrong => right` terms in the transcript text.
+ * Matching is case-insensitive, with ASCII word-boundary guards when `wrong`
+ * starts or ends with an ASCII word character (so e.g. `ai => AI` does not
+ * corrupt `said`).
+ */
 export function applyGlossaryReplacements(
   text: string,
   rules: GlossaryRule[],
@@ -55,7 +79,7 @@ export function applyGlossaryReplacements(
   let out = text;
   for (const { wrong, right } of rules) {
     if (!wrong) continue;
-    out = out.split(wrong).join(right);
+    out = out.replace(buildGlossaryRuleRegex(wrong), () => right);
   }
   return out;
 }
