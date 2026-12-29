@@ -6,6 +6,7 @@ import {
   formatPublishAtLocal,
   formatThaiDate,
   formatThaiDateTime,
+  getLeafFolderName,
   groupSubfolders,
   moveAutopilotItem,
   parseIsoDateToThaiParts,
@@ -184,5 +185,16 @@ describe("autopilot scan & queue helpers", () => {
     expect(summary.lastDoneItem?.title).toBe("EP.081");
     expect(summary.lastDoneDateThai).toBe("3 ม.ค. 2570");
     expect(summary.lastDoneDateTimeThai).toBe("3 ม.ค. 2570 19:00");
+  });
+
+  it("extracts leaf folder names from Windows and POSIX paths", () => {
+    expect(getLeafFolderName("C:\\OneDrive\\Podcast\\EP01-100")).toBe(
+      "EP01-100",
+    );
+    expect(getLeafFolderName("C:\\OneDrive\\Podcast\\EP01-100\\")).toBe(
+      "EP01-100",
+    );
+    expect(getLeafFolderName("/Users/name/Audio/Series A/")).toBe("Series A");
+    expect(getLeafFolderName("   ")).toBe("");
   });
 });

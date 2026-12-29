@@ -6,9 +6,9 @@ import {
   CheckCheck,
   Cloud,
   CloudUpload,
-  ExternalLink,
   Film,
   Loader2,
+  MoreVertical,
   RotateCcw,
 } from "lucide-react";
 import type { TitleRuleMode } from "../../lib/ambient/title";
@@ -38,7 +38,7 @@ const AP_TABLE_COLUMNS: readonly ResizableColumnDef[] = [
   { key: "transformedTitle", defaultWidth: 210, minWidth: 120, maxWidth: 1200 },
   { key: "status", defaultWidth: 112, minWidth: 80, maxWidth: 260 },
   { key: "schedule", defaultWidth: 142, minWidth: 96, maxWidth: 320 },
-  { key: "actions", defaultWidth: 128, minWidth: 92, maxWidth: 340 },
+  { key: "actions", defaultWidth: 96, minWidth: 72, maxWidth: 260 },
 ];
 
 const AP_TABLE_STORAGE_KEY = "soundsyncsub2vdo.tableCols.autopilot";
@@ -110,7 +110,7 @@ export function AutopilotQueueTable({
   const [tableFontPx, setTableFontPx] = useState<number>(
     loadAutopilotTableFontPx,
   );
-  const [openReuploadRel, setOpenReuploadRel] = useState<string | null>(null);
+  const [openMenuRel, setOpenMenuRel] = useState<string | null>(null);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const { getColStyle, getResizerProps } = useResizableColumns(
     AP_TABLE_STORAGE_KEY,
@@ -127,17 +127,17 @@ export function AutopilotQueueTable({
   }, [tableFontPx]);
 
   useEffect(() => {
-    if (!openReuploadRel) return;
+    if (!openMenuRel) return;
     const onPointerDown = (e: MouseEvent) => {
       if (
         menuWrapRef.current &&
         !menuWrapRef.current.contains(e.target as Node)
       ) {
-        setOpenReuploadRel(null);
+        setOpenMenuRel(null);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenReuploadRel(null);
+      if (e.key === "Escape") setOpenMenuRel(null);
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -145,7 +145,7 @@ export function AutopilotQueueTable({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [openReuploadRel]);
+  }, [openMenuRel]);
 
   const fontPct = Math.round((tableFontPx / AP_FONT_DEFAULT_PX) * 100);
   const handleFontDec = () =>
@@ -352,7 +352,7 @@ export function AutopilotQueueTable({
                   titleMode,
                   titleDelimiter,
                 );
-                const isMenuOpen = openReuploadRel === it.relPath;
+                const isMenuOpen = openMenuRel === it.relPath;
                 const rowClass = [
                   it.status === "done" ? "is-done" : "",
                   !it.included ? "is-excluded" : "",
@@ -448,84 +448,106 @@ export function AutopilotQueueTable({
                     </td>
                     <td className="ap-col-actions">
                       <div className="ap-row-actions">
-                        {it.status !== "done" && (
-                          <button
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => onMarkUpToHere(it.relPath)}
-                            title={t("autopilot.markUpToHereHint")}
-                          >
-                            <CheckCheck size={12} />{" "}
-                            {t("autopilot.markUpToHere")}
-                          </button>
-                        )}
-                        {it.status === "done" && (
-                          <div
-                            className="ap-reupload-wrap"
-                            ref={isMenuOpen ? menuWrapRef : undefined}
-                          >
-                            <button
-                              type="button"
-                              disabled={disabled}
-                              aria-expanded={isMenuOpen}
-                              aria-haspopup="menu"
-                              onClick={() =>
-                                setOpenReuploadRel((cur) =>
-                                  cur === it.relPath ? null : it.relPath,
-                                )
-                              }
-                              title={t("autopilot.reuploadHint")}
-                            >
-                              <RotateCcw size={12} />{" "}
-                              {t("autopilot.reuploadBtn")}
-                            </button>
-                            {isMenuOpen && (
-                              <div className="ap-reupload-menu" role="menu">
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenReuploadRel(null);
-                                    onReuploadItem(it.relPath, "upload-only");
-                                  }}
-                                >
-                                  {t("autopilot.reuploadUploadOnly")}
-                                </button>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenReuploadRel(null);
-                                    onReuploadItem(
-                                      it.relPath,
-                                      "rerender-and-upload",
-                                    );
-                                  }}
-                                >
-                                  {t("autopilot.reuploadRerender")}
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )}
                         {it.status === "failed" && (
                           <button
                             type="button"
+                            className="ap-ghost-icon-btn ap-ghost-retry-btn"
                             disabled={disabled}
                             onClick={() => onRetryOne(it.relPath)}
+                            title={t("autopilot.retryOne")}
+                            aria-label={t("autopilot.retryOne")}
                           >
-                            <RotateCcw size={12} /> {t("autopilot.retryOne")}
+                            <RotateCcw size={15} />
                           </button>
                         )}
                         {it.youtubeUrl && (
                           <button
                             type="button"
+                            className="ap-ghost-icon-btn ap-ghost-yt-btn"
                             onClick={() => void openUrl(it.youtubeUrl!)}
-                            title={it.youtubeUrl}
+                            title={`${t("autopilot.openYoutubeHint")} — ${it.youtubeUrl}`}
+                            aria-label={t("autopilot.openYoutubeHint")}
                           >
-                            <ExternalLink size={12} />
+                            <svg
+                              width={16}
+                              height={16}
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={1.75}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <rect x="2.5" y="5" width="19" height="14" rx="4" />
+                              <polygon points="10,9.5 15.5,12 10,14.5" />
+                            </svg>
                           </button>
                         )}
+                        <div
+                          className="ap-reupload-wrap"
+                          ref={isMenuOpen ? menuWrapRef : undefined}
+                        >
+                          <button
+                            type="button"
+                            className="ap-ghost-icon-btn"
+                            disabled={disabled}
+                            aria-expanded={isMenuOpen}
+                            aria-haspopup="menu"
+                            onClick={() =>
+                              setOpenMenuRel((cur) =>
+                                cur === it.relPath ? null : it.relPath,
+                              )
+                            }
+                            title={t("autopilot.moreActionsHint")}
+                            aria-label={t("autopilot.moreActionsHint")}
+                          >
+                            <MoreVertical size={16} />
+                          </button>
+                          {isMenuOpen && (
+                            <div className="ap-reupload-menu" role="menu">
+                              {it.status === "done" ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenMenuRel(null);
+                                      onReuploadItem(it.relPath, "upload-only");
+                                    }}
+                                  >
+                                    {t("autopilot.reuploadUploadOnly")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenMenuRel(null);
+                                      onReuploadItem(
+                                        it.relPath,
+                                        "rerender-and-upload",
+                                      );
+                                    }}
+                                  >
+                                    {t("autopilot.reuploadRerender")}
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenMenuRel(null);
+                                    onMarkUpToHere(it.relPath);
+                                  }}
+                                >
+                                  <CheckCheck size={14} />{" "}
+                                  {t("autopilot.markUpToHereFull")}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </td>
                   </tr>

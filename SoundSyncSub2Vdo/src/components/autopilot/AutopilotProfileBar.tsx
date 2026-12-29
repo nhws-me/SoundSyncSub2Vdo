@@ -96,145 +96,145 @@ export function AutopilotProfileBar({
       role="region"
       aria-label={t("autopilot.profileBarLabel")}
     >
-      <div className="ap-profile-bar-left">
-        <span className="ap-profile-bar-title">
-          <Briefcase size={14} />
-          <span>{t("autopilot.profileBarLabel")}</span>
+      <div className="ap-profile-select-row">
+        <span
+          className="ap-profile-bar-title"
+          title={t("autopilot.profileBarLabel")}
+        >
+          <Briefcase size={15} />
         </span>
 
-        {profiles.length === 0 ? (
-          <span className="ap-profile-empty">
-            {t("autopilot.profileEmptyHint")}
-          </span>
-        ) : (
-          <div className="ap-profile-pills" role="tablist">
-            {profiles.map((p) => {
-              const isActive = p.id === activeProfileId;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`ap-profile-pill${isActive ? " is-active" : ""}`}
-                  disabled={locked}
-                  title={
-                    running
-                      ? t("autopilot.profileLockedHint")
-                      : p.folderPath || p.name
-                  }
-                  onClick={() => {
-                    cancelMode();
-                    onSwitchProfile(p.id);
-                  }}
-                >
-                  <span className="ap-profile-pill-name">{p.name}</span>
-                </button>
-              );
+        <select
+          className="ap-profile-select"
+          aria-label={t("autopilot.profileBarLabel")}
+          value={activeProfileId ?? ""}
+          disabled={locked || profiles.length === 0}
+          title={
+            running
+              ? t("autopilot.profileLockedHint")
+              : activeProfile?.folderPath || t("autopilot.profileBarLabel")
+          }
+          onChange={(e) => {
+            const id = e.target.value;
+            if (!id) return;
+            cancelMode();
+            onSwitchProfile(id);
+          }}
+        >
+          {profiles.length === 0 ? (
+            <option value="">{t("autopilot.profileSelectPlaceholder")}</option>
+          ) : (
+            profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))
+          )}
+        </select>
+
+        <div className="ap-profile-bar-actions">
+          <button
+            type="button"
+            className="ap-profile-icon-btn"
+            disabled={locked}
+            title={t("autopilot.profileNewHint")}
+            aria-label={t("autopilot.profileNewBtn")}
+            onClick={beginCreate}
+          >
+            <Plus size={14} />
+          </button>
+          {activeProfile && (
+            <>
+              <button
+                type="button"
+                className="ap-profile-icon-btn"
+                disabled={locked}
+                title={t("autopilot.profileRenameBtn")}
+                aria-label={t("autopilot.profileRenameBtn")}
+                onClick={beginRename}
+              >
+                <Pencil size={13} />
+              </button>
+              <button
+                type="button"
+                className="ap-profile-icon-btn ap-profile-del-btn"
+                disabled={locked}
+                title={t("autopilot.profileDeleteBtn")}
+                aria-label={t("autopilot.profileDeleteBtn")}
+                onClick={() => setMode("confirm-delete")}
+              >
+                <Trash2 size={13} />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {running && (
+        <span className="ap-badge ap-badge-warn ap-profile-lock-badge">
+          <Lock size={12} /> {t("autopilot.profileLockedBadge")}
+        </span>
+      )}
+
+      {(mode === "creating" || mode === "renaming") && (
+        <div className="ap-profile-inline-form">
+          <input
+            type="text"
+            className="ap-profile-name-input"
+            value={draftName}
+            placeholder={t("autopilot.profileNamePh")}
+            autoFocus
+            disabled={locked}
+            onChange={(e) => setDraftName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") submitName();
+              if (e.key === "Escape") cancelMode();
+            }}
+          />
+          <button
+            type="button"
+            className="primary ap-profile-icon-btn"
+            disabled={locked || !draftName.trim()}
+            title={t("autopilot.profileConfirmBtn")}
+            onClick={submitName}
+          >
+            <Check size={14} />
+          </button>
+          <button
+            type="button"
+            className="ap-profile-icon-btn"
+            title={t("autopilot.profileCancelBtn")}
+            onClick={cancelMode}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {mode === "confirm-delete" && activeProfile && (
+        <div className="ap-profile-inline-form">
+          <span className="ap-profile-delete-ask">
+            {t("autopilot.profileDeleteConfirm", {
+              name: activeProfile.name,
             })}
-          </div>
-        )}
-      </div>
-
-      <div className="ap-profile-bar-actions">
-        {running && (
-          <span className="ap-badge ap-badge-warn">
-            <Lock size={11} /> {t("autopilot.profileLockedBadge")}
           </span>
-        )}
-
-        {mode === "creating" || mode === "renaming" ? (
-          <div className="ap-profile-inline-form">
-            <input
-              type="text"
-              className="ap-profile-name-input"
-              value={draftName}
-              placeholder={t("autopilot.profileNamePh")}
-              autoFocus
-              disabled={locked}
-              onChange={(e) => setDraftName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") submitName();
-                if (e.key === "Escape") cancelMode();
-              }}
-            />
-            <button
-              type="button"
-              className="primary ap-profile-icon-btn"
-              disabled={locked || !draftName.trim()}
-              title={t("autopilot.profileConfirmBtn")}
-              onClick={submitName}
-            >
-              <Check size={13} />
-            </button>
-            <button
-              type="button"
-              className="ap-profile-icon-btn"
-              title={t("autopilot.profileCancelBtn")}
-              onClick={cancelMode}
-            >
-              <X size={13} />
-            </button>
-          </div>
-        ) : mode === "confirm-delete" && activeProfile ? (
-          <div className="ap-profile-inline-form">
-            <span className="ap-profile-delete-ask">
-              {t("autopilot.profileDeleteConfirm", {
-                name: activeProfile.name,
-              })}
-            </span>
-            <button
-              type="button"
-              className="danger ap-profile-btn"
-              disabled={locked}
-              onClick={confirmDelete}
-            >
-              {t("autopilot.profileDeleteYes")}
-            </button>
-            <button
-              type="button"
-              className="ap-profile-btn"
-              onClick={cancelMode}
-            >
-              {t("autopilot.profileCancelBtn")}
-            </button>
-          </div>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="ap-profile-btn"
-              disabled={locked}
-              title={t("autopilot.profileNewHint")}
-              onClick={beginCreate}
-            >
-              <Plus size={13} /> {t("autopilot.profileNewBtn")}
-            </button>
-            {activeProfile && (
-              <>
-                <button
-                  type="button"
-                  className="ap-profile-icon-btn"
-                  disabled={locked}
-                  title={t("autopilot.profileRenameBtn")}
-                  onClick={beginRename}
-                >
-                  <Pencil size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="ap-profile-icon-btn ap-profile-del-btn"
-                  disabled={locked}
-                  title={t("autopilot.profileDeleteBtn")}
-                  onClick={() => setMode("confirm-delete")}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </>
-            )}
-          </>
-        )}
-      </div>
+          <button
+            type="button"
+            className="danger ap-profile-btn"
+            disabled={locked}
+            onClick={confirmDelete}
+          >
+            {t("autopilot.profileDeleteYes")}
+          </button>
+          <button
+            type="button"
+            className="ap-profile-btn"
+            onClick={cancelMode}
+          >
+            {t("autopilot.profileCancelBtn")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

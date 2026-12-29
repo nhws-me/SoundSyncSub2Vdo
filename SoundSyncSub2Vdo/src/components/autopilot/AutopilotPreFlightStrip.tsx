@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Image as ImageIcon,
 } from "lucide-react";
 import { formatEpisodeTitle, type TitleRuleMode } from "../../lib/ambient/title";
@@ -21,6 +23,10 @@ export interface AutopilotPreFlightStripProps {
   running: boolean;
   /** Callback to switch back to VideoTab. */
   onBackToVideoTab?: () => void;
+  /** Whether the collapsible card body is expanded. */
+  open?: boolean;
+  /** Toggle card collapse state. */
+  onToggle?: () => void;
 }
 
 const TITLE_MODE_KEY: Record<TitleRuleMode, string> = {
@@ -62,6 +68,8 @@ export function AutopilotPreFlightStrip({
   items,
   running,
   onBackToVideoTab,
+  open = true,
+  onToggle,
 }: AutopilotPreFlightStripProps) {
   const t = useT();
   const [thumbFailed, setThumbFailed] = useState(false);
@@ -163,14 +171,21 @@ export function AutopilotPreFlightStrip({
       aria-label={t("autopilot.preflightTitle")}
     >
       <div className="ap-preflight-head">
-        <span className="ap-preflight-title">
+        <button
+          type="button"
+          className="ap-card-collapse-btn ap-preflight-title"
+          aria-expanded={open}
+          title={t("autopilot.collapseCardHint")}
+          onClick={onToggle}
+        >
+          {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
           {hasCriticalWarning ? (
-            <AlertTriangle size={14} className="ap-preflight-warn-icon" />
+            <AlertTriangle size={15} className="ap-preflight-warn-icon" />
           ) : (
-            <CheckCircle2 size={14} className="ap-preflight-ok-icon" />
+            <CheckCircle2 size={15} className="ap-preflight-ok-icon" />
           )}
-          {t("autopilot.preflightTitle")}
-        </span>
+          <span>{t("autopilot.preflightTitle")}</span>
+        </button>
         {onBackToVideoTab && (
           <button
             type="button"
@@ -178,81 +193,90 @@ export function AutopilotPreFlightStrip({
             disabled={running}
             onClick={onBackToVideoTab}
           >
-            <ArrowLeft size={12} /> {t("autopilot.preflightEditVideoBtn")}
+            <ArrowLeft size={13} /> {t("autopilot.preflightEditVideoBtn")}
           </button>
         )}
       </div>
 
-      <div className="ap-preflight-body">
-        <div
-          className="ap-preflight-thumb"
-          title={coverPath || t("autopilot.preflightPhotosMissing")}
-        >
-          {thumbSrc ? (
-            <img
-              src={thumbSrc}
-              alt={t("autopilot.preflightThumbAlt")}
-              onError={() => setThumbFailed(true)}
-            />
-          ) : (
-            <ImageIcon size={18} className="ap-preflight-thumb-fallback" />
-          )}
-        </div>
+      {open && (
+        <>
+          <div className="ap-preflight-body">
+            <div
+              className="ap-preflight-thumb"
+              title={coverPath || t("autopilot.preflightPhotosMissing")}
+            >
+              {thumbSrc ? (
+                <img
+                  src={thumbSrc}
+                  alt={t("autopilot.preflightThumbAlt")}
+                  onError={() => setThumbFailed(true)}
+                />
+              ) : (
+                <ImageIcon size={18} className="ap-preflight-thumb-fallback" />
+              )}
+            </div>
 
-        <dl className="ap-preflight-rows">
-          <div className="ap-preflight-row">
-            <dt>{t("autopilot.preflightLabelPhotos")}</dt>
-            <dd className={missingPhotos ? "is-err" : undefined} title={photoValueText}>
-              {photoValueText}
-            </dd>
+            <dl className="ap-preflight-rows">
+              <div className="ap-preflight-row">
+                <dt>{t("autopilot.preflightLabelPhotos")}</dt>
+                <dd
+                  className={missingPhotos ? "is-err" : undefined}
+                  title={photoValueText}
+                >
+                  {photoValueText}
+                </dd>
+              </div>
+              <div className="ap-preflight-row">
+                <dt>{t("autopilot.preflightLabelRatios")}</dt>
+                <dd className={missingRatios ? "is-err" : undefined}>
+                  {missingRatios
+                    ? t("autopilot.preflightRatiosMissing")
+                    : enabledRatios.join(", ")}
+                </dd>
+              </div>
+              <div className="ap-preflight-row">
+                <dt>{t("autopilot.preflightLabelSubtitle")}</dt>
+                <dd title={subtitleLabel}>{subtitleLabel}</dd>
+              </div>
+              <div
+                className="ap-preflight-row"
+                title={`${titleRuleLabel}: ${rawExample} → ${transformedExample}`}
+              >
+                <dt>{t("autopilot.preflightLabelExample")}</dt>
+                <dd className="ap-preflight-example">
+                  <span className="ap-preflight-raw">{rawExample}</span>
+                  <span className="ap-preflight-arrow">→</span>
+                  <strong className="ap-preflight-after">
+                    {transformedExample}
+                  </strong>
+                </dd>
+              </div>
+            </dl>
           </div>
-          <div className="ap-preflight-row">
-            <dt>{t("autopilot.preflightLabelRatios")}</dt>
-            <dd className={missingRatios ? "is-err" : undefined}>
-              {missingRatios
-                ? t("autopilot.preflightRatiosMissing")
-                : enabledRatios.join(", ")}
-            </dd>
-          </div>
-          <div className="ap-preflight-row">
-            <dt>{t("autopilot.preflightLabelSubtitle")}</dt>
-            <dd title={subtitleLabel}>{subtitleLabel}</dd>
-          </div>
-          <div
-            className="ap-preflight-row"
-            title={`${titleRuleLabel}: ${rawExample} → ${transformedExample}`}
-          >
-            <dt>{t("autopilot.preflightLabelExample")}</dt>
-            <dd className="ap-preflight-example">
-              <span className="ap-preflight-raw">{rawExample}</span>
-              <span className="ap-preflight-arrow">→</span>
-              <strong className="ap-preflight-after">{transformedExample}</strong>
-            </dd>
-          </div>
-        </dl>
-      </div>
 
-      {(missingPhotos || missingRatios || multiRatioWarning) && (
-        <div className="ap-preflight-warnings">
-          {missingPhotos && (
-            <div className="ap-preflight-warning is-err">
-              <AlertTriangle size={12} /> {t("autopilot.needPhotosToast")}
+          {(missingPhotos || missingRatios || multiRatioWarning) && (
+            <div className="ap-preflight-warnings">
+              {missingPhotos && (
+                <div className="ap-preflight-warning is-err">
+                  <AlertTriangle size={13} /> {t("autopilot.needPhotosToast")}
+                </div>
+              )}
+              {missingRatios && (
+                <div className="ap-preflight-warning is-err">
+                  <AlertTriangle size={13} /> {t("autopilot.needRatioToast")}
+                </div>
+              )}
+              {multiRatioWarning && (
+                <div className="ap-preflight-warning is-warn">
+                  <AlertTriangle size={13} />
+                  {t("autopilot.preflightMultiRatioWarn", {
+                    count: enabledRatios.length,
+                  })}
+                </div>
+              )}
             </div>
           )}
-          {missingRatios && (
-            <div className="ap-preflight-warning is-err">
-              <AlertTriangle size={12} /> {t("autopilot.needRatioToast")}
-            </div>
-          )}
-          {multiRatioWarning && (
-            <div className="ap-preflight-warning is-warn">
-              <AlertTriangle size={12} />
-              {t("autopilot.preflightMultiRatioWarn", {
-                count: enabledRatios.length,
-              })}
-            </div>
-          )}
-        </div>
+        </>
       )}
     </section>
   );

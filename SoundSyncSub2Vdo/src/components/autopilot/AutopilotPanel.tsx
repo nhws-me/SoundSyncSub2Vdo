@@ -1,6 +1,10 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { openPath } from "@tauri-apps/plugin-opener";
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
   FolderOpen,
   FolderOutput,
   Loader2,
@@ -12,7 +16,10 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { formatThaiDateTime } from "../../lib/autopilot/scan";
+import {
+  formatThaiDateTime,
+  getLeafFolderName,
+} from "../../lib/autopilot/scan";
 import type { AutopilotState } from "../../lib/autopilot/types";
 import { useAppStore } from "../../state/store";
 import { useT } from "../../state/useT";
@@ -34,6 +41,34 @@ export interface AutopilotPanelProps {
   onBackToVideoTab?: () => void;
 }
 
+type SidebarCardKey = "folders" | "preflight" | "schedule" | "youtube";
+type SidebarCardOpenState = Record<SidebarCardKey, boolean>;
+
+const AP_CARD_OPEN_KEY = "soundsyncsub2vdo.autopilot.cardOpen";
+const DEFAULT_CARD_OPEN: SidebarCardOpenState = {
+  folders: true,
+  preflight: true,
+  schedule: true,
+  youtube: true,
+};
+
+function loadCardOpenState(): SidebarCardOpenState {
+  try {
+    const raw = window.localStorage.getItem(AP_CARD_OPEN_KEY);
+    if (!raw) return DEFAULT_CARD_OPEN;
+    const parsed = JSON.parse(raw) as Partial<SidebarCardOpenState>;
+    return {
+      folders: typeof parsed.folders === "boolean" ? parsed.folders : true,
+      preflight:
+        typeof parsed.preflight === "boolean" ? parsed.preflight : true,
+      schedule: typeof parsed.schedule === "boolean" ? parsed.schedule : true,
+      youtube: typeof parsed.youtube === "boolean" ? parsed.youtube : true,
+    };
+  } catch {
+    return DEFAULT_CARD_OPEN;
+  }
+}
+
 export function AutopilotPanel({
   initialFolder,
   standalone = false,
@@ -42,8 +77,21 @@ export function AutopilotPanel({
 }: AutopilotPanelProps) {
   const t = useT();
   const [preFlightConfirmed, setPreFlightConfirmed] = useState(false);
+  const [cardOpen, setCardOpen] =
+    useState<SidebarCardOpenState>(loadCardOpenState);
   const { rightOpen, rightWidth, startResizeRight } =
     useAutopilotSidebarResize();
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(AP_CARD_OPEN_KEY, JSON.stringify(cardOpen));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cardOpen]);
+
+  const toggleCard = (key: SidebarCardKey) =>
+    setCardOpen((prev) => ({ ...prev, [key]: !prev[key] }));
   const ctrl = useAutopilotController({ initialFolder, onStateUpdated });
   const videoOutDir = useAppStore((s) => s.videoOutDir);
   const videoPhotoPath = useAppStore((s) => s.videoPhotoPath);
@@ -55,6 +103,8 @@ export function AutopilotPanel({
   const videoTitleDelimiter = useAppStore((s) => s.videoTitleDelimiter);
   const { state, summary, lockCheck } = ctrl;
   const effectiveOutDir = ctrl.outputDir.trim() || videoOutDir.trim();
+  const sourceLeafName = getLeafFolderName(ctrl.folder);
+  const outputLeafName = getLeafFolderName(effectiveOutDir);
   const hasPhotos = videoPhotoPaths.length > 0 || Boolean(videoPhotoPath);
   const hasAnyRatio = videoUse16x9 || videoUse1x1 || videoUse9x16;
   const hasCriticalWarning = !hasPhotos || !hasAnyRatio;
@@ -74,21 +124,6 @@ export function AutopilotPanel({
 
   return (
     <div className={`ap-panel${standalone ? " ap-panel-standalone" : ""}`}>
-      <AutopilotProfileBar
-        profiles={ctrl.profiles}
-        activeProfileId={ctrl.activeProfileId}
-        folder={ctrl.folder}
-        running={ctrl.running}
-        scanning={ctrl.scanning}
-        onCreateProfile={ctrl.createProfile}
-        onSwitchProfile={(id) => {
-          setPreFlightConfirmed(false);
-          void ctrl.switchProfile(id);
-        }}
-        onRenameProfile={ctrl.renameProfile}
-        onDeleteProfile={ctrl.deleteProfile}
-      />
-
       {/* Full-width Alerts (only rendered when active) */}
       {(lockCheck.isLockedByOther && lockCheck.lock && !ctrl.running) ||
       (lockCheck.state === "stale" && lockCheck.lock && !ctrl.running) ||
@@ -233,98 +268,208 @@ export function AutopilotPanel({
           <span className="sermon-resizer-grip" aria-hidden="true" />
         </div>
 
-        {/* Right Sidebar: Folders, Pre-Flight Card, Schedule, YouTube & Action Footer */}
+        {/* Right Sidebar: Profile Dropdown, Folders, Pre-Flight Card, Schedule, YouTube & Action Footer */}
         <aside
           className="ap-sidebar-right"
           style={rightOpen ? undefined : { display: "none" }}
         >
           <div className="ap-sidebar-scroll">
+            <AutopilotProfileBar
+              profiles={ctrl.profiles}
+              activeProfileId={ctrl.activeProfileId}
+              folder={ctrl.folder}
+              running={ctrl.running}
+              scanning={ctrl.scanning}
+              onCreateProfile={ctrl.createProfile}
+              onSwitchProfile={(id) => {
+                setPreFlightConfirmed(false);
+                void ctrl.switchProfile(id);
+              }}
+              onRenameProfile={ctrl.renameProfile}
+              onDeleteProfile={ctrl.deleteProfile}
+            />
+
             <div className="ap-card ap-folders-card">
-              <div className="ap-folder-bar">
+              <div className="ap-card-head">
                 <button
                   type="button"
-                  disabled={ctrl.running || ctrl.scanning}
-                  onClick={() => void ctrl.pickFolder()}
+                  className="ap-card-collapse-btn ap-card-title"
+                  aria-expanded={cardOpen.folders}
+                  title={t("autopilot.collapseCardHint")}
+                  onClick={() => toggleCard("folders")}
                 >
-                  <FolderOpen size={14} /> {t("autopilot.pickFolder")}
-                </button>
-                <label className="ap-check-inline">
-                  <input
-                    type="checkbox"
-                    checked={state.recursive}
-                    disabled={ctrl.running || ctrl.scanning}
-                    onChange={(e) => ctrl.toggleRecursive(e.target.checked)}
-                  />
-                  {t("autopilot.recursive")}
-                </label>
-                <button
-                  type="button"
-                  disabled={!ctrl.folder || ctrl.running || ctrl.scanning}
-                  onClick={ctrl.rescan}
-                >
-                  {ctrl.scanning ? (
-                    <Loader2 size={13} className="spin" />
+                  {cardOpen.folders ? (
+                    <ChevronDown size={15} />
                   ) : (
-                    <RefreshCw size={13} />
-                  )}{" "}
-                  {t("autopilot.rescan")}
+                    <ChevronRight size={15} />
+                  )}
+                  <FolderOpen size={15} />
+                  <span>{t("autopilot.foldersCardTitle")}</span>
                 </button>
-                {ctrl.folder && (
-                  <span
-                    className={`ap-badge${ctrl.hasSavedFile ? " ap-badge-ok" : ""}`}
-                  >
-                    {ctrl.hasSavedFile
-                      ? t("autopilot.stateLoaded")
-                      : t("autopilot.stateNew")}
-                  </span>
-                )}
-              </div>
-              <div className="ap-folder-path" title={ctrl.folder}>
-                {ctrl.folder || t("autopilot.noFolder")}
               </div>
 
-              <div className="ap-folder-bar ap-output-row">
-                <button
-                  type="button"
-                  disabled={ctrl.running}
-                  onClick={() => void ctrl.pickOutputDir()}
-                  title={t("autopilot.outputDirHint")}
-                >
-                  <FolderOutput size={14} /> {t("autopilot.pickOutputDir")}
-                </button>
-                {ctrl.outputDir ? (
-                  <button
-                    type="button"
-                    disabled={ctrl.running}
-                    onClick={ctrl.clearOutputDir}
-                    title={t("autopilot.outputDirResetHint")}
-                  >
-                    <X size={12} /> {t("autopilot.outputDirReset")}
-                  </button>
-                ) : videoOutDir.trim() ? (
-                  <span className="ap-badge">
-                    {t("autopilot.outputDirFromVideoTab")}
-                  </span>
-                ) : null}
-                <span className="ap-hint">
-                  {t("autopilot.outputDirLocalOnly")}
-                </span>
-              </div>
-              <div
-                className="ap-folder-path"
-                title={effectiveOutDir || t("autopilot.outputDirSameAsSource")}
-              >
-                {effectiveOutDir || t("autopilot.outputDirSameAsSource")}
-              </div>
+              {cardOpen.folders && (
+                <div className="ap-folder-blocks">
+                  {/* Block 1: Source Folder (Audio + .srt) */}
+                  <div className="ap-folder-block">
+                    <div className="ap-folder-block-head">
+                      <span className="ap-folder-block-label">
+                        <FolderOpen size={13} />
+                        <span>{t("autopilot.sourceFolderLabel")}</span>
+                      </span>
+                      {ctrl.folder && (
+                        <span
+                          className={`ap-badge${ctrl.hasSavedFile ? " ap-badge-ok" : ""}`}
+                          title={
+                            ctrl.hasSavedFile
+                              ? t("autopilot.stateLoaded")
+                              : t("autopilot.stateNew")
+                          }
+                        >
+                          {ctrl.hasSavedFile
+                            ? t("autopilot.stateLoadedShort")
+                            : t("autopilot.stateNewShort")}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="ap-folder-block-main">
+                      <button
+                        type="button"
+                        className={`ap-folder-leaf-btn${sourceLeafName ? "" : " is-empty"}`}
+                        disabled={ctrl.running || ctrl.scanning}
+                        title={
+                          ctrl.folder
+                            ? `${ctrl.folder}\n${t("autopilot.pickFolderShortHint")}`
+                            : t("autopilot.noFolder")
+                        }
+                        onClick={() => void ctrl.pickFolder()}
+                      >
+                        {sourceLeafName || t("autopilot.pickFolder")}
+                      </button>
+                      {ctrl.folder && (
+                        <button
+                          type="button"
+                          className="ap-ghost-icon-btn"
+                          title={t("autopilot.openInExplorerHint")}
+                          aria-label={t("autopilot.openInExplorerHint")}
+                          onClick={() => void openPath(ctrl.folder)}
+                        >
+                          <ExternalLink size={15} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="ap-folder-block-actions">
+                      <button
+                        type="button"
+                        disabled={!ctrl.folder || ctrl.running || ctrl.scanning}
+                        onClick={ctrl.rescan}
+                      >
+                        {ctrl.scanning ? (
+                          <Loader2 size={14} className="spin" />
+                        ) : (
+                          <RefreshCw size={14} />
+                        )}{" "}
+                        {t("autopilot.rescan")}
+                      </button>
+                      <label className="ap-check-inline">
+                        <input
+                          type="checkbox"
+                          checked={state.recursive}
+                          disabled={ctrl.running || ctrl.scanning}
+                          onChange={(e) =>
+                            ctrl.toggleRecursive(e.target.checked)
+                          }
+                        />
+                        {t("autopilot.recursive")}
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Block 2: Output Folder (.mp4) */}
+                  <div className="ap-folder-block">
+                    <div className="ap-folder-block-head">
+                      <span className="ap-folder-block-label">
+                        <FolderOutput size={13} />
+                        <span>{t("autopilot.outputFolderLabel")}</span>
+                      </span>
+                      {ctrl.outputDir ? (
+                        <span
+                          className="ap-badge ap-badge-accent"
+                          title={t("autopilot.outputDirLocalOnly")}
+                        >
+                          {t("autopilot.outputDirBadgeLocal")}
+                        </span>
+                      ) : videoOutDir.trim() ? (
+                        <span
+                          className="ap-badge"
+                          title={t("autopilot.outputDirFromVideoTab")}
+                        >
+                          {t("autopilot.outputDirBadgeVideoTab")}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="ap-folder-block-main">
+                      <button
+                        type="button"
+                        className={`ap-folder-leaf-btn${outputLeafName ? "" : " is-empty"}`}
+                        disabled={ctrl.running}
+                        title={
+                          effectiveOutDir
+                            ? `${effectiveOutDir}\n${t("autopilot.outputDirHint")}`
+                            : t("autopilot.outputDirSameAsSource")
+                        }
+                        onClick={() => void ctrl.pickOutputDir()}
+                      >
+                        {outputLeafName || t("autopilot.outputDirSameAsSource")}
+                      </button>
+                      {effectiveOutDir && (
+                        <button
+                          type="button"
+                          className="ap-ghost-icon-btn"
+                          title={t("autopilot.openInExplorerHint")}
+                          aria-label={t("autopilot.openInExplorerHint")}
+                          onClick={() => void openPath(effectiveOutDir)}
+                        >
+                          <ExternalLink size={15} />
+                        </button>
+                      )}
+                    </div>
+
+                    {ctrl.outputDir && (
+                      <div className="ap-folder-block-actions">
+                        <button
+                          type="button"
+                          disabled={ctrl.running}
+                          onClick={ctrl.clearOutputDir}
+                          title={t("autopilot.outputDirResetHint")}
+                        >
+                          <X size={13} /> {t("autopilot.outputDirReset")}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             <AutopilotPreFlightStrip
               items={state.items}
               running={ctrl.running}
               onBackToVideoTab={onBackToVideoTab}
+              open={cardOpen.preflight}
+              onToggle={() => toggleCard("preflight")}
             />
 
-            <AutopilotConfigCards ctrl={ctrl} />
+            <AutopilotConfigCards
+              ctrl={ctrl}
+              scheduleOpen={cardOpen.schedule}
+              onToggleSchedule={() => toggleCard("schedule")}
+              youtubeOpen={cardOpen.youtube}
+              onToggleYoutube={() => toggleCard("youtube")}
+            />
           </div>
 
           {/* Action Card pinned to bottom of right sidebar */}

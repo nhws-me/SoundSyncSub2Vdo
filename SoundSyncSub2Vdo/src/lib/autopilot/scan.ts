@@ -247,6 +247,17 @@ export function formatThaiDate(
 }
 
 /**
+ * Extract the last folder name from a Windows or POSIX path, ignoring trailing
+ * slashes (e.g. `"C:\\Media\\Dhamma\\"` → `"Dhamma"`). Returns `""` when empty.
+ */
+export function getLeafFolderName(path: string): string {
+  const cleaned = path.trim().replace(/[\\/]+$/, "");
+  if (!cleaned) return "";
+  const parts = cleaned.split(/[\\/]/);
+  return parts[parts.length - 1] || cleaned;
+}
+
+/**
  * Format an ISO-8601 timestamp into Thai Buddhist Era short-month date + time
  * (e.g. `"4 ม.ค. 2570 19:00"`). Returns `""` when missing.
  */
