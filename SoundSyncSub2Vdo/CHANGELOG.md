@@ -8,6 +8,17 @@ The version lives in `package.json` and is propagated to `src-tauri/Cargo.toml` 
 
 ## [Unreleased]
 
+### Added
+- **Auto-space Thai/EN/number boundaries (T-184)** — Pure helpers (`addThaiInlineSpacing`, `applyThaiInlineSpacingToBlocks`) insert single spaces between Thai text and adjacent English words/numbers while preserving compound tokens (`EP.082`, `2,500`, `19:00`, `UTF-8`, `3.14`); applied after transcription/alignment in both `Media>txt&srt` and `txt>srt`.
+
+### Changed
+- **Autopilot folder card redesign (T-181)** — Split source and output folder cards with bold clickable leaf names, full-path tooltips, Explorer open buttons (`opener:allow-open-path`), and concise status badges.
+- **Glossary button & quick-add modal (T-182)** — Shows active `wrong => right` rule count, opens `AlignVocabModal` when empty or on 0 matches, adds `[คำผิด] → [คำถูก]` quick-add inputs, and shares vocabulary rules with `txt>srt`.
+- **`Media>txt&srt` end-timing toggle parity (T-183)** — Uses `applyAlignEndTiming` so `Media>txt&srt` respects the `"ชนถัดไป"` / `"พอดีคำพูด"` toggle in both single-file and batch modes.
+
+### Fixed
+- **Case-insensitive English glossary matching (T-185)** — Matches `wrong => right` rules case-insensitively with ASCII word-boundary guards (avoiding partial matches inside unrelated words like `said` / `email`), deduplicates `vocabTerms` case-insensitively, and keeps `$` safe in replacements.
+
 ## [2.3.0] — 2026-12-28
 
 ### Added
@@ -24,8 +35,6 @@ The version lives in `package.json` and is propagated to `src-tauri/Cargo.toml` 
 ## [2.2.0] — 2026-12-27
 
 ## [2.1.0] — 2026-12-27
-
-## [2.1.0] — 2026-12-24
 
 ## [2.0.0] — 2026-12-21
 

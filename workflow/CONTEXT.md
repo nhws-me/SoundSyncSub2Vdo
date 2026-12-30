@@ -3,8 +3,8 @@
 ## Project
 
 - **Name:** SoundSyncSub2Vdo (`ws:nhws studio` / `SoundSyncSub2Vdo/` app folder)
-- **Version:** `2.0.0` (`package.json` is the single source of truth; `bun run version <major|minor|patch|x.y.z>` mirrors it into `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `SoundSyncSub2Vdo/CHANGELOG.md`; Vite injects `__APP_VERSION__`).
-- **Purpose:** Desktop app for generating, aligning, editing, and exporting SRT/TXT subtitles from audio/video, exporting audio clips, rendering ambient/lyric videos, and uploading to YouTube.
+- **Version:** `2.3.0` (`package.json` is the single source of truth; `bun run version <major|minor|patch|x.y.z>` mirrors it into `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `SoundSyncSub2Vdo/CHANGELOG.md`; Vite injects `__APP_VERSION__`).
+- **Purpose:** Desktop app for generating, aligning, editing, and exporting SRT/TXT subtitles (with glossary rules & Thai/EN/number auto-spacing), exporting audio clips, rendering ambient/lyric videos (unified lyrics/subtitle modes & batch Cover export), and running Autopilot render→upload workflows to YouTube.
 
 ## Tech Stack
 
