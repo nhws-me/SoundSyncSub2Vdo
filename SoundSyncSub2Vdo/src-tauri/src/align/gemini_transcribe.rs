@@ -60,11 +60,7 @@ pub async fn gemini_transcribe_1(
             media_path.clone()
         };
 
-        let vocab_json = serde_json::to_string(&vocabulary)
-            .map_err(|e| format!("failed to serialize vocabulary: {e}"))?;
         let silences = detect_audio_silences(&upload_path);
-        let silences_json =
-            serde_json::to_string(&silences).unwrap_or_else(|_| "[]".to_string());
 
         let total_dur = audio::ffprobe_duration(&upload_path).unwrap_or(0.0);
         let chunk_spans = plan_audio_chunks(total_dur, &silences, 840.0);
@@ -109,9 +105,6 @@ pub async fn gemini_transcribe_1(
                 }));
             }
         }
-        let chunks_json = serde_json::to_string(&chunk_entries)
-            .map_err(|e| format!("failed to serialize chunks: {e}"))?;
-
         let ctc_wav = tmp_dir.join("ctc_16k.wav");
         let mut cmd = Command::new(audio::resolve_bin("ffmpeg"));
         crate::no_window(&mut cmd);
@@ -136,21 +129,30 @@ pub async fn gemini_transcribe_1(
             _ => String::new(),
         };
 
+        let script_path = tmp_dir.join("gemini_transcribe_script.py");
+        std::fs::write(&script_path, GEMINI_TRANSCRIBE_SCRIPT)
+            .map_err(|e| format!("failed to write gemini_transcribe_script.py: {e}"))?;
+        let job_path = tmp_dir.join("job.json");
+        let job_payload = serde_json::json!({
+            "chunks": chunk_entries,
+            "api_key": api_key.trim(),
+            "vocabulary": vocabulary,
+            "language": language.trim(),
+            "silences": silences,
+            "ctc_wav_path": ctc_wav_str,
+        });
+        let job_bytes = serde_json::to_vec(&job_payload)
+            .map_err(|e| format!("failed to serialize gemini job payload: {e}"))?;
+        std::fs::write(&job_path, job_bytes)
+            .map_err(|e| format!("failed to write gemini job payload: {e}"))?;
+
         let mut cmd = Command::new(&py);
         crate::no_window(&mut cmd);
         let mut child = cmd
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
-            .args([
-                "-c",
-                GEMINI_TRANSCRIBE_SCRIPT,
-                &chunks_json,
-                api_key.trim(),
-                &vocab_json,
-                language.trim(),
-                &silences_json,
-                &ctc_wav_str,
-            ])
+            .arg(&script_path)
+            .arg(&job_path)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

@@ -1,11 +1,15 @@
 import json, mimetypes, os, re, shutil, sys, tempfile, time
 from google import genai
 
-chunks_json, api_key, vocab_json, lang = sys.argv[1:5]
-chunks = json.loads(chunks_json)
-silences = json.loads(sys.argv[5]) if len(sys.argv) > 5 else []
-ctc_wav_path = sys.argv[6] if len(sys.argv) > 6 else ""
-vocab = [v.strip() for v in json.loads(vocab_json) if v.strip()][:1000]
+with open(sys.argv[1], "r", encoding="utf-8") as _job_f:
+    _job = json.load(_job_f)
+
+chunks = _job["chunks"]
+api_key = _job["api_key"]
+lang = _job.get("language", "")
+silences = _job.get("silences", [])
+ctc_wav_path = _job.get("ctc_wav_path", "")
+vocab = [v.strip() for v in _job.get("vocabulary", []) if isinstance(v, str) and v.strip()][:1000]
 lang_code = "th-TH" if lang.strip().lower() in ("", "th", "th-th") else lang.strip()
 
 
