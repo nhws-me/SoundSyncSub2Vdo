@@ -1,38 +1,18 @@
-import { create } from "zustand";
-import { listen } from "@tauri-apps/api/event";
+import { create, type StoreApi } from "zustand";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { parseAmbientProgressLine } from "../lib/align/progress";
 import {
-  saveBatchSaveCoversPref,
-  scanVideoFolder,
-} from "../lib/ambient/batch";
-import { humanizeAmbientLog } from "../lib/ambient/log";
-import {
-  captureVideoSnapshot,
-  createAutopilotProfile,
-  deleteAutopilotProfile,
   findAutopilotProfile,
   loadActiveAutopilotProfileId,
   loadAutopilotProfiles,
-  renameAutopilotProfile,
-  saveActiveAutopilotProfileId,
-  saveAutopilotProfiles,
-  snapshotToVideoPatch,
-  suggestProfileName,
-  updateAutopilotProfile,
-  upsertAutopilotProfile,
   type AutopilotJobProfile,
 } from "../lib/autopilot/profiles";
-import {
-  runAutopilotQueue,
-  type AutopilotActiveLanes,
-  type AutopilotStopReason,
+import type {
+  AutopilotActiveLanes,
+  AutopilotStopReason,
 } from "../lib/autopilot/runner";
 import {
   formatLocalDateInput,
-  formatThaiDateTime,
   moveAutopilotItem,
-  scannedMediaToAutopilotItems,
   setSubfolderIncluded,
 } from "../lib/autopilot/scan";
 import {
@@ -40,26 +20,20 @@ import {
   normalizeScheduleTimes,
 } from "../lib/autopilot/schedule";
 import {
-  evaluateLockStatus,
   markItemsUpToRowAsDone,
   markSubfolderAsDone,
-  mergeScannedItems,
-  recoverStaleAutopilotState,
   resetDoneItemForReupload,
   type AutopilotReuploadMode,
 } from "../lib/autopilot/state";
 import {
   applyAutopilotDefaults,
-  defaultAutopilotFileOps,
   getOrCreateLocalHostId,
   loadAutopilotDefaults,
   loadAutopilotOutputDir,
-  loadAutopilotState,
   loadLastAutopilotFolder,
   saveAutopilotDefaults,
   saveAutopilotOutputDir,
   saveAutopilotState,
-  saveLastAutopilotFolder,
 } from "../lib/autopilot/storage";
 import {
   createEmptyAutopilotState,
@@ -67,12 +41,12 @@ import {
   type AutopilotYouTubeConfig,
 } from "../lib/autopilot/types";
 import { translate, type TKey } from "../lib/i18n";
+import type { YouTubePlaylist } from "../lib/youtube/client";
 import {
-  youtubeAuthStatus,
-  youtubeListPlaylists,
-  type YouTubePlaylist,
-  type YouTubeUploadProgress,
-} from "../lib/youtube/client";
+  applyProfileVideoToAppStore,
+  createAutopilotProfileActions,
+} from "./autopilotProfileActions";
+import { createAutopilotRunActions } from "./autopilotRunActions";
 import { useAppStore } from "./store";
 import { toast } from "./toasts";
 
@@ -100,8 +74,6 @@ const EMPTY_LANES: AutopilotActiveLanes = {
   bufferedCount: 0,
 };
 
-let immediateAbortController: AbortController | null = null;
-let gracefulAbortController: AbortController | null = null;
 const localHostId = getOrCreateLocalHostId();
 
 function tr(key: TKey, vars?: Record<string, string | number>): string {
@@ -114,18 +86,12 @@ function makeInitialAutopilotState(): AutopilotState {
   return applyAutopilotDefaults(empty, loadAutopilotDefaults());
 }
 
-function applyProfileVideoToAppStore(profile: AutopilotJobProfile): void {
-  const patch = snapshotToVideoPatch(profile.video);
-  useAppStore.getState().setVideoField(patch);
-  saveBatchSaveCoversPref(patch.videoBatchSaveCovers);
-}
-
 const initialProfiles = loadAutopilotProfiles();
 const initialActiveProfileId =
   findAutopilotProfile(initialProfiles, loadActiveAutopilotProfileId())?.id ??
   null;
 
-interface AutopilotStoreState {
+export interface AutopilotStoreState {
   hostId: string;
   floatHeight: number;
   floatDismissed: boolean;
@@ -193,6 +159,9 @@ interface AutopilotStoreState {
   stopImmediate: () => void;
 }
 
+export type AutopilotStoreSet = StoreApi<AutopilotStoreState>["setState"];
+export type AutopilotStoreGet = StoreApi<AutopilotStoreState>["getState"];
+
 export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
   hostId: localHostId,
   floatHeight: 0,
@@ -255,112 +224,8 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
     get().ensureInitialized(initialFolder);
   },
 
-  syncActiveProfileSnapshot: () => {
-    const { initialized, activeProfileId, profiles, folder, outputDir } = get();
-    if (!initialized || !activeProfileId) return;
-    if (!findAutopilotProfile(profiles, activeProfileId)) return;
-    const video = captureVideoSnapshot(useAppStore.getState());
-    const nextProfiles = updateAutopilotProfile(profiles, activeProfileId, {
-      folderPath: folder,
-      outputDir,
-      video,
-    });
-    saveAutopilotProfiles(nextProfiles);
-    set({ profiles: nextProfiles });
-  },
-
-  createProfile: (name) => {
-    const { running, profiles, folder, outputDir } = get();
-    if (running) return;
-    get().syncActiveProfileSnapshot();
-    const latestProfiles = get().profiles;
-    const cleanName =
-      name.trim() ||
-      suggestProfileName(
-        folder,
-        latestProfiles.map((p) => p.name),
-      );
-    const created = createAutopilotProfile({
-      name: cleanName,
-      folderPath: folder,
-      outputDir,
-      video: captureVideoSnapshot(useAppStore.getState()),
-    });
-    const nextProfiles = upsertAutopilotProfile(profiles.length ? latestProfiles : [], created);
-    saveAutopilotProfiles(nextProfiles);
-    saveActiveAutopilotProfileId(created.id);
-    set({
-      profiles: nextProfiles,
-      activeProfileId: created.id,
-      initialized: true,
-    });
-    toast.ok(tr("autopilot.profileCreatedToast", { name: created.name }));
-  },
-
-  switchProfile: async (profileId) => {
-    const { running, scanning, activeProfileId, profiles, folder, state, hasSavedFile } =
-      get();
-    if (running || scanning || profileId === activeProfileId) return;
-    const target = findAutopilotProfile(profiles, profileId);
-    if (!target) return;
-
-    // Auto-save current active profile snapshot + current folder state before switching
-    get().syncActiveProfileSnapshot();
-    if (folder && (hasSavedFile || state.items.length > 0)) {
-      await saveAutopilotState(folder, state).catch(() => {});
-    }
-
-    // Apply target profile's VideoTab visual snapshot & local output folder
-    applyProfileVideoToAppStore(target);
-    saveAutopilotOutputDir(target.outputDir);
-    saveActiveAutopilotProfileId(target.id);
-    set({
-      activeProfileId: target.id,
-      outputDir: target.outputDir,
-    });
-
-    if (target.folderPath) {
-      await get().scanFolderAndMerge(target.folderPath, true, {
-        loadExisting: true,
-      });
-    } else {
-      saveLastAutopilotFolder("");
-      set({
-        folder: "",
-        state: makeInitialAutopilotState(),
-        hasSavedFile: false,
-        initialized: true,
-      });
-    }
-
-    toast.ok(tr("autopilot.profileSwitchedToast", { name: target.name }));
-  },
-
-  renameProfile: (profileId, newName) => {
-    const { running, profiles } = get();
-    const clean = newName.trim();
-    if (running || !clean) return;
-    const nextProfiles = renameAutopilotProfile(profiles, profileId, clean);
-    saveAutopilotProfiles(nextProfiles);
-    set({ profiles: nextProfiles });
-    toast.ok(tr("autopilot.profileRenamedToast", { name: clean }));
-  },
-
-  deleteProfile: (profileId) => {
-    const { running, profiles, activeProfileId } = get();
-    if (running) return;
-    const target = findAutopilotProfile(profiles, profileId);
-    if (!target) return;
-    const nextProfiles = deleteAutopilotProfile(profiles, profileId);
-    const nextActiveId = activeProfileId === profileId ? null : activeProfileId;
-    saveAutopilotProfiles(nextProfiles);
-    saveActiveAutopilotProfileId(nextActiveId);
-    set({
-      profiles: nextProfiles,
-      activeProfileId: nextActiveId,
-    });
-    toast.info(tr("autopilot.profileDeletedToast", { name: target.name }));
-  },
+  ...createAutopilotProfileActions(set, get, makeInitialAutopilotState),
+  ...createAutopilotRunActions(set, get, localHostId, makeInitialAutopilotState),
 
   setFloatHeight: (height) => {
     if (get().floatHeight !== height) {
@@ -370,105 +235,6 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
 
   dismissFloat: () => {
     set({ floatDismissed: true, lastRunSummary: null });
-  },
-
-  loadYouTubeMeta: async () => {
-    const pythonPath = useAppStore.getState().settings.alignment.pythonPath;
-    try {
-      const status = await youtubeAuthStatus();
-      if (status.connected) {
-        set({ ytChannel: status.channelTitle || "YouTube" });
-        try {
-          const pls = await youtubeListPlaylists(pythonPath);
-          set({ ytPlaylists: pls });
-        } catch {
-          // playlists optional
-        }
-      } else {
-        set({ ytChannel: "", ytPlaylists: [] });
-      }
-    } catch {
-      set({ ytChannel: "", ytPlaylists: [] });
-    }
-  },
-
-  scanFolderAndMerge: async (dir, recursive, options) => {
-    if (!dir.trim()) return;
-    set({ scanning: true });
-    try {
-      const appState = useAppStore.getState();
-      let baseState = get().state;
-      let hasSaved = get().hasSavedFile;
-
-      if (options?.loadExisting) {
-        const loaded = await loadAutopilotState(dir);
-        if (loaded) {
-          hasSaved = true;
-          recursive = loaded.recursive;
-          // Auto-recover orphaned rendering/uploading states when no runner is active
-          const lockCheck = evaluateLockStatus(loaded.lock, localHostId);
-          if (!get().running && !lockCheck.isLockedByOther) {
-            const recovered = await recoverStaleAutopilotState(
-              loaded,
-              dir,
-              defaultAutopilotFileOps.exists,
-            );
-            baseState = recovered.state;
-            if (recovered.recoveredCount > 0) {
-              void saveAutopilotState(dir, recovered.state).catch(() => {});
-              toast.info(
-                tr("autopilot.recoveredStaleToast", {
-                  count: recovered.recoveredCount,
-                  rendered: recovered.recoveredToRendered,
-                  pending: recovered.recoveredToPending,
-                }),
-              );
-            }
-          } else {
-            baseState = loaded;
-          }
-        } else {
-          baseState = makeInitialAutopilotState();
-          baseState.recursive = recursive;
-          hasSaved = false;
-        }
-      }
-
-      const scan = await scanVideoFolder(dir, recursive);
-      const scannedItems = scannedMediaToAutopilotItems(scan.media, {
-        folderPath: dir,
-        titleMode: appState.videoTitleMode,
-        titleDelimiter: appState.videoTitleDelimiter,
-      });
-      const merged = mergeScannedItems(baseState.items, scannedItems, {
-        sort: true,
-      });
-      const scheduled = baseState.schedule.startDate
-        ? assignPublishSchedule(merged, baseState.schedule, {
-            preserveExisting: true,
-          })
-        : merged;
-
-      const nextState: AutopilotState = {
-        ...baseState,
-        recursive,
-        items: scheduled,
-        updatedAt: new Date().toISOString(),
-      };
-
-      saveLastAutopilotFolder(dir);
-      set({
-        folder: dir,
-        state: nextState,
-        hasSavedFile: hasSaved,
-        initialized: true,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      toast.err(tr("autopilot.scanErrToast", { error: msg }));
-    } finally {
-      set({ scanning: false });
-    }
   },
 
   pickFolder: async () => {
@@ -693,178 +459,5 @@ export const useAutopilotStore = create<AutopilotStoreState>((set, get) => ({
     } catch (err) {
       toast.err(err instanceof Error ? err.message : String(err));
     }
-  },
-
-  startRun: async (opts) => {
-    const { folder, running } = get();
-    if (!folder || running) return;
-    get().syncActiveProfileSnapshot();
-
-    const videoState = useAppStore.getState();
-    const hasPhotos =
-      videoState.videoPhotoPaths.length > 0 || Boolean(videoState.videoPhotoPath);
-    if (!hasPhotos) {
-      toast.err(tr("autopilot.needPhotosToast"));
-      return;
-    }
-    if (
-      !videoState.videoUse16x9 &&
-      !videoState.videoUse1x1 &&
-      !videoState.videoUse9x16
-    ) {
-      toast.err(tr("autopilot.needRatioToast"));
-      return;
-    }
-
-    const effectiveOutputDir =
-      get().outputDir.trim() || videoState.videoOutDir.trim() || undefined;
-
-    immediateAbortController = new AbortController();
-    gracefulAbortController = new AbortController();
-
-    set({
-      running: true,
-      stopMode: "none",
-      quotaPausedMsg: null,
-      lastRunSummary: null,
-      floatDismissed: false,
-      activeLanes: { ...EMPTY_LANES },
-      renderProgress: null,
-      uploadProgress: null,
-    });
-
-    const unlistenRender = await listen<string>("ambient-progress", (e) => {
-      useAppStore
-        .getState()
-        .appendLog(`[Autopilot Render] ${humanizeAmbientLog(e.payload)}`, "info");
-      const parsed = parseAmbientProgressLine(e.payload);
-      if (parsed) {
-        set({ renderProgress: { pct: parsed.pct, label: parsed.label } });
-      }
-    });
-
-    const unlistenUpload = await listen<YouTubeUploadProgress>(
-      "youtube-upload-progress",
-      (e) => {
-        set({
-          uploadProgress: {
-            pct: e.payload.pct,
-            label: e.payload.label,
-          },
-        });
-      },
-    );
-
-    try {
-      const result = await runAutopilotQueue({
-        folderPath: folder,
-        initialState: get().state,
-        videoState,
-        outputDir: effectiveOutputDir,
-        hostId: localHostId,
-        retryFailed: opts?.retryFailed ?? false,
-        onlyRelPaths: opts?.onlyRelPaths,
-        forceTakeOverLock: opts?.forceTakeOverLock ?? false,
-        signal: immediateAbortController.signal,
-        stopAfterCurrentSignal: gracefulAbortController.signal,
-        callbacks: {
-          onStateChange: (next) => {
-            set({ state: next });
-          },
-          onActiveLanesChange: (lanes) => {
-            const prev = get().activeLanes;
-            const patch: Partial<AutopilotStoreState> = { activeLanes: lanes };
-            if (lanes.renderingRelPath !== prev.renderingRelPath) {
-              patch.renderProgress = lanes.renderingRelPath
-                ? { pct: 0, label: "" }
-                : null;
-            }
-            if (lanes.uploadingRelPath !== prev.uploadingRelPath) {
-              patch.uploadProgress = lanes.uploadingRelPath
-                ? { pct: 0, label: "" }
-                : null;
-            }
-            set(patch);
-          },
-          onLog: (message, level = "info") => {
-            set({ lastLog: { message, level } });
-            useAppStore.getState().appendLog(message, level);
-          },
-          onQuotaPaused: (_item, err) => {
-            set({ quotaPausedMsg: err });
-            toast.err(tr("autopilot.quotaPausedToast"));
-          },
-        },
-      });
-
-      set({
-        hasSavedFile: true,
-        state: result.state,
-        lastRunSummary: {
-          stopReason: result.stopReason,
-          succeeded: result.succeeded,
-          failed: result.failed,
-        },
-      });
-
-      if (result.stopReason === "completed") {
-        toast.ok(
-          tr("autopilot.finishedToast", {
-            ok: result.succeeded,
-            fail: result.failed,
-          }),
-        );
-      } else if (result.stopReason === "stopped-gracefully") {
-        toast.info(tr("autopilot.stoppedGracefullyToast"));
-      } else if (result.stopReason === "aborted") {
-        toast.info(tr("autopilot.stoppedImmediateToast"));
-      } else if (result.stopReason === "locked-by-other") {
-        const lockHost = result.lockConflict?.lock?.activeHost ?? "unknown";
-        const lockTime = result.lockConflict?.lock?.heartbeatAt
-          ? formatThaiDateTime(
-              result.lockConflict.lock.heartbeatAt,
-              get().state.schedule.timezoneOffset,
-            )
-          : "-";
-        const msg =
-          lockHost === localHostId
-            ? tr("autopilot.lockSameHostActive", { time: lockTime })
-            : tr("autopilot.lockOtherActive", {
-                host: lockHost,
-                time: lockTime,
-              });
-        set({ lastLog: { message: msg, level: "err" } });
-        useAppStore.getState().appendLog(`[Autopilot] ${msg}`, "err");
-        toast.err(msg);
-      }
-    } catch (err) {
-      toast.err(err instanceof Error ? err.message : String(err));
-    } finally {
-      unlistenRender();
-      unlistenUpload();
-      immediateAbortController = null;
-      gracefulAbortController = null;
-      set({
-        running: false,
-        stopMode: "none",
-        activeLanes: { ...EMPTY_LANES },
-        renderProgress: null,
-        uploadProgress: null,
-      });
-    }
-  },
-
-  stopAfterCurrent: () => {
-    const { running, stopMode } = get();
-    if (!running || stopMode !== "none") return;
-    set({ stopMode: "after-current" });
-    gracefulAbortController?.abort();
-  },
-
-  stopImmediate: () => {
-    const { running, stopMode } = get();
-    if (!running || stopMode === "immediate") return;
-    set({ stopMode: "immediate" });
-    immediateAbortController?.abort();
   },
 }));

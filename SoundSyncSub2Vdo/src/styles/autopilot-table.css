@@ -1,0 +1,410 @@
+/* ==========================================================================
+   Autopilot Summary Strip, Cards, Subfolder Chips & Queue Table
+   Uses central design tokens from tokens.css exclusively.
+   ========================================================================== */
+
+/* Summary stats strip */
+.ap-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: var(--fs-xs);
+}
+
+.ap-summary-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-raised);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.ap-summary-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 200ms ease-out;
+}
+
+.ap-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.ap-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ap-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ap-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.ap-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.ap-field input,
+.ap-field select,
+.ap-field textarea {
+  width: 100%;
+  font-size: var(--fs-sm);
+}
+
+.ap-adv-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.ap-adv-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ap-hint {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Subfolder chips & table font controls */
+.ap-subfolders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ap-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ap-subfolder-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.ap-font-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.ap-font-btn,
+.ap-font-pct {
+  padding: 2px var(--space-2);
+  min-height: var(--ctrl-h-xs);
+  font-size: var(--fs-2xs);
+  line-height: 1;
+}
+
+.ap-font-pct {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.ap-subfolder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: var(--fs-xs);
+}
+
+.ap-subfolder-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ap-subfolder-chip button {
+  padding: 2px var(--space-2);
+  min-height: var(--ctrl-h-xs);
+  font-size: var(--fs-2xs);
+}
+
+/* Queue table — stretches to fill left column height (T-166) */
+.ap-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  overflow: auto;
+  flex: 1;
+  min-height: 180px;
+}
+
+.ap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1em;
+  table-layout: fixed;
+}
+
+.ap-table .ap-col-include {
+  text-align: center;
+}
+
+.ap-table .ap-col-order {
+  white-space: nowrap;
+}
+
+.ap-table .ap-col-episode,
+.ap-table .ap-col-transformed {
+  min-width: 0;
+}
+
+.ap-transformed-title {
+  font-size: 1em;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: var(--space-1) 0;
+}
+
+.ap-table .ap-col-status {
+  white-space: nowrap;
+}
+
+.ap-table .ap-col-schedule {
+  white-space: nowrap;
+}
+
+.ap-table .ap-col-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.ap-table .ap-col-actions .ap-row-actions {
+  justify-content: flex-end;
+}
+
+.ap-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-raised);
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.ap-table tbody td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.ap-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ap-table tbody tr.is-done {
+  opacity: 0.72;
+}
+
+.ap-table tbody tr.is-excluded {
+  opacity: 0.55;
+}
+
+.ap-table tbody tr.is-lane-render {
+  background: var(--ap-lane-render-bg);
+}
+
+.ap-table tbody tr.is-lane-render td:first-child {
+  box-shadow: inset 3px 0 0 var(--ap-lane-render);
+}
+
+.ap-table tbody tr.is-lane-upload {
+  background: var(--ap-lane-upload-bg);
+}
+
+.ap-table tbody tr.is-lane-upload td:first-child {
+  box-shadow: inset 3px 0 0 var(--ap-lane-upload);
+}
+
+.ap-order-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ap-order-btns button {
+  padding: 0 4px;
+  min-height: var(--ctrl-h-xs);
+  min-width: 22px;
+}
+
+.ap-title-input {
+  width: 100%;
+  min-width: 0;
+  font-size: 1em;
+  padding: var(--space-1) var(--space-2);
+}
+
+.ap-rel-path {
+  font-size: 0.85em;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-row-error {
+  font-size: var(--fs-2xs);
+  color: var(--err);
+  margin-top: 2px;
+  max-width: 320px;
+  word-break: break-word;
+}
+
+.ap-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* Minimal borderless YouTube Studio ghost icon button (T-179 / T-181) */
+.ap-ghost-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ap-ghost-icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
+
+.ap-ghost-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ap-ghost-yt-btn:hover:not(:disabled) {
+  color: var(--err);
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+}
+
+.ap-ghost-retry-btn:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ap-reupload-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.ap-reupload-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  gap: 2px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow, 0 8px 24px rgba(0, 0, 0, 0.35));
+}
+
+.ap-reupload-menu button {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+}
+
+.ap-reupload-menu button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ap-empty {
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}

@@ -17,3 +17,5 @@
 @import "./styles/dock-panels.css";
 @import "./styles/updater-setup.css";
 @import "./styles/autopilot.css";
+@import "./styles/autopilot-table.css";
+@import "./styles/autopilot-float.css";

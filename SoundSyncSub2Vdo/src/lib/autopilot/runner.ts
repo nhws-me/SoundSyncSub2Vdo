@@ -1,18 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { fileStem } from "../ambient/types";
 import { youtubeCancelUpload, youtubeUploadVideo } from "../youtube/client";
-import type { YouTubePrivacyStatus } from "../youtube/prefs";
-import {
-  buildYouTubeTemplate,
-  resolveYouTubeUploadTitle,
-} from "../youtube/templates";
-import {
-  advanceScheduleStartDate,
-  isYouTubeQuotaError,
-  joinRootAndRelPath,
-  normalizePosixRelPath,
-  toRelativePosixPath,
-} from "./schedule";
+import { normalizePosixRelPath } from "./schedule";
 import {
   createHostLock,
   evaluateLockStatus,
@@ -26,24 +14,23 @@ import {
 import {
   DEFAULT_HEARTBEAT_INTERVAL_MS,
   DEFAULT_LOCK_STALE_MS,
-  type AutopilotItemStatus,
   type AutopilotState,
 } from "./types";
 import {
-  buildAutopilotCoverExportRequest,
-  buildAutopilotExpectedOutputPaths,
-  buildAutopilotRenderRequest,
   DEFAULT_MAX_RENDERED_BUFFER,
   isEligibleAutopilotItem,
-  resolveAutopilotDescription,
-  resolveAutopilotInVideoTitle,
-  updateAutopilotItemInState,
   type AutopilotRenderResponse,
   type AutopilotRunOptions,
   type AutopilotRunResult,
   type AutopilotRunnerDeps,
   type AutopilotStopReason,
 } from "./runnerHelpers";
+import {
+  runRenderWorker,
+  runUploadWorker,
+  type AutopilotWorkerContext,
+  type ReadyUploadEntry,
+} from "./runnerWorkers";
 
 export {
   buildAutopilotCoverExportRequest,
@@ -88,16 +75,6 @@ export const defaultAutopilotRunnerDeps: AutopilotRunnerDeps = {
   setIntervalFn: (...args) => globalThis.setInterval(...args),
   clearIntervalFn: (id) => globalThis.clearInterval(id),
 };
-
-interface ReadyUploadEntry {
-  relPath: string;
-  outputAbsPath: string;
-  cachedSrtContent?: string;
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
 
 /**
  * Run the Autopilot queue as a 2-lane producer–consumer pipeline
@@ -219,7 +196,6 @@ export async function runAutopilotQueue(
   let skippedRender = 0;
   let quotaStopped = false;
   let quotaError: string | undefined;
-  let prevPhotoOrder: string[] = [];
 
   const readyToUpload: ReadyUploadEntry[] = [];
   let renderDone = false;
@@ -269,406 +245,57 @@ export async function runAutopilotQueue(
       (it) => normalizePosixRelPath(it.relPath) === normalizePosixRelPath(relPath),
     );
 
-  const renderWorker = async () => {
-    try {
-      for (let idx = 0; idx < queueRelPaths.length; idx++) {
-        while (
-          readyToUpload.length >= maxBuffer &&
-          !isImmediateAbort() &&
-          !isGracefulStop() &&
-          !quotaStopped
-        ) {
-          await waitSignal();
-        }
-        if (isImmediateAbort() || isGracefulStop() || quotaStopped) break;
-
-        const relPath = queueRelPaths[idx];
-        let current = findItem(relPath);
-        if (!current) continue;
-
-        processed++;
-        callbacks?.onItemStart?.(current, idx, queueRelPaths.length);
-
-        let cachedSrtContent: string | undefined;
-        let outputAbsPath = current.outputRelPath
-          ? joinRootAndRelPath(folderPath, current.outputRelPath)
-          : "";
-
-        const hasExistingMp4 =
-          Boolean(outputAbsPath) &&
-          (await deps.fileOps.exists(outputAbsPath).catch(() => false));
-
-        if (hasExistingMp4) {
-          skippedRender++;
-          callbacks?.onLog?.(
-            `[Autopilot] Skip render (existing MP4): ${current.outputRelPath}`,
-            "info",
-          );
-          if (current.status !== "rendered" || current.error) {
-            const updated = updateAutopilotItemInState(
-              state,
-              relPath,
-              { status: "rendered", error: undefined },
-              deps.now().toISOString(),
-            );
-            emitState(updated.state);
-            current = updated.item;
-            await persistState(state);
-          }
-          callbacks?.onItemStage?.(current, "rendered");
-          if (isImmediateAbort() || quotaStopped || isGracefulStop()) break;
-          readyToUpload.push({ relPath, outputAbsPath, cachedSrtContent });
-          emitLanes();
-          wakeAll();
-          continue;
-        }
-
-        const prevStatus: AutopilotItemStatus =
-          current.status === "rendering" ? "pending" : current.status;
-        const startRender = updateAutopilotItemInState(
-          state,
-          relPath,
-          { status: "rendering", error: undefined },
-          deps.now().toISOString(),
-        );
-        emitState(startRender.state);
-        current = startRender.item;
-        await persistState(state);
-        callbacks?.onItemStage?.(current, "rendering");
-
-        activeRenderRelPath = relPath;
-        emitLanes();
-
-        let missingOutputPathsBeforeRender: string[] = [];
-
-        try {
-          const srtAbs = joinRootAndRelPath(folderPath, current.srtRelPath);
-          cachedSrtContent = await deps.fileOps.readText(srtAbs);
-          const renderReq = buildAutopilotRenderRequest(
-            videoState,
-            current,
-            folderPath,
-            cachedSrtContent,
-            {
-              pythonPath,
-              outputDir: options.outputDir,
-              prevPhotoOrder,
-            },
-          );
-          const candidateOutputPaths = buildAutopilotExpectedOutputPaths(renderReq);
-          if (outputAbsPath && !candidateOutputPaths.includes(outputAbsPath)) {
-            candidateOutputPaths.push(outputAbsPath);
-          }
-          for (const candidate of candidateOutputPaths) {
-            const existedBefore = await deps.fileOps
-              .exists(candidate)
-              .catch(() => false);
-            if (!existedBefore) {
-              missingOutputPathsBeforeRender.push(candidate);
-            }
-          }
-          const renderRes = await deps.renderAmbientVideo(renderReq);
-          activeRenderRelPath = null;
-          emitLanes();
-
-          if (renderRes.lastPhotoOrder && renderRes.lastPhotoOrder.length > 0) {
-            prevPhotoOrder = renderRes.lastPhotoOrder;
-          }
-          const primaryFile = renderRes.files[0];
-          if (!primaryFile) {
-            throw new Error("Render finished without producing an MP4 file");
-          }
-          outputAbsPath = primaryFile;
-          const outputRelPath = toRelativePosixPath(folderPath, primaryFile);
-          const afterRender = updateAutopilotItemInState(
-            state,
-            relPath,
-            { status: "rendered", outputRelPath, error: undefined },
-            deps.now().toISOString(),
-          );
-          emitState(afterRender.state);
-          current = afterRender.item;
-          await persistState(state);
-          callbacks?.onItemStage?.(current, "rendered");
-
-          if (
-            videoState.videoBatchSaveCovers &&
-            !isImmediateAbort() &&
-            !quotaStopped
-          ) {
-            try {
-              const coverReq = buildAutopilotCoverExportRequest(renderReq);
-              const coverFiles = await deps.exportAmbientCover(coverReq);
-              if (coverFiles.length > 0) {
-                callbacks?.onLog?.(
-                  `[Autopilot] Saved ${coverFiles.length} cover image(s) (${relPath})`,
-                  "ok",
-                );
-              }
-            } catch (coverErr) {
-              const coverMsg = errorMessage(coverErr);
-              callbacks?.onLog?.(
-                `[Autopilot] Cover export warning (${relPath}): ${coverMsg}`,
-                "err",
-              );
-            }
-          }
-
-          if (isImmediateAbort() || quotaStopped || isGracefulStop()) break;
-          readyToUpload.push({ relPath, outputAbsPath, cachedSrtContent });
-          emitLanes();
-          wakeAll();
-        } catch (err) {
-          activeRenderRelPath = null;
-          emitLanes();
-
-          if (isImmediateAbort() || quotaStopped) {
-            for (const candidate of missingOutputPathsBeforeRender) {
-              const existsNow = await deps.fileOps
-                .exists(candidate)
-                .catch(() => false);
-              if (existsNow) {
-                await deps.fileOps.deleteFile(candidate).catch(() => false);
-              }
-            }
-            const shouldClearOutputPath =
-              prevStatus !== "rendered" && prevStatus !== "done";
-            const reverted = updateAutopilotItemInState(
-              state,
-              relPath,
-              {
-                status: prevStatus,
-                ...(shouldClearOutputPath ? { outputRelPath: undefined } : {}),
-              },
-              deps.now().toISOString(),
-            );
-            emitState(reverted.state);
-            await persistState(state);
-            break;
-          }
-
-          const msg = errorMessage(err);
-          failed++;
-          const failedUpdate = updateAutopilotItemInState(
-            state,
-            relPath,
-            { status: "failed", error: msg },
-            deps.now().toISOString(),
-          );
-          emitState(failedUpdate.state);
-          current = failedUpdate.item;
-          await persistState(state);
-          callbacks?.onItemError?.(current, msg);
-          callbacks?.onLog?.(
-            `[Autopilot] Render failed (${relPath}): ${msg}`,
-            "err",
-          );
-        }
-      }
-    } finally {
-      renderDone = true;
-      activeRenderRelPath = null;
-      emitLanes();
-      wakeAll();
-    }
-  };
-
-  const uploadWorker = async () => {
-    try {
-      while (true) {
-        while (
-          readyToUpload.length === 0 &&
-          !renderDone &&
-          !isImmediateAbort() &&
-          !isGracefulStop() &&
-          !quotaStopped
-        ) {
-          await waitSignal();
-        }
-        if (isImmediateAbort() || isGracefulStop() || quotaStopped) break;
-        if (readyToUpload.length === 0) {
-          if (renderDone) break;
-          continue;
-        }
-
-        const entry = readyToUpload.shift()!;
-        emitLanes();
-        wakeAll();
-
-        let current = findItem(entry.relPath);
-        if (!current) continue;
-
-        const uploadingUpdate = updateAutopilotItemInState(
-          state,
-          entry.relPath,
-          { status: "uploading", error: undefined },
-          deps.now().toISOString(),
-        );
-        emitState(uploadingUpdate.state);
-        current = uploadingUpdate.item;
-        await persistState(state);
-        callbacks?.onItemStage?.(current, "uploading");
-
-        activeUploadRelPath = entry.relPath;
-        emitLanes();
-
-        try {
-          const baseDesc = await resolveAutopilotDescription(
-            folderPath,
-            current,
-            state.youtube.descriptionPrefix,
-            deps.fileOps,
-            entry.cachedSrtContent,
-          );
-          const audioAbsPath = joinRootAndRelPath(folderPath, current.relPath);
-          const formattedTitle = resolveAutopilotInVideoTitle(
-            current.title,
-            audioAbsPath,
-            videoState.videoTitleMode,
-            videoState.videoTitleDelimiter,
-          );
-          const uploadTitle =
-            formattedTitle ||
-            resolveYouTubeUploadTitle({
-              filePath: entry.outputAbsPath,
-              origStem: fileStem(audioAbsPath),
-              isBatchFile: true,
-            });
-          const tpl = buildYouTubeTemplate(
-            entry.outputAbsPath,
-            uploadTitle,
-            baseDesc,
-            state.youtube.tags,
-          );
-          const tags = tpl.tags
-            .split(/[\n,;]+/)
-            .map((s) => s.trim())
-            .filter(Boolean);
-          // YouTube API requires privacyStatus="private" when publishAt is set.
-          const effectivePrivacy: YouTubePrivacyStatus = current.publishAt
-            ? "private"
-            : state.youtube.privacyStatus;
-
-          const uploadRes = await deps.uploadYouTubeVideo({
-            pythonPath,
-            videoPath: entry.outputAbsPath,
-            title: uploadTitle,
-            description: tpl.description,
-            tags,
-            privacyStatus: effectivePrivacy,
-            options: {
-              categoryId: state.youtube.categoryId,
-              defaultLanguage: state.youtube.defaultLanguage,
-              madeForKids: state.youtube.madeForKids,
-              autoThumbnail: state.youtube.autoThumbnail,
-              playlistId: state.youtube.playlistId || undefined,
-              publishAt: current.publishAt || undefined,
-            },
-          });
-
-          activeUploadRelPath = null;
-          emitLanes();
-
-          const doneUpdate = updateAutopilotItemInState(
-            state,
-            entry.relPath,
-            {
-              status: "done",
-              videoId: uploadRes.videoId,
-              youtubeUrl: uploadRes.url,
-              error: undefined,
-            },
-            deps.now().toISOString(),
-          );
-          const nextSchedule = advanceScheduleStartDate(
-            doneUpdate.state.schedule,
-            current.publishAt,
-            doneUpdate.state.items,
-          );
-          emitState({
-            ...doneUpdate.state,
-            schedule: nextSchedule,
-          });
-          current = doneUpdate.item;
-          await persistState(state);
-          succeeded++;
-          callbacks?.onItemStage?.(current, "done");
-          callbacks?.onLog?.(
-            `[Autopilot] Uploaded (${entry.relPath}) -> ${uploadRes.url}`,
-            "ok",
-          );
-
-          // Optional cleanup (default OFF to keep .mp4 for Spotify Podcast)
-          if (state.deleteMp4AfterUpload && entry.outputAbsPath) {
-            await deps.fileOps.deleteFile(entry.outputAbsPath).catch(() => false);
-          }
-        } catch (err) {
-          activeUploadRelPath = null;
-          emitLanes();
-
-          if (isImmediateAbort()) {
-            const reverted = updateAutopilotItemInState(
-              state,
-              entry.relPath,
-              { status: "rendered" },
-              deps.now().toISOString(),
-            );
-            emitState(reverted.state);
-            await persistState(state);
-            break;
-          }
-
-          const msg = errorMessage(err);
-          if (isYouTubeQuotaError(msg)) {
-            quotaStopped = true;
-            quotaError = msg;
-            const pausedUpdate = updateAutopilotItemInState(
-              state,
-              entry.relPath,
-              { status: "rendered", error: msg },
-              deps.now().toISOString(),
-            );
-            emitState(pausedUpdate.state);
-            current = pausedUpdate.item;
-            await persistState(state);
-            if (activeRenderRelPath) {
-              void deps.cancelAmbientVideo().catch(() => {});
-            }
-            wakeAll();
-            callbacks?.onQuotaPaused?.(current, msg);
-            callbacks?.onLog?.(
-              `[Autopilot] Paused on YouTube quota limit (${entry.relPath}): ${msg}`,
-              "err",
-            );
-            break;
-          }
-
-          failed++;
-          const failedUpdate = updateAutopilotItemInState(
-            state,
-            entry.relPath,
-            { status: "failed", error: msg },
-            deps.now().toISOString(),
-          );
-          emitState(failedUpdate.state);
-          current = failedUpdate.item;
-          await persistState(state);
-          callbacks?.onItemError?.(current, msg);
-          callbacks?.onLog?.(
-            `[Autopilot] Upload failed (${entry.relPath}): ${msg}`,
-            "err",
-          );
-        }
-      }
-    } finally {
-      activeUploadRelPath = null;
-      emitLanes();
-      wakeAll();
-    }
+  const workerCtx: AutopilotWorkerContext = {
+    deps,
+    folderPath,
+    outputDir: options.outputDir,
+    pythonPath,
+    videoState,
+    callbacks,
+    maxBuffer,
+    queueRelPaths,
+    readyToUpload,
+    getState: () => state,
+    emitState,
+    persistState,
+    findItem,
+    isImmediateAbort,
+    isGracefulStop,
+    isQuotaStopped: () => quotaStopped,
+    setQuotaStopped: (msg) => {
+      quotaStopped = true;
+      quotaError = msg;
+    },
+    isRenderDone: () => renderDone,
+    setRenderDone: (done) => {
+      renderDone = done;
+    },
+    getActiveRenderRelPath: () => activeRenderRelPath,
+    setActiveRenderRelPath: (relPath) => {
+      activeRenderRelPath = relPath;
+    },
+    setActiveUploadRelPath: (relPath) => {
+      activeUploadRelPath = relPath;
+    },
+    emitLanes,
+    waitSignal,
+    wakeAll,
+    incProcessed: () => {
+      processed++;
+    },
+    incSucceeded: () => {
+      succeeded++;
+    },
+    incFailed: () => {
+      failed++;
+    },
+    incSkippedRender: () => {
+      skippedRender++;
+    },
   };
 
   try {
-    await Promise.all([renderWorker(), uploadWorker()]);
+    await Promise.all([runRenderWorker(workerCtx), runUploadWorker(workerCtx)]);
   } finally {
     signal?.removeEventListener("abort", onImmediateAbort);
     stopAfterCurrentSignal?.removeEventListener("abort", onGracefulStop);

@@ -27,17 +27,25 @@
 
 ```text
 src/
-  styles/            tokens.css + 17 feature-scoped CSS modules imported in cascade order by App.css:
+  styles/            tokens.css + 19 feature-scoped CSS modules imported in cascade order by App.css:
                      themes, base, player, caption-studio, process-modals, overlays-toasts,
                      batch-align, clips-video, video-ambient, video-design-tabs, tabs-layout,
                      sound-sub-legacy, tactile-qc, sound-sub, dock-panels, updater-setup,
-                     autopilot
+                     autopilot, autopilot-table, autopilot-float
   lib/
-    align/        forced alignment logic, glossary replacements, end-timing helpers
-    ambient/      video title/output-name, layouts, subtitle mode/font helpers
+    align/        forced alignment (`align.ts`), cue splitting/tokenization (`cues.ts`),
+                  end-timing & sync quality (`timing.ts`), glossary (`glossary.ts`),
+                  Thai/EN/number spacing (`spacing.ts`), progress & client helpers
+    ambient/      video title/output-name, batch helpers, layouts, subtitle mode/font helpers
     audio/        chunk merge, audio clip export helpers, Tauri invoke wrappers
-    autopilot/    portable OneDrive state schema, schedule/sort/quota logic, merge & lock helpers, scan/reorder/format helpers (`scan.ts`), atomic-like file storage + cross-project defaults (`storage.ts`), multi-job profiles (`profiles.ts`), sequential render→upload runner (`runner.ts`, `runnerHelpers.ts`)
+    autopilot/    portable OneDrive state (`types.ts`, `state.ts`), host lock & JSON parser (`lock.ts`),
+                  schedule/sort/quota (`schedule.ts`), scan/reorder/format (`scan.ts`),
+                  atomic-like file storage & cross-project defaults (`storage.ts`),
+                  multi-job profiles (`profiles.ts`), 2-lane render→upload runner (`runner.ts`,
+                  `runnerWorkers.ts`, `runnerHelpers.ts`)
+    batch/        batch queue helpers
     blocks/       pure block ops (setBlockTimes, merge, split, translations, QC & >20s auto-split)
+    budget/       token/cost usage helpers
     captions/     caption types, word layout & line wrapping (used by CaptionPreview)
     db/           typed SQLite project wrappers
     gemini/       Gemini transcription client & prompt
@@ -48,26 +56,30 @@ src/
     settings/     legacy settings migration (`legacy.ts`)
     srt/          parse, generate, paragraph text export, time formatting, naming
     storage/      localStorage key migration (`soundsyncsub2vdo.*`)
+    system/       system info helpers
+    transcribe/   ACP transcription client
     translate/    provider catalogue, batching, client
     updater/      semver & update status helpers
-    youtube/      templates, upload queue, upload prefs
+    vtt/          WebVTT parse/generate/time helpers
+    youtube/      templates, upload queue, upload prefs, history, schedule
   state/
     store.ts      Zustand store (composes settings.ts, videoDefaults.ts, blockActions.ts, settingsActions.ts)
     openFiles.ts  shared file-open handler
     toasts.ts     toast notifications store
     useT.ts       i18n hook
-    autopilotStore.ts  persistent Autopilot background queue, 2-lane progress & tab navigation state
+    autopilotStore.ts  persistent Autopilot queue & state (composes `autopilotProfileActions.ts`, `autopilotRunActions.ts`)
     youtubeQueue.ts  YouTube upload queue & float height state
   components/     SoundSubTab, VideoTab, AlignPanel, PlayerPane, CaptionPreview,
                   Toolbar, OpProgress, ProcessPanel, FindReplaceBar, TimingDialog,
                   SettingsDialog, ProviderLogo, BatchAlignDialog, BatchVideoDialog,
-                  YouTubeUploadFloat, Toasts, AboutDialog, UpdateModal,
-                  FfmpegSetupModal, TimeField, Splitter
+                  YouTubeUploadFloat, YouTubeQueuePanel, Toasts, AboutDialog, UpdateModal,
+                  FfmpegSetupModal, ErrorBoundary, TimeField, Splitter, useResizableColumns
     align/        AlignPanel subcomponents & hooks: useAlignRunner, batchAlignRunner,
                   AlignModals (transcript, saved SRT, vocab, inline status)
-    autopilot/    decoupled Autopilot UI: AutopilotPanel (full-height table-left + resizable right sidebar),
-                  AutopilotProfileBar, AutopilotConfigCards, AutopilotPreFlightStrip, AutopilotFloat,
-                  AutopilotQueueTable, useAutopilotController, useAutopilotSidebarResize
+    autopilot/    decoupled Autopilot UI: AutopilotPanel (table-left + resizable right sidebar),
+                  AutopilotFoldersCard, AutopilotProfileBar, AutopilotConfigCards,
+                  AutopilotPreFlightStrip, AutopilotFloat, AutopilotQueueTable,
+                  AutopilotQueueRow, useAutopilotController, useAutopilotSidebarResize
     settings/     SettingsDialog subcomponents: ProviderFields, SettingsAdvancedTab,
                   SettingsAccountsTab, SettingsGeneralTab, SettingsModelTabs
     sound/        SoundSubTab subcomponents & hooks: useClipPreview,
@@ -92,6 +104,7 @@ src-tauri/src/
   align/          alignment & transcription modules: mod (types/cancel/wav/resolve_python),
                   env (CTC/Whisper env, model download & all-in-one setup),
                   uv_setup (managed uv download, Python 3.12 venv, CUDA/CPU PyTorch & libs),
+                  progress (5-step install progress & plain-language status),
                   whisper (local/HTTP), ctc (MMS-300M local),
                   silence (volumedetect/silencedetect/chunks),
                   gemini_transcribe (+ gemini_transcribe_script.py)
