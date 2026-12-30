@@ -10,7 +10,7 @@
 </p>
 
 <p>
-<img alt="version" src="https://img.shields.io/badge/version-2.4.0-2563eb" />
+<img alt="version" src="https://img.shields.io/badge/version-2.4.1-2563eb" />
 <img alt="platform" src="https://img.shields.io/badge/platform-Windows-0ea5e9" />
 <img alt="tauri" src="https://img.shields.io/badge/tauri-v2-10b981" />
 <img alt="react" src="https://img.shields.io/badge/react-19-6366f1" />
@@ -49,7 +49,7 @@
 - **Autopilot (เรนเดอร์ + อัปโหลด YouTube อัตโนมัติ):** จัดคิวหลายโปรเจกต์/หลายโฟลเดอร์ เรนเดอร์และอัปโหลดตามตารางเวลาต่อเนื่อง พร้อมการ์ดโฟลเดอร์ต้นทาง/ปลายทางแบบอ่านง่ายและเปิดดูใน Explorer ได้ทันที
 - **อัปโหลดขึ้น YouTube:** รองรับคิวอัปโหลด, หน้าต่างติดตามสถานะมุมขวาล่าง (กดขยายดูคิว/ยกเลิก/กู้คืนได้แม้สลับแท็บ), และเทมเพลตคำอธิบาย
 
-### 4. ความพร้อมใช้งาน & การดูแลระบบ (v2.4.0)
+### 4. ความพร้อมใช้งาน & การดูแลระบบ (v2.4.1)
 - **Auto-Updater:** ตรวจสอบและติดตั้งอัปเดตใหม่อัตโนมัติผ่าน GitHub Releases (`latest.json`, Ed25519 signed)
 - **สำรองและกู้คืนการตั้งค่า (Backup & Restore):** ส่งออก/นำเข้าการตั้งค่าและคลังคำศัพท์เฉพาะทางเป็นไฟล์ JSON (ค่าเริ่มต้นไม่รวม API Keys เพื่อความปลอดภัย)
 - **ฟอนต์ภาษาไทยในตัว & Anti-FOUC:** บันเดิลฟอนต์ `Noto Sans Thai` ใช้งานออฟไลน์ได้ และโหลดธีมก่อนแสดงผลเพื่อป้องกันหน้าจอกระพริบ
@@ -100,7 +100,7 @@ bun run tauri build
 ---
 
 ## ข้อมูลโปรเจกต์ & ติดต่อ
-- **โปรเจกต์:** `SoundSyncSub2Vdo` (v2.4.0)
+- **โปรเจกต์:** `SoundSyncSub2Vdo` (v2.4.1)
 - **ตัวระบุแอป:** `com.soundsyncsub2vdo.app`
 - **ผู้ใช้งาน / ช่องทาง:** `nhws-me` · ผู้พัฒนา `ws: nhws`
 - **ติดต่อ:** `kittiwaro@gmail.com`

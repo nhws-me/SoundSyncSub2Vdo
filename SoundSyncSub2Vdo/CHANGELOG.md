@@ -8,6 +8,11 @@ The version lives in `package.json` and is propagated to `src-tauri/Cargo.toml` 
 
 ## [Unreleased]
 
+## [2.4.1] — 2026-12-30
+
+### Fixed
+- **Windows `os error 206` during `Media>txt&srt` transcription** — Wrote `gemini_transcribe_script.py` and job JSON payload (`chunks`, `vocabulary`, `silences`, `api_key`, `language`, `ctc_wav_path`) to temporary files inside `tmp_dir` instead of passing them via `python -c ...` on the command line, avoiding Windows' 32,767-character command-line limit and keeping `api_key` out of process arguments.
+
 ## [2.4.0] — 2026-12-30
 
 ### Added
