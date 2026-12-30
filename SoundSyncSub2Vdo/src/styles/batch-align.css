@@ -709,3 +709,64 @@
   color: var(--muted);
 }
 
+/* 4-step Media>txt&srt live checklist */
+.align-checklist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.align-checklist-header > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.align-checklist-pct {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.align-checklist {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.align-checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+.align-checklist-item.is-done {
+  color: var(--ok);
+}
+
+.align-checklist-item.is-active {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.align-checklist-item.is-pending {
+  color: var(--muted);
+}
+
+.align-checklist-icon {
+  flex-shrink: 0;
+}
+
+.align-checklist-icon.is-active {
+  color: var(--accent);
+}
+

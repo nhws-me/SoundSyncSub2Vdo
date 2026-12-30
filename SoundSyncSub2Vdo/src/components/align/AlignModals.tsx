@@ -2,8 +2,10 @@ import { useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   CheckCircle2,
+  Circle,
   FileText,
   FolderOpen,
+  Loader2,
   Plus,
   Trash2,
   WrapText,
@@ -12,6 +14,10 @@ import {
 import { useT } from "../../state/useT";
 import { toast } from "../../state/toasts";
 import { formatTranscriptLines } from "../../lib/align/align";
+import {
+  formatMediaApiChecklistHeader,
+  type AlignProgressState,
+} from "../../lib/align/progress";
 
 interface AlignTranscriptModalProps {
   transcript: string;
@@ -393,7 +399,7 @@ interface AlignInlineStatusProps {
   showApiKey: boolean;
   apiKey: string;
   running: boolean;
-  progress: { pct: number; label: string } | null;
+  progress: AlignProgressState | null;
   onChangeApiKey: (value: string) => void;
   onSubmitApiKey: () => void;
 }
@@ -441,15 +447,41 @@ export function AlignInlineStatus({
 
       {running && progress && (
         <div className="pct-progress-wrap">
+          {progress.checklist && (
+            <div className="align-checklist-header">
+              <span>{formatMediaApiChecklistHeader(progress.checklist)}</span>
+              <span className="align-checklist-pct">{progress.pct}%</span>
+            </div>
+          )}
           <div className="pct-progress-bar">
             <div
               className="pct-progress-fill"
               style={{ width: `${progress.pct}%` }}
             />
           </div>
-          <span className="pct-progress-text">
-            {progress.pct}% · {progress.label}
-          </span>
+          {progress.checklist ? (
+            <ul className="align-checklist">
+              {progress.checklist.steps.map((step) => (
+                <li
+                  key={step.step}
+                  className={`align-checklist-item is-${step.status}`}
+                >
+                  {step.status === "done" ? (
+                    <CheckCircle2 size={13} className="align-checklist-icon is-done" />
+                  ) : step.status === "active" ? (
+                    <Loader2 size={13} className="align-checklist-icon is-active spin" />
+                  ) : (
+                    <Circle size={13} className="align-checklist-icon is-pending" />
+                  )}
+                  <span>{step.label}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="pct-progress-text">
+              {progress.pct}% · {progress.label}
+            </span>
+          )}
         </div>
       )}
     </div>

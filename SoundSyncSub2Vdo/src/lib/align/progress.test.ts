@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  ONEDRIVE_CLOUD_ERROR_TH,
+  createMediaApiChecklist,
   estimateMediaApiProgressPct,
+  formatMediaApiChecklistHeader,
+  getBaseFileName,
+  humanizeAlignError,
   humanizeAlignProgressLine,
   humanizeMediaApiStatus,
   parseAlignProgressLine,
   parseAmbientProgressLine,
+  updateMediaApiChecklist,
 } from "./progress";
 
 describe("parseAlignProgressLine", () => {
@@ -105,5 +111,80 @@ describe("humanizeMediaApiStatus", () => {
     expect(
       humanizeMediaApiStatus("CTC alignment skipped (boom), using API timestamps"),
     ).toBe("ขั้นตอน 4/4: จับเวลาเสริมไม่สำเร็จ ใช้เวลาจากระบบถอดเสียงแทน");
+    expect(humanizeMediaApiStatus("กำลังย่อขนาดไฟล์เสียงก่อนอัปโหลด…")).toBe(
+      "ขั้นตอน 1/4: กำลังเตรียมไฟล์เสียง…",
+    );
+  });
+});
+
+describe("mediaApi 4-step checklist", () => {
+  it("formats header for single file and batch mode", () => {
+    expect(getBaseFileName("C:\\folder\\demo.mp3")).toBe("demo.mp3");
+    const single = createMediaApiChecklist("demo.mp3");
+    expect(formatMediaApiChecklistHeader(single)).toBe("demo.mp3");
+
+    const batch = createMediaApiChecklist("demo.mp3", 2, 5);
+    expect(formatMediaApiChecklistHeader(batch)).toBe(
+      "กำลังทำไฟล์ที่ 2 จาก 5 ไฟล์ — demo.mp3",
+    );
+  });
+
+  it("tracks done/active/pending across upload, transcribe, retry, and CTC", () => {
+    const c0 = createMediaApiChecklist("demo.mp3", 1, 2);
+    expect(c0.steps.map((s) => s.status)).toEqual([
+      "active",
+      "pending",
+      "pending",
+      "pending",
+    ]);
+
+    const c1 = updateMediaApiChecklist(
+      c0,
+      "กำลังอัปโหลดไฟล์เสียงไปยัง Google Files API (ท่อน 1/3) (ครั้งที่ 1)…",
+    );
+    expect(c1.activeStep).toBe(2);
+    expect(c1.steps.map((s) => s.status)).toEqual([
+      "done",
+      "active",
+      "pending",
+      "pending",
+    ]);
+    expect(c1.steps[1].label).toContain("(ท่อน 1/3)");
+
+    const c2 = updateMediaApiChecklist(
+      c1,
+      "กำลังถอดเสียงด้วย gemini-transcribe-1 (ท่อน 1/3)…",
+    );
+    expect(c2.activeStep).toBe(3);
+    expect(c2.steps.map((s) => s.status)).toEqual([
+      "done",
+      "done",
+      "active",
+      "pending",
+    ]);
+    expect(c2.steps[2].label).toContain("(ท่อน 1/3)");
+
+    const c3 = updateMediaApiChecklist(
+      c2,
+      "กำลังซิงค์เวลาคำพูดกับเสียงจริงด้วย CTC Aligner…",
+    );
+    expect(c3.activeStep).toBe(4);
+    expect(c3.steps.map((s) => s.status)).toEqual([
+      "done",
+      "done",
+      "done",
+      "active",
+    ]);
+  });
+});
+
+describe("humanizeAlignError", () => {
+  it("converts OneDrive WinError 362 into a plain Thai error", () => {
+    expect(
+      humanizeAlignError(
+        "[WinError 362] The cloud file provider is not running",
+      ),
+    ).toBe(ONEDRIVE_CLOUD_ERROR_TH);
+    expect(humanizeAlignError("Some other error")).toBe("Some other error");
   });
 });

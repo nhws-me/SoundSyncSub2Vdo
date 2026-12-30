@@ -4,6 +4,7 @@ import type { SubtitleBlock } from "../lib/blocks/types";
 import { emptyHistory } from "../lib/history/stack";
 import type { BatchItem } from "../lib/batch/queue";
 import type { BatchAlignItem } from "../lib/align/batch";
+import type { AlignProgressState } from "../lib/align/progress";
 import type { TKey } from "../lib/i18n";
 import { getSetting, setSetting } from "../lib/db/projects";
 import {
@@ -68,7 +69,7 @@ interface AppState
   alignTranscript: string;
   alignTxtPath: string | null;
   alignRunning: boolean;
-  alignProgress: { pct: number; label: string } | null;
+  alignProgress: AlignProgressState | null;
   subtitlePath: string | null;
   batchItems: BatchItem[];
   batchRunning: boolean;
@@ -113,7 +114,7 @@ interface AppState
   setAlignTranscript: (text: string) => void;
   setAlignTxtPath: (path: string | null) => void;
   setAlignRunning: (v: boolean) => void;
-  setAlignProgress: (p: { pct: number; label: string } | null) => void;
+  setAlignProgress: (p: AlignProgressState | null) => void;
   setSubtitlePath: (path: string | null) => void;
   setBatchField: (
     patch: Partial<

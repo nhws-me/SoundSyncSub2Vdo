@@ -19,8 +19,11 @@ import { autoSplitLongDurationBlocks } from "../../lib/blocks/qc";
 import { geminiTranscribe1 } from "../../lib/align/client";
 import { playAlignNotificationSound } from "../../lib/align/notify";
 import {
+  createMediaApiChecklist,
   estimateMediaApiProgressPct,
+  humanizeAlignError,
   humanizeMediaApiStatus,
+  updateMediaApiChecklist,
 } from "../../lib/align/progress";
 import type { AlignmentSettings } from "../../lib/align/types";
 import { runForcedAlignment } from "../../lib/pipeline/align";
@@ -129,13 +132,21 @@ export async function executeBatchAlign({
       let blocks;
       if (mode === "mediaApi") {
         let lastItemPct = 0;
+        let checklist = createMediaApiChecklist(item.name, processed, targets.length);
+        setAlignProgress({
+          pct: lastItemPct,
+          label: checklist.steps[0].label,
+          checklist,
+        });
         const unlisten = await listen<string>("align-progress", (e) => {
           const msg = humanizeMediaApiStatus(e.payload);
           lastItemPct = estimateMediaApiProgressPct(e.payload, lastItemPct);
+          checklist = updateMediaApiChecklist(checklist, e.payload);
           appendLog(`[Batch ${item.name}] ${msg}`, "info");
           setAlignProgress({
             pct: lastItemPct,
             label: `[${processed}/${targets.length}] ${item.name} — ${msg}`,
+            checklist,
           });
           setBatchField({
             batchAlignItems: useAppStore
@@ -280,7 +291,7 @@ export async function executeBatchAlign({
       }
     } catch (e) {
       errorCount++;
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = humanizeAlignError(e instanceof Error ? e.message : String(e));
       setBatchField({
         batchAlignItems: useAppStore.getState().batchAlignItems.map((it, idx) =>
           idx === i

@@ -34,8 +34,16 @@ for ci, ch in enumerate(chunks):
     chunk_path = ch["path"]
     chunk_offset = float(ch.get("offset", 0.0))
     uploaded = None
+    temp_ascii_path = None
     try:
-        mime = mimetypes.guess_type(chunk_path)[0] or "audio/mpeg"
+        upload_path = chunk_path
+        if not os.path.basename(chunk_path).isascii():
+            ext = os.path.splitext(chunk_path)[1] or ".mp3"
+            fd, temp_ascii_path = tempfile.mkstemp(prefix=f"gup_{ci}_", suffix=ext)
+            os.close(fd)
+            shutil.copy2(chunk_path, temp_ascii_path)
+            upload_path = temp_ascii_path
+        mime = mimetypes.guess_type(upload_path)[0] or "audio/mpeg"
         last_err = None
         response = None
         for attempt in range(1, 6):
@@ -44,7 +52,7 @@ for ci, ch in enumerate(chunks):
                 if uploaded is None:
                     sys.stderr.write(f"กำลังอัปโหลดไฟล์เสียงไปยัง Google Files API{label} (ครั้งที่ {attempt})…\n")
                     sys.stderr.flush()
-                    uploaded = client.files.upload(file=chunk_path, config={"mime_type": mime})
+                    uploaded = client.files.upload(file=upload_path, config={"mime_type": mime})
 
                 cfg = {
                     "language_codes": [lang_code],
@@ -71,6 +79,8 @@ for ci, ch in enumerate(chunks):
                 break
             except Exception as req_err:
                 last_err = req_err
+                if isinstance(req_err, UnicodeEncodeError):
+                    raise last_err
                 err_s = str(req_err)
                 is_server_busy = any(code in err_s for code in ("503", "429", "500", "502", "504", "service_unavailable"))
                 is_file_bad = any(code in err_s for code in ("404", "NOT_FOUND", "FAILED_PRECONDITION", "400"))
@@ -112,6 +122,11 @@ for ci, ch in enumerate(chunks):
         if uploaded:
             try:
                 client.files.delete(name=uploaded.name)
+            except Exception:
+                pass
+        if temp_ascii_path and os.path.exists(temp_ascii_path):
+            try:
+                os.remove(temp_ascii_path)
             except Exception:
                 pass
 

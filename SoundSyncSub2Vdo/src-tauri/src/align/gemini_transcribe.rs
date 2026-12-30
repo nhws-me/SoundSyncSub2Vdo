@@ -10,6 +10,34 @@ use tauri::{AppHandle, Emitter};
 
 const GEMINI_TRANSCRIBE_SCRIPT: &str = include_str!("gemini_transcribe_script.py");
 
+const ONEDRIVE_NOT_RUNNING_MSG: &str = "อ่านไฟล์ไม่ได้เพราะ OneDrive ยังไม่ได้เปิดหรือไฟล์ยังอยู่ในคลาวด์ กรุณาเปิด OneDrive หรือคลิกขวาที่ไฟล์แล้วเลือก \"Always keep on this device\" (โหลดไฟล์ลงเครื่องก่อน) แล้วลองใหม่อีกครั้ง";
+
+fn is_onedrive_cloud_error(msg: &str) -> bool {
+    let lower = msg.to_lowercase();
+    lower.contains("winerror 362")
+        || lower.contains("os error 362")
+        || lower.contains("cloud file provider is not running")
+        || lower.contains("the cloud file provider")
+}
+
+fn friendly_ffmpeg_read_error(stderr: &str) -> Option<String> {
+    if is_onedrive_cloud_error(stderr) {
+        return Some(ONEDRIVE_NOT_RUNNING_MSG.to_string());
+    }
+    let lower = stderr.to_lowercase();
+    if lower.contains("error opening input")
+        || lower.contains("no such file or directory")
+        || lower.contains("permission denied")
+        || lower.contains("invalid argument")
+    {
+        let last = stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("ffmpeg error").trim();
+        return Some(format!(
+            "ไม่สามารถอ่านไฟล์เสียง/วิดีโอได้ (หากไฟล์อยู่บน OneDrive กรุณาเปิด OneDrive หรือโหลดไฟล์ลงเครื่องก่อน): {last}"
+        ));
+    }
+    None
+}
+
 #[tauri::command]
 pub async fn gemini_transcribe_1(
     app: AppHandle,
@@ -57,6 +85,10 @@ pub async fn gemini_transcribe_1(
         let upload_path = if ff_out.status.success() && compact_mp3.exists() {
             compact_mp3.to_string_lossy().into_owned()
         } else {
+            let ff_err = String::from_utf8_lossy(&ff_out.stderr);
+            if let Some(friendly) = friendly_ffmpeg_read_error(&ff_err) {
+                return Err(friendly);
+            }
             media_path.clone()
         };
 
@@ -201,10 +233,11 @@ pub async fn gemini_transcribe_1(
             .unwrap_or_default();
 
         if !status.success() {
-            return Err(format!(
-                "gemini-transcribe-1 failed: {}",
-                err_lines.join(" | ")
-            ));
+            let joined = err_lines.join(" | ");
+            if is_onedrive_cloud_error(&joined) {
+                return Err(ONEDRIVE_NOT_RUNNING_MSG.to_string());
+            }
+            return Err(format!("gemini-transcribe-1 failed: {joined}"));
         }
 
         let stdout_str = String::from_utf8_lossy(&out_bytes);
@@ -219,4 +252,31 @@ pub async fn gemini_transcribe_1(
     })
     .await
     .map_err(|e| format!("gemini-transcribe-1 task failed: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_onedrive_cloud_errors() {
+        assert!(is_onedrive_cloud_error(
+            "[WinError 362] The cloud file provider is not running"
+        ));
+        assert!(is_onedrive_cloud_error("os error 362"));
+        assert!(!is_onedrive_cloud_error("503 Service Unavailable"));
+    }
+
+    #[test]
+    fn maps_ffmpeg_unreadable_input_to_thai_message() {
+        let onedrive = friendly_ffmpeg_read_error(
+            "Error opening input: The cloud file provider is not running",
+        );
+        assert_eq!(onedrive.as_deref(), Some(ONEDRIVE_NOT_RUNNING_MSG));
+
+        let missing = friendly_ffmpeg_read_error(
+            "C:\\OneDrive\\foo.mp3: No such file or directory",
+        );
+        assert!(missing.unwrap().contains("OneDrive"));
+    }
 }

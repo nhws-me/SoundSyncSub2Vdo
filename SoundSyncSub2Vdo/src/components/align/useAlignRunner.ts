@@ -27,8 +27,12 @@ import {
 } from "../../lib/align/client";
 import { playAlignNotificationSound } from "../../lib/align/notify";
 import {
+  createMediaApiChecklist,
   estimateMediaApiProgressPct,
+  getBaseFileName,
+  humanizeAlignError,
   humanizeMediaApiStatus,
+  updateMediaApiChecklist,
 } from "../../lib/align/progress";
 import type { AlignmentSettings } from "../../lib/align/types";
 import { runForcedAlignment } from "../../lib/pipeline/align";
@@ -192,13 +196,21 @@ export function useAlignRunner({
         const vocab = parsedGlossary.vocabTerms;
 
         let lastPct = 10;
+        let checklist = createMediaApiChecklist(getBaseFileName(mediaPath));
+        setProgress({
+          pct: lastPct,
+          label: checklist.steps[0].label,
+          checklist,
+        });
         const unlisten = await listen<string>("align-progress", (e) => {
           const msg = humanizeMediaApiStatus(e.payload);
           lastPct = estimateMediaApiProgressPct(e.payload, lastPct);
+          checklist = updateMediaApiChecklist(checklist, e.payload);
           appendLog(`[Gemini Transcribe 1] ${msg}`, "info");
           setProgress({
             pct: lastPct,
             label: msg,
+            checklist,
           });
         });
         try {
@@ -273,7 +285,7 @@ export function useAlignRunner({
       }
       toast.ok(t("toast.alignDone", { count: blocks.length }));
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = humanizeAlignError(e instanceof Error ? e.message : String(e));
       if (apiStopRef.current || msg.includes("Stopped by user")) {
         appendLog(t("align.stopped"), "info");
       } else {
