@@ -23,6 +23,7 @@ export interface BatchAlignItem {
   selected: boolean;
   status: BatchAlignStatus;
   pct: number;
+  statusText?: string;
   blocksCount?: number;
   error?: string;
 }

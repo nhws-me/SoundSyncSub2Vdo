@@ -1,4 +1,5 @@
 import type { MutableRefObject } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "../../state/store";
 import { toast } from "../../state/toasts";
 import { readTextFile, saveTextFile } from "../../lib/audio/tauri";
@@ -17,6 +18,10 @@ import { addThaiInlineSpacing } from "../../lib/align/spacing";
 import { autoSplitLongDurationBlocks } from "../../lib/blocks/qc";
 import { geminiTranscribe1 } from "../../lib/align/client";
 import { playAlignNotificationSound } from "../../lib/align/notify";
+import {
+  estimateMediaApiProgressPct,
+  humanizeMediaApiStatus,
+} from "../../lib/align/progress";
 import type { AlignmentSettings } from "../../lib/align/types";
 import { runForcedAlignment } from "../../lib/pipeline/align";
 import type { TKey } from "../../lib/i18n";
@@ -104,7 +109,9 @@ export async function executeBatchAlign({
 
     setBatchField({
       batchAlignItems: useAppStore.getState().batchAlignItems.map((it, idx) =>
-        idx === i ? { ...it, status: "running", pct: 0, error: undefined } : it,
+        idx === i
+          ? { ...it, status: "running", pct: 0, statusText: undefined, error: undefined }
+          : it,
       ),
     });
 
@@ -121,13 +128,37 @@ export async function executeBatchAlign({
     try {
       let blocks;
       if (mode === "mediaApi") {
-        const out = await geminiTranscribe1(
-          item.path,
-          alignSettings.pythonPath,
-          settings.transcription.apiKey,
-          vocab,
-          alignSettings.language || "th",
-        );
+        let lastItemPct = 0;
+        const unlisten = await listen<string>("align-progress", (e) => {
+          const msg = humanizeMediaApiStatus(e.payload);
+          lastItemPct = estimateMediaApiProgressPct(e.payload, lastItemPct);
+          appendLog(`[Batch ${item.name}] ${msg}`, "info");
+          setAlignProgress({
+            pct: lastItemPct,
+            label: `[${processed}/${targets.length}] ${item.name} — ${msg}`,
+          });
+          setBatchField({
+            batchAlignItems: useAppStore
+              .getState()
+              .batchAlignItems.map((it, idx) =>
+                idx === i
+                  ? { ...it, status: "running", pct: lastItemPct, statusText: msg }
+                  : it,
+              ),
+          });
+        });
+        let out;
+        try {
+          out = await geminiTranscribe1(
+            item.path,
+            alignSettings.pythonPath,
+            settings.transcription.apiKey,
+            vocab,
+            alignSettings.language || "th",
+          );
+        } finally {
+          unlisten();
+        }
         if (!out.segments || out.segments.length === 0) {
           throw new Error(t("alignPanel.noSpeech"));
         }
@@ -177,6 +208,15 @@ export async function executeBatchAlign({
                   pct: p.pct,
                 }),
               });
+              setBatchField({
+                batchAlignItems: useAppStore
+                  .getState()
+                  .batchAlignItems.map((it, idx) =>
+                    idx === i
+                      ? { ...it, status: "running", pct: p.pct, statusText: p.label }
+                      : it,
+                  ),
+              });
             },
           },
         );
@@ -192,6 +232,7 @@ export async function executeBatchAlign({
                 ...it,
                 status: "done",
                 pct: 100,
+                statusText: undefined,
                 hasSrt: true,
                 hasTxt: mode === "mediaApi" ? true : it.hasTxt,
                 blocksCount: blocks.length,
@@ -242,7 +283,9 @@ export async function executeBatchAlign({
       const msg = e instanceof Error ? e.message : String(e);
       setBatchField({
         batchAlignItems: useAppStore.getState().batchAlignItems.map((it, idx) =>
-          idx === i ? { ...it, status: "error", error: msg, pct: 0 } : it,
+          idx === i
+            ? { ...it, status: "error", error: msg, pct: 0, statusText: undefined }
+            : it,
         ),
       });
       appendLog(

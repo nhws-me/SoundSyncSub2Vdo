@@ -174,7 +174,7 @@ export const useAppStore = create<AppState>((set) => ({
   batchStartRequested: false,
   batchAlignItems: [],
   batchAlignMode: "txt2srt",
-  batchAlignDelaySec: 45,
+  batchAlignDelaySec: 15,
   batchAlignRunning: false,
   batchAlignStopping: false,
   ...INITIAL_VIDEO_STATE,

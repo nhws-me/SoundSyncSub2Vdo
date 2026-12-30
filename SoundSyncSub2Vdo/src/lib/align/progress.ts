@@ -67,3 +67,65 @@ export function parseAmbientProgressLine(line: string): PercentProgress | null {
     label: `${m[1]}/${m[2]} (${m[3]}%)`,
   };
 }
+
+/**
+ * Estimate a monotonic 0–95% progress value from `align-progress` messages emitted
+ * during `gemini_transcribe_1` (`Media>txt&srt`) runs.
+ */
+export function estimateMediaApiProgressPct(
+  payload: string,
+  prevPct = 0,
+): number {
+  const safePrev = Math.max(0, Math.min(95, Math.round(prevPct)));
+  if (/CTC|ซิงค์เวลา/i.test(payload)) {
+    return Math.max(safePrev, 90);
+  }
+  const chunkMatch = /ท่อน\s+(\d+)\s*\/\s*(\d+)/.exec(payload);
+  if (chunkMatch) {
+    const cur = Math.max(1, Number(chunkMatch[1]) || 1);
+    const total = Math.max(cur, Number(chunkMatch[2]) || 1);
+    const stepOffset = /ถอดเสียง/.test(payload) ? 0.5 : 0;
+    const est = 15 + Math.round(((cur - 1 + stepOffset) / total) * 70);
+    return Math.min(88, Math.max(safePrev, est));
+  }
+  if (/ถอดเสียง/.test(payload)) {
+    return Math.max(safePrev, 55);
+  }
+  if (/อัปโหลด/.test(payload)) {
+    return Math.max(safePrev, 25);
+  }
+  if (/รอ|ลองใหม่|429|503/.test(payload)) {
+    return Math.max(safePrev, 20);
+  }
+  return Math.max(safePrev, 10);
+}
+
+/**
+ * Convert raw `align-progress` stderr lines from `gemini_transcribe_1` into
+ * concise plain-language Thai status messages with step numbers (X/4).
+ */
+export function humanizeMediaApiStatus(payload: string): string {
+  const raw = payload.trim();
+  if (/CTC alignment skipped/i.test(raw)) {
+    return "ขั้นตอน 4/4: จับเวลาเสริมไม่สำเร็จ ใช้เวลาจากระบบถอดเสียงแทน";
+  }
+  if (/CTC|ซิงค์เวลา/i.test(raw)) {
+    return "ขั้นตอน 4/4: กำลังจับเวลาซับให้ตรงเสียง…";
+  }
+  const retryMatch = /รอ\s*(\d+)\s*วินาที.*?\((\d+)\s*\/\s*(\d+)\)/.exec(raw);
+  if (retryMatch) {
+    return `ขั้นตอน 3/4: Google กำลังแน่น รอ ${retryMatch[1]} วิ แล้วลองใหม่ (ครั้งที่ ${retryMatch[2]}/${retryMatch[3]})…`;
+  }
+  const chunkMatch = /ท่อน\s+(\d+)\s*\/\s*(\d+)/.exec(raw);
+  const chunkSuffix = chunkMatch ? ` (ท่อน ${chunkMatch[1]}/${chunkMatch[2]})` : "";
+  if (/อัปโหลด|ส่งไฟล์/.test(raw)) {
+    return `ขั้นตอน 2/4: กำลังส่งไฟล์เสียง${chunkSuffix}…`;
+  }
+  if (/ถอดเสียง/.test(raw)) {
+    return `ขั้นตอน 3/4: กำลังถอดเสียงพูด${chunkSuffix}…`;
+  }
+  if (/บีบอัด|แปลง|ffmpeg|เตรียม/i.test(raw)) {
+    return "ขั้นตอน 1/4: กำลังเตรียมไฟล์เสียง…";
+  }
+  return raw;
+}

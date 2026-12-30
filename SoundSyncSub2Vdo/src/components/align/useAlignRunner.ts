@@ -26,6 +26,10 @@ import {
   geminiTranscribe1,
 } from "../../lib/align/client";
 import { playAlignNotificationSound } from "../../lib/align/notify";
+import {
+  estimateMediaApiProgressPct,
+  humanizeMediaApiStatus,
+} from "../../lib/align/progress";
 import type { AlignmentSettings } from "../../lib/align/types";
 import { runForcedAlignment } from "../../lib/pipeline/align";
 import { generateBlocks } from "../../lib/pipeline/generate";
@@ -187,11 +191,14 @@ export function useAlignRunner({
         );
         const vocab = parsedGlossary.vocabTerms;
 
+        let lastPct = 10;
         const unlisten = await listen<string>("align-progress", (e) => {
-          appendLog(`[Gemini Transcribe 1] ${e.payload}`, "info");
+          const msg = humanizeMediaApiStatus(e.payload);
+          lastPct = estimateMediaApiProgressPct(e.payload, lastPct);
+          appendLog(`[Gemini Transcribe 1] ${msg}`, "info");
           setProgress({
-            pct: e.payload.includes("ถอดเสียง") ? 55 : 25,
-            label: e.payload,
+            pct: lastPct,
+            label: msg,
           });
         });
         try {
