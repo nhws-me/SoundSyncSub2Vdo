@@ -307,7 +307,7 @@ export function useAlignRunner({
       appendLog(t("align.stopRequested"), "info");
       return;
     }
-    if (activeRun === "batchAlign") {
+    if (activeRun === "batchAlign" || useAppStore.getState().batchAlignRunning) {
       batchAlignStopRef.current = true;
       setBatchField({ batchAlignStopping: true });
       try {

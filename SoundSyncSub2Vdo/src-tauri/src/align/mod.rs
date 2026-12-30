@@ -1,5 +1,6 @@
 mod ctc;
 mod env;
+mod gemini_prep;
 mod gemini_transcribe;
 mod progress;
 mod silence;

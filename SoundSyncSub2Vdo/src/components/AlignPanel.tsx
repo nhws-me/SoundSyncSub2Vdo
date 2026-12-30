@@ -130,10 +130,10 @@ export function AlignPanel() {
   const notifyEnabled = alignSettings.notifySound ?? true;
   const isAlignRunning =
     activeRun === "align" ||
-    (activeRun === "batchAlign" && batchAlignMode === "txt2srt");
+    (batchAlignRunning && batchAlignMode === "txt2srt");
   const isApiRunning =
     activeRun === "api" ||
-    (activeRun === "batchAlign" && batchAlignMode === "mediaApi");
+    (batchAlignRunning && batchAlignMode === "mediaApi");
 
   return (
     <section className="align-panel dock-panel">
@@ -343,11 +343,11 @@ export function AlignPanel() {
                   : runAlign
             }
             disabled={
-              (batchAlignRunning &&
-                !(activeRun === "batchAlign" && batchAlignMode === "txt2srt")) ||
-              activeRun === "api" ||
-              (!mediaPath && batchTxtCount === 0 && activeRun !== "align") ||
-              (batchTxtCount === 0 && activeRun !== "align" && linesCount === 0)
+              !isAlignRunning &&
+              (batchAlignRunning ||
+                activeRun === "api" ||
+                (!mediaPath && batchTxtCount === 0) ||
+                (batchTxtCount === 0 && linesCount === 0))
             }
             title={t("alignPanel.alignBtnHint")}
           >
@@ -388,10 +388,10 @@ export function AlignPanel() {
                     }
             }
             disabled={
-              activeRun === "align" ||
-              (batchAlignRunning &&
-                !(activeRun === "batchAlign" && batchAlignMode === "mediaApi")) ||
-              (!mediaPath && batchApiCount === 0 && activeRun !== "api")
+              !isApiRunning &&
+              (activeRun === "align" ||
+                batchAlignRunning ||
+                (!mediaPath && batchApiCount === 0))
             }
             title={t("alignPanel.apiBtnHint")}
           >

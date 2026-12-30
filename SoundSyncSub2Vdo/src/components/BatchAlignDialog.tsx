@@ -6,12 +6,14 @@ import {
   FolderOpen,
   Link2,
   Loader2,
+  Square,
   X,
   XCircle,
 } from "lucide-react";
 import { useAppStore } from "../state/store";
 import { useT } from "../state/useT";
 import { toast } from "../state/toasts";
+import { cancelAlignment } from "../lib/align/client";
 import {
   buildBatchAlignItems,
   linkTxtToItem,
@@ -412,14 +414,29 @@ export function BatchAlignDialog({
 
         <footer className="modal-actions">
           <button onClick={onClose}>{t("align.close")}</button>
-          <button
-            className="primary"
-            onClick={confirmSelection}
-            disabled={batchAlignRunning || summary.selected === 0}
-          >
-            <CheckCircle2 size={14} />{" "}
-            {t("batchAlign.confirmSelection", { count: summary.selected })}
-          </button>
+          {batchAlignRunning ? (
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                useAppStore
+                  .getState()
+                  .setBatchField({ batchAlignStopping: true });
+                void cancelAlignment().catch(() => {});
+              }}
+            >
+              <Square size={13} /> {t("toolbar.stop")}
+            </button>
+          ) : (
+            <button
+              className="primary"
+              onClick={confirmSelection}
+              disabled={summary.selected === 0}
+            >
+              <CheckCircle2 size={14} />{" "}
+              {t("batchAlign.confirmSelection", { count: summary.selected })}
+            </button>
+          )}
         </footer>
       </div>
     </div>

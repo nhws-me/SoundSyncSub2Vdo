@@ -16,7 +16,10 @@ import {
 } from "../../lib/align/glossary";
 import { addThaiInlineSpacing } from "../../lib/align/spacing";
 import { autoSplitLongDurationBlocks } from "../../lib/blocks/qc";
-import { geminiTranscribe1 } from "../../lib/align/client";
+import {
+  geminiTranscribeBatchRun,
+  geminiTranscribeBatchStop,
+} from "../../lib/align/client";
 import { playAlignNotificationSound } from "../../lib/align/notify";
 import {
   createMediaApiChecklist,
@@ -90,17 +93,31 @@ export async function executeBatchAlign({
   );
   const vocab = parsedGlossary.vocabTerms;
 
-  let processed = 0;
-  for (let i = 0; i < batchAlignItems.length; i++) {
-    if (stopRef.current) break;
-    const item = batchAlignItems[i];
+  const targetIndices: number[] = [];
+  for (let idx = 0; idx < batchAlignItems.length; idx++) {
+    const item = batchAlignItems[idx];
     const isTarget =
       mode === "mediaApi"
         ? item.selected && item.status === "pending"
         : item.selected && item.hasTxt && item.status === "pending";
-    if (!isTarget) continue;
+    if (isTarget) targetIndices.push(idx);
+  }
 
-    processed++;
+  const isStopRequested = () =>
+    stopRef.current || useAppStore.getState().batchAlignStopping;
+
+  let processed = 0;
+  try {
+    for (let tIdx = 0; tIdx < targetIndices.length; tIdx++) {
+      if (isStopRequested()) break;
+      const i = targetIndices[tIdx];
+      const item = batchAlignItems[i];
+      const nextItem =
+        tIdx + 1 < targetIndices.length
+          ? batchAlignItems[targetIndices[tIdx + 1]]
+          : null;
+
+      processed++;
     setAlignProgress({
       pct: Math.round(((processed - 1) / targets.length) * 100),
       label: t("alignPanel.batchProgress", {
@@ -160,8 +177,9 @@ export async function executeBatchAlign({
         });
         let out;
         try {
-          out = await geminiTranscribe1(
+          out = await geminiTranscribeBatchRun(
             item.path,
+            nextItem?.path ?? null,
             alignSettings.pythonPath,
             settings.transcription.apiKey,
             vocab,
@@ -274,10 +292,10 @@ export async function executeBatchAlign({
         mode === "mediaApi" &&
         processed < targets.length &&
         batchAlignDelaySec > 0 &&
-        !stopRef.current
+        !isStopRequested()
       ) {
         for (let rem = batchAlignDelaySec; rem > 0; rem--) {
-          if (stopRef.current) break;
+          if (isStopRequested()) break;
           setAlignProgress({
             pct: Math.round((doneCount / targets.length) * 100),
             label: t("alignPanel.quotaWait", {
@@ -290,8 +308,20 @@ export async function executeBatchAlign({
         }
       }
     } catch (e) {
+      const rawMsg = e instanceof Error ? e.message : String(e);
+      if (isStopRequested() || rawMsg.includes("Stopped by user")) {
+        setBatchField({
+          batchAlignItems: useAppStore.getState().batchAlignItems.map((it, idx) =>
+            idx === i
+              ? { ...it, status: "pending", error: undefined, pct: 0, statusText: undefined }
+              : it,
+          ),
+        });
+        appendLog(t("align.stopped"), "info");
+        break;
+      }
       errorCount++;
-      const msg = humanizeAlignError(e instanceof Error ? e.message : String(e));
+      const msg = humanizeAlignError(rawMsg);
       setBatchField({
         batchAlignItems: useAppStore.getState().batchAlignItems.map((it, idx) =>
           idx === i
@@ -303,6 +333,11 @@ export async function executeBatchAlign({
         `[Batch ${processed}/${targets.length}] Failed ${item.name}: ${msg}`,
         "err",
       );
+    }
+    }
+  } finally {
+    if (mode === "mediaApi") {
+      await geminiTranscribeBatchStop().catch(() => {});
     }
   }
 
@@ -316,7 +351,7 @@ export async function executeBatchAlign({
     errorCount > 0 ? "err" : "ok",
   );
   if (
-    !stopRef.current &&
+    !isStopRequested() &&
     doneCount > 0 &&
     (useAppStore.getState().settings.alignment?.notifySound ?? true)
   ) {

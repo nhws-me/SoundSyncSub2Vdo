@@ -107,7 +107,8 @@ src-tauri/src/
                   progress (5-step install progress & plain-language status),
                   whisper (local/HTTP), ctc (MMS-300M local),
                   silence (volumedetect/silencedetect/chunks),
-                  gemini_transcribe (+ gemini_transcribe_script.py)
+                  gemini_prep (audio prep, conditional CTC wav & per-file chunk cache),
+                  gemini_transcribe (+ gemini_transcribe_script.py single & persistent batch worker)
   ambient/        ambient video Python check & render/preview/cover-export commands:
                   mod (commands, process lifecycle, cancellation), args (AmbientJobSpec & CLI args),
                   preview (preview_ambient_frame & export_ambient_cover)

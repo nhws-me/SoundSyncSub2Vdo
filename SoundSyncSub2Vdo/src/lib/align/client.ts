@@ -98,3 +98,25 @@ export async function geminiTranscribe1(
     language,
   });
 }
+
+export async function geminiTranscribeBatchRun(
+  mediaPath: string,
+  nextMediaPath: string | null,
+  pythonPath: string,
+  apiKey: string,
+  vocabulary: string[],
+  language = "th",
+): Promise<WhisperOutput> {
+  return invoke<WhisperOutput>("gemini_transcribe_batch_run", {
+    mediaPath,
+    nextMediaPath,
+    pythonPath,
+    apiKey,
+    vocabulary,
+    language,
+  });
+}
+
+export async function geminiTranscribeBatchStop(): Promise<void> {
+  await invoke("gemini_transcribe_batch_stop");
+}

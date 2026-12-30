@@ -69,6 +69,8 @@ pub fn run() {
             align::align_whisper_local,
             align::align_ctc_local,
             align::gemini_transcribe_1,
+            align::gemini_transcribe_batch_run,
+            align::gemini_transcribe_batch_stop,
             align::align_whisper_http,
             align::cancel_alignment,
             ambient::check_ambient_python,

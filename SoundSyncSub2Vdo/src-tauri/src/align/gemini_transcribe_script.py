@@ -1,16 +1,22 @@
 import json, mimetypes, os, re, shutil, sys, tempfile, time
 from google import genai
 
-with open(sys.argv[1], "r", encoding="utf-8") as _job_f:
-    _job = json.load(_job_f)
+WORKER_RESULT_PREFIX = "__GEMINI_WORKER_RESULT__"
+HTTP_TIMEOUT_MS = 300000
 
-chunks = _job["chunks"]
-api_key = _job["api_key"]
-lang = _job.get("language", "")
-silences = _job.get("silences", [])
-ctc_wav_path = _job.get("ctc_wav_path", "")
-vocab = [v.strip() for v in _job.get("vocabulary", []) if isinstance(v, str) and v.strip()][:1000]
-lang_code = "th-TH" if lang.strip().lower() in ("", "th", "th-th") else lang.strip()
+_client_cache = {"api_key": None, "client": None}
+_ctc_cache = {
+    "dir": None,
+    "tok": None,
+    "model": None,
+    "device": None,
+    "dtype": None,
+    "uroman": None,
+    "torch": None,
+    "F": None,
+    "np": None,
+    "wave": None,
+}
 
 
 def parse_offset(s):
@@ -19,205 +25,322 @@ def parse_offset(s):
     return float(str(s).rstrip("s"))
 
 
-client = genai.Client(
-    api_key=api_key,
-    http_options={
-        "api_version": "v1beta",
-        "timeout": 600000,
-        "client_args": {"http2": False},
-    },
-)
-words = []
-fallback_texts = []
-total_chunks = len(chunks)
-for ci, ch in enumerate(chunks):
-    chunk_path = ch["path"]
-    chunk_offset = float(ch.get("offset", 0.0))
-    uploaded = None
-    temp_ascii_path = None
+def get_genai_client(api_key):
+    if _client_cache["client"] is not None and _client_cache["api_key"] == api_key:
+        return _client_cache["client"]
+    client = genai.Client(
+        api_key=api_key,
+        http_options={
+            "api_version": "v1beta",
+            "timeout": HTTP_TIMEOUT_MS,
+            "client_args": {"http2": False},
+        },
+    )
+    _client_cache["api_key"] = api_key
+    _client_cache["client"] = client
+    return client
+
+
+def load_cached_chunk(cache_dir, ci, expected_offset):
+    if not cache_dir:
+        return None
+    cache_path = os.path.join(cache_dir, f"chunk_{ci:03d}.json")
+    if not os.path.isfile(cache_path):
+        return None
     try:
-        upload_path = chunk_path
-        if not os.path.basename(chunk_path).isascii():
-            ext = os.path.splitext(chunk_path)[1] or ".mp3"
-            fd, temp_ascii_path = tempfile.mkstemp(prefix=f"gup_{ci}_", suffix=ext)
-            os.close(fd)
-            shutil.copy2(chunk_path, temp_ascii_path)
-            upload_path = temp_ascii_path
-        mime = mimetypes.guess_type(upload_path)[0] or "audio/mpeg"
-        last_err = None
-        response = None
-        for attempt in range(1, 6):
-            try:
-                label = f" (ท่อน {ci + 1}/{total_chunks})" if total_chunks > 1 else ""
-                if uploaded is None:
-                    sys.stderr.write(f"กำลังอัปโหลดไฟล์เสียงไปยัง Google Files API{label} (ครั้งที่ {attempt})…\n")
-                    sys.stderr.flush()
-                    uploaded = client.files.upload(file=upload_path, config={"mime_type": mime})
+        with open(cache_path, "r", encoding="utf-8") as cf:
+            data = json.load(cf)
+        if not isinstance(data, dict):
+            return None
+        if abs(float(data.get("offset", -999.0)) - expected_offset) > 0.05:
+            return None
+        cached_words = data.get("words")
+        fallback_text = data.get("fallback_text", "")
+        if not isinstance(cached_words, list) or not isinstance(fallback_text, str):
+            return None
+        return cached_words, fallback_text
+    except Exception:
+        return None
 
-                cfg = {
-                    "language_codes": [lang_code],
-                    "mode": {
-                        "type": "verbatim",
-                        "diarization_mode": "speaker",
-                        "timestamp_granularities": ["word"],
-                    },
-                }
-                if vocab:
-                    cfg["custom_vocabulary"] = vocab
 
-                sys.stderr.write(f"กำลังถอดเสียงด้วย gemini-transcribe-1{label}…\n")
-                sys.stderr.flush()
-                response = client.interactions.create(
-                    model="gemini-transcribe-1",
-                    input=[{
-                        "type": "audio",
-                        "uri": uploaded.uri,
-                        "mime_type": uploaded.mime_type,
-                    }],
-                    generation_config={"transcription_config": cfg},
-                )
-                break
-            except Exception as req_err:
-                last_err = req_err
-                if isinstance(req_err, UnicodeEncodeError):
-                    raise last_err
-                err_s = str(req_err)
-                is_server_busy = any(code in err_s for code in ("503", "429", "500", "502", "504", "service_unavailable"))
-                is_file_bad = any(code in err_s for code in ("404", "NOT_FOUND", "FAILED_PRECONDITION", "400"))
-                if is_file_bad and uploaded is not None:
-                    try:
-                        client.files.delete(name=uploaded.name)
-                    except Exception:
-                        pass
-                    uploaded = None
-                if attempt < 5:
-                    wait_s = (15 * attempt) if is_server_busy else (5 * attempt)
-                    sys.stderr.write(f"เซิร์ฟเวอร์ Google กำลังหนาแน่น/สะดุด รอ {wait_s} วินาทีแล้วลองใหม่ ({attempt}/5)…\n")
-                    sys.stderr.flush()
-                    time.sleep(wait_s)
-                else:
-                    raise last_err
+def save_cached_chunk(cache_dir, ci, chunk_offset, chunk_words_list, fallback_text):
+    if not cache_dir:
+        return
+    try:
+        os.makedirs(cache_dir, exist_ok=True)
+        cache_path = os.path.join(cache_dir, f"chunk_{ci:03d}.json")
+        tmp_path = cache_path + ".tmp"
+        payload = {
+            "offset": chunk_offset,
+            "words": chunk_words_list,
+            "fallback_text": fallback_text or "",
+        }
+        with open(tmp_path, "w", encoding="utf-8") as cf:
+            json.dump(payload, cf, ensure_ascii=True)
+        os.replace(tmp_path, cache_path)
+    except Exception:
+        pass
 
-        chunk_words = 0
-        for step in getattr(response, "steps", []) or []:
-            for content in getattr(step, "content", []) or []:
-                for ann in getattr(content, "annotations", []) or []:
-                    if getattr(ann, "type", None) == "word_info":
-                        wt = (getattr(ann, "text", "") or "").strip()
-                        if wt:
-                            spk = str(getattr(ann, "speaker", "") or "").strip()
-                            words.append({
-                                "word": wt,
-                                "start": parse_offset(getattr(ann, "start_offset", "0s")) + chunk_offset,
-                                "end": parse_offset(getattr(ann, "end_offset", "0s")) + chunk_offset,
-                                "speaker": spk,
-                                "chunk": ci,
-                            })
-                            chunk_words += 1
-        if chunk_words == 0:
-            ft = (getattr(response, "output_text", "") or "").strip()
-            if ft:
-                fallback_texts.append((chunk_offset, ft))
-    finally:
-        if uploaded:
-            try:
-                client.files.delete(name=uploaded.name)
-            except Exception:
-                pass
-        if temp_ascii_path and os.path.exists(temp_ascii_path):
-            try:
-                os.remove(temp_ascii_path)
-            except Exception:
-                pass
 
-try:
-    local_ctc = os.path.expanduser("~/.cache/huggingface/mms-300m-1130-forced-aligner")
-    if words and ctc_wav_path and os.path.isfile(ctc_wav_path) and os.path.isdir(local_ctc):
+def get_ctc_bundle(local_ctc):
+    if _ctc_cache["model"] is not None and _ctc_cache["dir"] == local_ctc:
+        return _ctc_cache
+
+    import wave, numpy as np, torch, torchaudio.functional as F, uroman
+    from transformers import AutoModelForCTC, AutoTokenizer
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cuda":
         try:
-            import wave, numpy as np, torch, torchaudio.functional as F, uroman
-            from transformers import AutoModelForCTC, AutoTokenizer
+            _x = torch.zeros(1, 1, 16, device="cuda")
+            _w = torch.zeros(1, 1, 3, device="cuda")
+            _ = torch.nn.functional.conv1d(_x, _w)
+            del _x, _w
+        except Exception:
+            device = "cpu"
+    dtype = torch.float16 if device == "cuda" else torch.float32
+    tok = AutoTokenizer.from_pretrained(local_ctc, local_files_only=True)
+    ctc_model = (
+        AutoModelForCTC.from_pretrained(local_ctc, local_files_only=True, dtype=dtype)
+        .to(device)
+        .eval()
+    )
+    _ctc_cache.update({
+        "dir": local_ctc,
+        "tok": tok,
+        "model": ctc_model,
+        "device": device,
+        "dtype": dtype,
+        "uroman": uroman.Uroman(),
+        "torch": torch,
+        "F": F,
+        "np": np,
+        "wave": wave,
+    })
+    return _ctc_cache
 
-            sys.stderr.write("กำลังซิงค์เวลาคำพูดกับเสียงจริงด้วย CTC Aligner…\n")
+
+def run_ctc_alignment(words, ctc_wav_path, lang_code):
+    local_ctc = os.path.expanduser("~/.cache/huggingface/mms-300m-1130-forced-aligner")
+    if not (words and ctc_wav_path and os.path.isfile(ctc_wav_path) and os.path.isdir(local_ctc)):
+        return
+    try:
+        sys.stderr.write("กำลังซิงค์เวลาคำพูดกับเสียงจริงด้วย CTC Aligner…\n")
+        sys.stderr.flush()
+        bundle = get_ctc_bundle(local_ctc)
+        torch = bundle["torch"]
+        F = bundle["F"]
+        np = bundle["np"]
+        wave = bundle["wave"]
+        device = bundle["device"]
+        dtype = bundle["dtype"]
+        tok = bundle["tok"]
+        ctc_model = bundle["model"]
+        ur = bundle["uroman"]
+
+        with wave.open(ctc_wav_path, "rb") as wf:
+            frames = wf.readframes(wf.getnframes())
+            audio = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+
+        chunk_samples = 30 * 16000
+        probs_list = []
+        frame_times = []
+        with torch.inference_mode():
+            for s in range(0, len(audio), chunk_samples):
+                ch_a = audio[s:s + chunk_samples]
+                if len(ch_a) < 400:
+                    continue
+                inp = torch.from_numpy(ch_a).unsqueeze(0).to(device, dtype=dtype)
+                logits = ctc_model(inp).logits
+                lp_chunk = torch.log_softmax(logits.float(), dim=-1).cpu()
+                probs_list.append(lp_chunk)
+                ch_start = float(s) / 16000.0
+                ch_dur = float(len(ch_a)) / 16000.0
+                n_f = lp_chunk.shape[1]
+                frame_times.extend([ch_start + (fi + 0.5) * (ch_dur / n_f) for fi in range(n_f)])
+
+        if probs_list:
+            log_probs = torch.cat(probs_list, dim=1)
+            ctc_vocab = tok.get_vocab()
+            lcode = "tha" if lang_code.lower().startswith("th") else lang_code.lower()
+            digit_map = {
+                "0": "ศูนย์", "1": "หนึ่ง", "2": "สอง", "3": "สาม", "4": "สี่",
+                "5": "ห้า", "6": "หก", "7": "เจ็ด", "8": "แปด", "9": "เก้า",
+                "๐": "ศูนย์", "๑": "หนึ่ง", "๒": "สอง", "๓": "สาม", "๔": "สี่",
+                "๕": "ห้า", "๖": "หก", "๗": "เจ็ด", "๘": "แปด", "๙": "เก้า",
+            }
+            targets = []
+            w_spans = []
+            for w in words:
+                wt = w["word"]
+                if lcode == "tha":
+                    wt = re.sub(r"[0-9๐-๙]", lambda m: digit_map.get(m.group(0), m.group(0)), wt)
+                rom = ur.romanize_string(wt, lcode=lcode)
+                ids = [ctc_vocab[c] for c in rom if c in ctc_vocab and c != " "]
+                s_idx = len(targets)
+                targets.extend(ids)
+                w_spans.append((s_idx, len(targets)))
+
+            if len(targets) > 0 and log_probs.shape[1] >= len(targets):
+                t_tensor = torch.tensor([targets], dtype=torch.int32)
+                aligned_tokens, scores = F.forced_align(log_probs, t_tensor, blank=0)
+                token_spans = F.merge_tokens(aligned_tokens[0], scores[0])
+                prev_en = 0.0
+                max_fi = len(frame_times) - 1
+                for w, (s_idx, e_idx) in zip(words, w_spans):
+                    if e_idx > s_idx and e_idx <= len(token_spans) and max_fi >= 0:
+                        f_st = min(max_fi, max(0, int(token_spans[s_idx].start)))
+                        f_en = min(max_fi, max(0, int(token_spans[e_idx - 1].end) - 1))
+                        st = max(prev_en, frame_times[f_st])
+                        en = max(st + 0.04, frame_times[f_en] + 0.02)
+                        w["start"] = round(st, 3)
+                        w["end"] = round(en, 3)
+                        prev_en = en
+                    else:
+                        w["start"] = round(prev_en, 3)
+                        w["end"] = round(prev_en + 0.05, 3)
+                        prev_en += 0.05
+        if device == "cuda":
+            try:
+                torch.cuda.empty_cache()
+            except Exception:
+                pass
+    except Exception as ctc_err:
+        sys.stderr.write(f"CTC alignment skipped ({ctc_err}), using API timestamps\n")
+        sys.stderr.flush()
+
+
+def run_job(job):
+    chunks = job["chunks"]
+    api_key = job["api_key"]
+    lang = job.get("language", "")
+    silences = job.get("silences", [])
+    ctc_wav_path = job.get("ctc_wav_path", "")
+    chunk_cache_dir = job.get("chunk_cache_dir", "")
+    vocab = [v.strip() for v in job.get("vocabulary", []) if isinstance(v, str) and v.strip()][:1000]
+    lang_code = "th-TH" if lang.strip().lower() in ("", "th", "th-th") else lang.strip()
+
+    client = get_genai_client(api_key)
+    words = []
+    fallback_texts = []
+    total_chunks = len(chunks)
+
+    for ci, ch in enumerate(chunks):
+        chunk_path = ch["path"]
+        chunk_offset = float(ch.get("offset", 0.0))
+        label = f" (ท่อน {ci + 1}/{total_chunks})" if total_chunks > 1 else ""
+
+        cached = load_cached_chunk(chunk_cache_dir, ci, chunk_offset)
+        if cached is not None:
+            cached_words, cached_fallback = cached
+            sys.stderr.write(f"ใช้ผลถอดเสียงจากแคช{label}…\n")
             sys.stderr.flush()
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-            if device == "cuda":
+            words.extend(cached_words)
+            if cached_fallback:
+                fallback_texts.append((chunk_offset, cached_fallback))
+            continue
+
+        uploaded = None
+        temp_ascii_path = None
+        try:
+            upload_path = chunk_path
+            if not os.path.basename(chunk_path).isascii():
+                ext = os.path.splitext(chunk_path)[1] or ".mp3"
+                fd, temp_ascii_path = tempfile.mkstemp(prefix=f"gup_{ci}_", suffix=ext)
+                os.close(fd)
+                shutil.copy2(chunk_path, temp_ascii_path)
+                upload_path = temp_ascii_path
+            mime = mimetypes.guess_type(upload_path)[0] or "audio/mpeg"
+            last_err = None
+            response = None
+            for attempt in range(1, 6):
                 try:
-                    _x = torch.zeros(1, 1, 16, device="cuda")
-                    _w = torch.zeros(1, 1, 3, device="cuda")
-                    _ = torch.nn.functional.conv1d(_x, _w)
-                    del _x, _w
+                    if uploaded is None:
+                        sys.stderr.write(f"กำลังอัปโหลดไฟล์เสียงไปยัง Google Files API{label} (ครั้งที่ {attempt})…\n")
+                        sys.stderr.flush()
+                        uploaded = client.files.upload(file=upload_path, config={"mime_type": mime})
+
+                    cfg = {
+                        "language_codes": [lang_code],
+                        "mode": {
+                            "type": "verbatim",
+                            "diarization_mode": "speaker",
+                            "timestamp_granularities": ["word"],
+                        },
+                    }
+                    if vocab:
+                        cfg["custom_vocabulary"] = vocab
+
+                    sys.stderr.write(f"กำลังถอดเสียงด้วย gemini-transcribe-1{label}…\n")
+                    sys.stderr.flush()
+                    response = client.interactions.create(
+                        model="gemini-transcribe-1",
+                        input=[{
+                            "type": "audio",
+                            "uri": uploaded.uri,
+                            "mime_type": uploaded.mime_type,
+                        }],
+                        generation_config={"transcription_config": cfg},
+                    )
+                    break
+                except Exception as req_err:
+                    last_err = req_err
+                    if isinstance(req_err, UnicodeEncodeError):
+                        raise last_err
+                    err_s = str(req_err)
+                    is_server_busy = any(code in err_s for code in ("503", "429", "500", "502", "504", "service_unavailable"))
+                    is_file_bad = any(code in err_s for code in ("404", "NOT_FOUND", "FAILED_PRECONDITION", "400"))
+                    if is_file_bad and uploaded is not None:
+                        try:
+                            client.files.delete(name=uploaded.name)
+                        except Exception:
+                            pass
+                        uploaded = None
+                    if attempt < 5:
+                        wait_s = (15 * attempt) if is_server_busy else (5 * attempt)
+                        sys.stderr.write(f"เซิร์ฟเวอร์ Google กำลังหนาแน่น/สะดุด รอ {wait_s} วินาทีแล้วลองใหม่ ({attempt}/5)…\n")
+                        sys.stderr.flush()
+                        time.sleep(wait_s)
+                    else:
+                        raise last_err
+
+            chunk_words_list = []
+            for step in getattr(response, "steps", []) or []:
+                for content in getattr(step, "content", []) or []:
+                    for ann in getattr(content, "annotations", []) or []:
+                        if getattr(ann, "type", None) == "word_info":
+                            wt = (getattr(ann, "text", "") or "").strip()
+                            if wt:
+                                spk = str(getattr(ann, "speaker", "") or "").strip()
+                                chunk_words_list.append({
+                                    "word": wt,
+                                    "start": parse_offset(getattr(ann, "start_offset", "0s")) + chunk_offset,
+                                    "end": parse_offset(getattr(ann, "end_offset", "0s")) + chunk_offset,
+                                    "speaker": spk,
+                                    "chunk": ci,
+                                })
+            chunk_fallback = ""
+            if not chunk_words_list:
+                ft = (getattr(response, "output_text", "") or "").strip()
+                if ft:
+                    chunk_fallback = ft
+                    fallback_texts.append((chunk_offset, ft))
+            words.extend(chunk_words_list)
+            if chunk_words_list or chunk_fallback:
+                save_cached_chunk(chunk_cache_dir, ci, chunk_offset, chunk_words_list, chunk_fallback)
+        finally:
+            if uploaded:
+                try:
+                    client.files.delete(name=uploaded.name)
                 except Exception:
-                    device = "cpu"
-            dtype = torch.float16 if device == "cuda" else torch.float32
-            with wave.open(ctc_wav_path, "rb") as wf:
-                frames = wf.readframes(wf.getnframes())
-                audio = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
-            duration = float(len(audio)) / 16000.0
-            tok = AutoTokenizer.from_pretrained(local_ctc, local_files_only=True)
-            ctc_model = AutoModelForCTC.from_pretrained(local_ctc, local_files_only=True, dtype=dtype).to(device).eval()
+                    pass
+            if temp_ascii_path and os.path.exists(temp_ascii_path):
+                try:
+                    os.remove(temp_ascii_path)
+                except Exception:
+                    pass
 
-            chunk_samples = 30 * 16000
-            probs_list = []
-            frame_times = []
-            with torch.inference_mode():
-                for s in range(0, len(audio), chunk_samples):
-                    ch_a = audio[s:s + chunk_samples]
-                    if len(ch_a) < 400:
-                        continue
-                    inp = torch.from_numpy(ch_a).unsqueeze(0).to(device, dtype=dtype)
-                    logits = ctc_model(inp).logits
-                    lp_chunk = torch.log_softmax(logits.float(), dim=-1).cpu()
-                    probs_list.append(lp_chunk)
-                    ch_start = float(s) / 16000.0
-                    ch_dur = float(len(ch_a)) / 16000.0
-                    n_f = lp_chunk.shape[1]
-                    frame_times.extend([ch_start + (fi + 0.5) * (ch_dur / n_f) for fi in range(n_f)])
-
-            if probs_list:
-                log_probs = torch.cat(probs_list, dim=1)
-                ur = uroman.Uroman()
-                ctc_vocab = tok.get_vocab()
-                lcode = "tha" if lang_code.lower().startswith("th") else lang_code.lower()
-                digit_map = {
-                    "0": "ศูนย์", "1": "หนึ่ง", "2": "สอง", "3": "สาม", "4": "สี่",
-                    "5": "ห้า", "6": "หก", "7": "เจ็ด", "8": "แปด", "9": "เก้า",
-                    "๐": "ศูนย์", "๑": "หนึ่ง", "๒": "สอง", "๓": "สาม", "๔": "สี่",
-                    "๕": "ห้า", "๖": "หก", "๗": "เจ็ด", "๘": "แปด", "๙": "เก้า",
-                }
-                targets = []
-                w_spans = []
-                for w in words:
-                    wt = w["word"]
-                    if lcode == "tha":
-                        wt = re.sub(r"[0-9๐-๙]", lambda m: digit_map.get(m.group(0), m.group(0)), wt)
-                    rom = ur.romanize_string(wt, lcode=lcode)
-                    ids = [ctc_vocab[c] for c in rom if c in ctc_vocab and c != " "]
-                    s_idx = len(targets)
-                    targets.extend(ids)
-                    w_spans.append((s_idx, len(targets)))
-
-                if len(targets) > 0 and log_probs.shape[1] >= len(targets):
-                    t_tensor = torch.tensor([targets], dtype=torch.int32)
-                    aligned_tokens, scores = F.forced_align(log_probs, t_tensor, blank=0)
-                    token_spans = F.merge_tokens(aligned_tokens[0], scores[0])
-                    prev_en = 0.0
-                    max_fi = len(frame_times) - 1
-                    for w, (s_idx, e_idx) in zip(words, w_spans):
-                        if e_idx > s_idx and e_idx <= len(token_spans) and max_fi >= 0:
-                            f_st = min(max_fi, max(0, int(token_spans[s_idx].start)))
-                            f_en = min(max_fi, max(0, int(token_spans[e_idx - 1].end) - 1))
-                            st = max(prev_en, frame_times[f_st])
-                            en = max(st + 0.04, frame_times[f_en] + 0.02)
-                            w["start"] = round(st, 3)
-                            w["end"] = round(en, 3)
-                            prev_en = en
-                        else:
-                            w["start"] = round(prev_en, 3)
-                            w["end"] = round(prev_en + 0.05, 3)
-                            prev_en += 0.05
-        except Exception as ctc_err:
-            sys.stderr.write(f"CTC alignment skipped ({ctc_err}), using API timestamps\n")
-            sys.stderr.flush()
+    run_ctc_alignment(words, ctc_wav_path, lang_code)
 
     # Keep only the dominant (main) speaker per chunk so listener backchannels ("ครับ", "เจ้าค่ะ", etc.) are omitted.
     if words:
@@ -312,12 +435,53 @@ try:
 
     dur = float(segments[-1]["end"]) if segments else 0.0
     clean_words = [{"word": w["word"], "start": w["start"], "end": w["end"]} for w in words]
-    print(json.dumps({
+    return {
         "language": lang_code,
         "durationSec": dur,
         "segments": segments,
         "words": clean_words,
-    }, ensure_ascii=True), flush=True)
-finally:
-    pass
-os._exit(0)
+    }
+
+
+def run_worker_loop():
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except Exception as parse_err:
+            sys.stdout.write(
+                WORKER_RESULT_PREFIX + json.dumps({"ok": False, "error": f"invalid request: {parse_err}"}, ensure_ascii=True) + "\n"
+            )
+            sys.stdout.flush()
+            continue
+
+        if req.get("cmd") == "shutdown":
+            break
+
+        job_path = req.get("job_path", "")
+        try:
+            with open(job_path, "r", encoding="utf-8") as jf:
+                job = json.load(jf)
+            result = run_job(job)
+            sys.stdout.write(
+                WORKER_RESULT_PREFIX + json.dumps({"ok": True, "result": result}, ensure_ascii=True) + "\n"
+            )
+            sys.stdout.flush()
+        except Exception as exc:
+            sys.stdout.write(
+                WORKER_RESULT_PREFIX + json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=True) + "\n"
+            )
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "--worker":
+        run_worker_loop()
+        os._exit(0)
+    with open(sys.argv[1], "r", encoding="utf-8") as _job_f:
+        _job = json.load(_job_f)
+    _res = run_job(_job)
+    print(json.dumps(_res, ensure_ascii=True), flush=True)
+    os._exit(0)
