@@ -8,8 +8,12 @@ The version lives in `package.json` and is propagated to `src-tauri/Cargo.toml` 
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-30
+
 ### Added
+- **Autopilot render→upload workflow (T-153–T-180)** — Portable OneDrive state, 2-lane render→upload runner, multi-job profiles, Thai BE date picker, pre-flight check strip, resizable sidebar, and automatic cover export.
 - **Auto-space Thai/EN/number boundaries (T-184)** — Pure helpers (`addThaiInlineSpacing`, `applyThaiInlineSpacingToBlocks`) insert single spaces between Thai text and adjacent English words/numbers while preserving compound tokens (`EP.082`, `2,500`, `19:00`, `UTF-8`, `3.14`); applied after transcription/alignment in both `Media>txt&srt` and `txt>srt`.
+- **Developer `.env.example` & baseline CSP (T-187, T-188)** — Added `.env.example` for optional live-test env vars and enabled a safe baseline Content Security Policy in `tauri.conf.json`.
 
 ### Changed
 - **Autopilot folder card redesign (T-181)** — Split source and output folder cards with bold clickable leaf names, full-path tooltips, Explorer open buttons (`opener:allow-open-path`), and concise status badges.
