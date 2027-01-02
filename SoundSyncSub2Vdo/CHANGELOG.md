@@ -8,6 +8,11 @@ The version lives in `package.json` and is propagated to `src-tauri/Cargo.toml` 
 
 ## [Unreleased]
 
+## [2.5.1] — 2027-01-02
+
+### Fixed
+- **Long-audio CTC forced alignment hang/failure in `Media>txt&srt`** — Partitioned `run_ctc_alignment` into short 60–120s windows guided by Gemini word timestamps instead of calling `torchaudio.functional.forced_align` once across the entire recording, preventing massive DP allocations/hangs on long files (e.g. 47-min `.m4a` now aligns in ~17s) with per-window fallback to API timestamps.
+
 ## [2.5.0] — 2027-01-02
 
 ### Added
