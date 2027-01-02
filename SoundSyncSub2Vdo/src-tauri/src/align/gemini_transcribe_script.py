@@ -159,7 +159,7 @@ def run_ctc_alignment(words, ctc_wav_path, lang_code):
                 n_f = lp_chunk.shape[1]
                 frame_times.extend([ch_start + (fi + 0.5) * (ch_dur / n_f) for fi in range(n_f)])
 
-        if probs_list:
+        if probs_list and frame_times:
             log_probs = torch.cat(probs_list, dim=1)
             ctc_vocab = tok.get_vocab()
             lcode = "tha" if lang_code.lower().startswith("th") else lang_code.lower()
@@ -169,37 +169,80 @@ def run_ctc_alignment(words, ctc_wav_path, lang_code):
                 "๐": "ศูนย์", "๑": "หนึ่ง", "๒": "สอง", "๓": "สาม", "๔": "สี่",
                 "๕": "ห้า", "๖": "หก", "๗": "เจ็ด", "๘": "แปด", "๙": "เก้า",
             }
-            targets = []
-            w_spans = []
+            # Align in short windows guided by API timestamps so F.forced_align
+            # never builds a multi-billion-cell DP trellis on long recordings.
+            windows = []
+            cur_win = []
+            win_target_sec = 60.0
+            win_max_sec = 120.0
             for w in words:
-                wt = w["word"]
-                if lcode == "tha":
-                    wt = re.sub(r"[0-9๐-๙]", lambda m: digit_map.get(m.group(0), m.group(0)), wt)
-                rom = ur.romanize_string(wt, lcode=lcode)
-                ids = [ctc_vocab[c] for c in rom if c in ctc_vocab and c != " "]
-                s_idx = len(targets)
-                targets.extend(ids)
-                w_spans.append((s_idx, len(targets)))
+                if not cur_win:
+                    cur_win = [w]
+                    continue
+                prev = cur_win[-1]
+                win_dur = float(w["end"]) - float(cur_win[0]["start"])
+                gap = float(w["start"]) - float(prev["end"])
+                chunk_changed = w.get("chunk", 0) != prev.get("chunk", 0)
+                if chunk_changed or win_dur >= win_max_sec or (win_dur >= win_target_sec and gap >= 0.25):
+                    windows.append(cur_win)
+                    cur_win = [w]
+                else:
+                    cur_win.append(w)
+            if cur_win:
+                windows.append(cur_win)
 
-            if len(targets) > 0 and log_probs.shape[1] >= len(targets):
-                t_tensor = torch.tensor([targets], dtype=torch.int32)
-                aligned_tokens, scores = F.forced_align(log_probs, t_tensor, blank=0)
-                token_spans = F.merge_tokens(aligned_tokens[0], scores[0])
-                prev_en = 0.0
-                max_fi = len(frame_times) - 1
-                for w, (s_idx, e_idx) in zip(words, w_spans):
-                    if e_idx > s_idx and e_idx <= len(token_spans) and max_fi >= 0:
-                        f_st = min(max_fi, max(0, int(token_spans[s_idx].start)))
-                        f_en = min(max_fi, max(0, int(token_spans[e_idx - 1].end) - 1))
-                        st = max(prev_en, frame_times[f_st])
-                        en = max(st + 0.04, frame_times[f_en] + 0.02)
-                        w["start"] = round(st, 3)
-                        w["end"] = round(en, 3)
-                        prev_en = en
-                    else:
-                        w["start"] = round(prev_en, 3)
-                        w["end"] = round(prev_en + 0.05, 3)
-                        prev_en += 0.05
+            import bisect
+            prev_en = 0.0
+            total_frames = log_probs.shape[1]
+            max_fi = len(frame_times) - 1
+            for win_words in windows:
+                try:
+                    w_start_t = max(0.0, float(win_words[0]["start"]) - 0.5)
+                    w_end_t = float(win_words[-1]["end"]) + 0.5
+                    f0 = max(0, bisect.bisect_left(frame_times, w_start_t))
+                    f1 = min(total_frames, bisect.bisect_right(frame_times, w_end_t))
+                    if f1 <= f0:
+                        continue
+
+                    targets = []
+                    w_spans = []
+                    for w in win_words:
+                        wt = w["word"]
+                        if lcode == "tha":
+                            wt = re.sub(r"[0-9๐-๙]", lambda m: digit_map.get(m.group(0), m.group(0)), wt)
+                        rom = ur.romanize_string(wt, lcode=lcode)
+                        ids = [ctc_vocab[c] for c in rom if c in ctc_vocab and c != " "]
+                        s_idx = len(targets)
+                        targets.extend(ids)
+                        w_spans.append((s_idx, len(targets)))
+
+                    n_win_frames = f1 - f0
+                    if not targets or n_win_frames < len(targets):
+                        continue
+
+                    lp_win = log_probs[:, f0:f1, :]
+                    t_tensor = torch.tensor([targets], dtype=torch.int32)
+                    aligned_tokens, scores = F.forced_align(lp_win, t_tensor, blank=0)
+                    token_spans = F.merge_tokens(aligned_tokens[0], scores[0])
+                    win_prev_en = prev_en
+                    for w, (s_idx, e_idx) in zip(win_words, w_spans):
+                        if e_idx > s_idx and e_idx <= len(token_spans) and max_fi >= 0:
+                            f_st = min(max_fi, max(0, f0 + int(token_spans[s_idx].start)))
+                            f_en = min(max_fi, max(0, f0 + int(token_spans[e_idx - 1].end) - 1))
+                            st = max(win_prev_en, frame_times[f_st])
+                            en = max(st + 0.04, frame_times[f_en] + 0.02)
+                            w["start"] = round(st, 3)
+                            w["end"] = round(en, 3)
+                            win_prev_en = en
+                        else:
+                            w["start"] = round(win_prev_en, 3)
+                            w["end"] = round(win_prev_en + 0.05, 3)
+                            win_prev_en += 0.05
+                    prev_en = win_prev_en
+                except Exception as win_err:
+                    sys.stderr.write(f"CTC window skipped ({win_err}), keeping API timestamps\n")
+                    sys.stderr.flush()
+                    prev_en = max(prev_en, float(win_words[-1]["end"]))
         if device == "cuda":
             try:
                 torch.cuda.empty_cache()
