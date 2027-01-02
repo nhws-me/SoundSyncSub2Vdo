@@ -8,6 +8,19 @@ The version lives in `package.json` and is propagated to `src-tauri/Cargo.toml` 
 
 ## [Unreleased]
 
+## [2.5.0] — 2027-01-02
+
+### Added
+- **Live batch `Media>txt&srt` progress & 4-step checklist (T-189, T-193)** — Streamed real-time per-chunk progress and logs during `mediaApi` batch runs via `align-progress`, added `estimateMediaApiProgressPct`, and rendered a 4-step checklist in `AlignInlineStatus` (batch header `กำลังทำไฟล์ที่ X จาก Y ไฟล์ — <name>`, single-file header `<name>`, live chunk text).
+- **Persistent CTC worker & overlapped local prep in batch mode (T-191)** — Added `--worker` persistent Python worker mode caching `genai.Client`, `torch`, `uroman`, and `MMS-300M` CTC weights across the batch queue, plus `gemini_transcribe_batch_run` / `gemini_transcribe_batch_stop` commands that overlap local `ffmpeg` prep of File N+1 while File N waits on the Gemini API, with clean shutdown and temp-dir cleanup.
+- **Deterministic chunk result cache & faster prep (T-190)** — Cached completed Gemini chunk results (`gemini-chunk-cache/<hash>/chunk_NNN.json`, auto-cleared on success and purged after 24h) so retries after late-chunk 429/503 reuse finished chunks without re-uploading, skipped `ctc_16k.wav` conversion when `mms-300m-1130-forced-aligner` is absent, and lowered per-request HTTP timeout to `300000` ms.
+
+### Changed
+- **Compact 3-band `BatchAlignDialog` redesign (T-192)** — Reorganized into top mode/cooldown/folder bar, single-line filter & summary bar, and bordered scrollable file table with compact `.txt`/`.srt` badges, inline `.txt` picker, and live mini progress bars using token-based `.batch-align-*` styles.
+
+### Fixed
+- **OneDrive `WinError 362` plain-Thai error handling (T-193)** — Detected unreadable/cloud-file-provider input errors in both Rust and TypeScript with clear plain-Thai guidance.
+
 ## [2.4.1] — 2026-12-30
 
 ### Fixed
